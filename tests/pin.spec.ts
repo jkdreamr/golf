@@ -140,6 +140,16 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(signature).not.toHaveAttribute("d", originalSignature!);
   await instrument.getByRole("button", { name: "Next hole" }).click();
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
+  const beforeEdit = await signature.getAttribute("d");
+  await page.getByRole("button", { name: "Add one stroke" }).click();
+  await expect(signature).not.toHaveAttribute("d", beforeEdit!);
+  const focus = page.getByRole("region", { name: "Interactive Focus preview" });
+  await focus.getByRole("button", { name: "Generate practice session" }).click();
+  await expect(focus.getByRole("heading", { name: "Up & down challenge" })).toBeFocused();
+  await focus.getByRole("button", { name: "Saved par" }).click();
+  await expect(focus.getByRole("status")).toContainText("Attempt 2 of 10 · 1 save");
+  await focus.getByRole("button", { name: "Reset demo" }).click();
+  await expect(focus.getByRole("button", { name: "Generate practice session" })).toBeVisible();
   await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(page.getByText(/^(To par|Strokes) per 18 · 40 rounds$/)).toBeVisible();
   const chart = page.getByRole("slider", { name: "Select Round on Chart" });
@@ -217,6 +227,17 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(svg.locator(".chart-average")).toBeVisible();
   await page.getByRole("link", { name: "Journal" }).click();
   await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
+});
+
+test("the landing keeps Open app reachable after the mobile hero", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const dock = page.locator(".yardage-dock").getByRole("link", { name: "Open app" });
+  await expect(dock).toHaveCount(0);
+  await page.getByRole("heading", { name: "Find the trend." }).scrollIntoViewIfNeeded();
+  await expect(dock).toBeInViewport();
+  await dock.click();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 });
 
 test("Game compares equivalent scoring windows and keeps tile values on one line", async ({ page, colorScheme }) => {
