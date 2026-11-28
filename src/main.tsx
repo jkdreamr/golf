@@ -5,7 +5,6 @@ import { createRoot } from "react-dom/client";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Round } from "./domain/types";
 import { usePracticeSessions, useRounds } from "./data/hooks";
-import { DEMO_ROUNDS, seedDemo } from "./data/demo";
 import { seedDefaults } from "./data/templates";
 import { defaultGameFilters } from "./app/game/filters";
 import { Dialog, EmptyState, Icon, ListRow } from "./app/common";
@@ -30,7 +29,7 @@ const VizGallery = lazy(() => import("./app/viz/gallery").then(({ VizGallery }) 
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 
-function DemoScorecard({ round = DEMO_ROUNDS.at(-1)! }: { round?: Round }) {
+function DemoScorecard({ round }: { round: Round }) {
   const [hole, setHole] = useState(0);
   const [metric, setMetric] = useState("score");
   const selected = round.holes[hole];
@@ -62,6 +61,7 @@ function App() {
   const demoRounds = useRounds(page === "demo" ? "demo" : "none") ?? [];
   const demoPractice = usePracticeSessions(page === "demo" ? "demo" : "none") ?? [];
   const round = (page === "demo" ? demoRounds : rounds).find((item) => item.id === route.recordId);
+  const demoRound = page === "demo" ? round ?? demoRounds.at(-1) : undefined;
   const { needRefresh: [needsRefresh], offlineReady: [offlineReady], updateServiceWorker } = useRegisterSW();
 
   useEffect(() => {
@@ -74,7 +74,7 @@ function App() {
     if (isPersonal) void seedDefaults().catch(() => setStorageError(true));
   }, [isPersonal]);
   useEffect(() => {
-    if (page === "demo") void seedDemo().catch(() => setStorageError(true));
+    if (page === "demo") void import("./data/demo").then(({ seedDemo }) => seedDemo()).catch(() => setStorageError(true));
   }, [page]);
 
   useEffect(() => {
@@ -143,7 +143,7 @@ function App() {
       {page === "viz" && <VizGallery onInspect={setInspected} />}
       {page === "demo" && <><div className="page-content demo-workspace">
         <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#home" className="button button--secondary">Start with Your Own Data</a></div>
-        <DemoScorecard key={round?.id ?? "default"} round={round} />
+        {demoRound && <DemoScorecard key={demoRound.id} round={demoRound} />}
       </div><PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo filters={demoFilters} onFiltersChange={setDemoFilters} onStartRound={onStartRound} onInspectRound={setInspected} /></>}
     </>}
     </Suspense>

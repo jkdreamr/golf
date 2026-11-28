@@ -34,7 +34,8 @@ export function useScrub(count: number, selected: number, select: (index: number
         commit();
       },
       onPointerMove(event: PointerEvent<SVGSVGElement>) {
-        if (pointer.current !== event.pointerId && (pointer.current !== null || event.pointerType !== "mouse")) return;
+        if (pointer.current !== event.pointerId && (pointer.current !== null || event.pointerType !== "mouse" ||
+            (!event.movementX && !event.movementY))) return;
         pending.current = indexAt(event);
         cancelAnimationFrame(frame.current);
         frame.current = requestAnimationFrame(commit);

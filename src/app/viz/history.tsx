@@ -1,186 +1,180 @@
-import { useMemo, useState } from "react";
-import type { JournalKind, PracticeSession, Round } from "../../domain/types";
-import { summarizePerformance } from "../../stats/engine";
+import { useMemo, useRef, useState } from "react";
+import type { JournalEntry, PracticeSession, Round } from "../../domain/types";
 import { formatDate } from "../common";
-import { Button } from "../ui/primitives";
+import { Button, Segmented } from "../ui/primitives";
+import { saveYearCard, YearDial, type YearHighlight } from "./golf-year-art";
+import { golfYears, months, yearHighlights, type YearRecord } from "./golf-year-data";
 import { DataTable, Instrument, Selector } from "./instrument";
-import { localYear } from "./instrument-data";
+import { RollingNumber } from "./motion";
+import { activityNames, dateEvents, day, eventLane, eventScore, eventType, fitWindow, nearestEvent, recentRoundAverage, scoreText, windowSpan, type DatedEvent, type TimelineEvent } from "./timeline-data";
+import { TimelineOverview, TimelinePlot, useInstrumentWidth } from "./timeline-plot";
 
-export interface TimelineEvent {
-  key: string;
-  kind: JournalKind;
-  title: string;
-  date: string;
-  open: () => void;
+export type { TimelineEvent } from "./timeline-data";
+
+const readableDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const eventLabel = (event: DatedEvent) => {
+  const type = eventType(event);
+  if (type === "round") return "Round";
+  if (type === "lesson") return "Lesson";
+  if (type === "note") return "Note";
+  if (type === "goal") return "Goal";
+  if (type === "swing-thought") return "Swing thought";
+  return activityNames[type];
+};
+
+export function PerformanceTimeline({ events }: { events: readonly TimelineEvent[] }) {
+  const all = useMemo(() => dateEvents(events), [events]);
+  return all.length ? <TimelineHistory all={all} /> :
+    <Instrument title="Performance timeline" takeaway="No recorded activity yet" />;
 }
 
-const lanes = [
-  ["round", "Rounds", "R"], ["practice", "Practice", "P"], ["lesson", "Lessons", "L"],
-  ["equipment", "Equipment", "E"], ["goal", "Goals", "G"], ["note", "Notes", "N"], ["swing-thought", "Swing thoughts", "S"]
-] as const;
-
-export function PerformanceTimeline({ events }: { events: TimelineEvent[] }) {
+function TimelineHistory({ all }: { all: DatedEvent[] }) {
   const [selection, setSelection] = useState("");
   const [kind, setKind] = useState("all");
-  const rows = useMemo(() => events.filter((event) => Number.isFinite(Date.parse(event.date)) && (kind === "all" || kind === event.kind))
-    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date)), [events, kind]);
-  const index = rows.findIndex(({ key }) => key === selection);
-  const selected = rows[index < 0 ? rows.length - 1 : index];
-  const offset = Math.max(0, Math.min(rows.length - 30, (index < 0 ? rows.length - 1 : index) - 15));
-  const visible = rows.slice(offset, offset + 30);
-  const visibleLanes = lanes.filter(([kind]) => visible.some((event) => event.kind === kind));
-  const laneName = (kind: JournalKind) => lanes.find(([id]) => id === kind)?.[1] ?? kind;
-  const first = Date.parse(visible[0]?.date);
-  const duration = Date.parse(visible.at(-1)?.date ?? "") - first;
-  const x = (date: string) => duration ? 28 + (Date.parse(date) - first) / duration * 312 : 184;
-  return <Instrument title="Performance timeline" takeaway={selected
-    ? `${rows.length} ${rows.length === 1 ? "activity" : "activities"} · ${formatDate(rows[0].date)} to ${formatDate(rows.at(-1)!.date)}`
-    : "Log a round, practice or journal entry to start your timeline."}>
-    {events.length > 0 && <Selector label="Activity type" value={kind} onChange={(value) => { setKind(value); setSelection(""); }}
-      options={[["all", "All activity"], ...lanes.filter(([kind]) => events.some((event) => event.kind === kind)).map(([id, label]): [string, string] => [id, label])]} />}
-    {selected && <>
-      <div className="viz-plot viz-plot--timeline">
-        <svg viewBox={`0 0 360 ${visibleLanes.length * 25 + 14}`} aria-hidden="true">
-          <line className="viz-guide" x1={x(selected.date)} x2={x(selected.date)} y1="4" y2={visibleLanes.length * 25 + 5} />
-          {visibleLanes.map(([kind, , symbol], i) => <g key={kind}>
-            <text x="5" y={18 + i * 25}>{symbol}</text>
-            <line x1="24" x2="344" y1={14 + i * 25} y2={14 + i * 25} />
-            {visible.filter((event) => event.kind === kind && event.key !== selected.key).map((event) =>
-              <circle className="viz-dot" key={event.key} cx={x(event.date)} cy={14 + i * 25} r="3" />)}
-            {selected.kind === kind && <circle className="viz-dot" data-current="true" cx={x(selected.date)} cy={14 + i * 25} r="5" />}
-          </g>)}
-        </svg>
+  const [pan, setPan] = useState<number | null>(null);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const { ref, width, wide } = useInstrumentWidth();
+  const scrubInput = useRef<HTMLInputElement>(null);
+  const last = all[all.length - 1].time;
+  const history = { start: all[0].time, end: Math.max(last, all[0].time + day) };
+  const rows = kind === "all" ? all : all.filter((event) => kind === "journal" ? eventLane(event) === kind : eventType(event) === kind);
+  const filters = Object.entries(activityNames).filter(([type]) =>
+    all.some((event) => type === "journal" ? eventLane(event) === "journal" : eventType(event) === type));
+  const span = zoom ?? windowSpan(history.end, wide ? 12 : 6);
+  const view = fitWindow(history, span, pan ?? ((rows.at(-1)?.time ?? last) - span));
+  const visible = rows.filter(({ time }) => time >= view.start && time <= view.end);
+  const selected = visible.find(({ key }) => key === selection) ?? visible.at(-1);
+  const index = selected ? rows.indexOf(selected) : -1;
+  const tableCenter = index >= 0 ? index : rows.indexOf(nearestEvent(rows, (view.start + view.end) / 2)!);
+  const offset = Math.max(0, Math.min(rows.length - 30, tableCenter - 15));
+  const table = rows.slice(offset, offset + 30);
+  const score = selected ? eventScore(selected) : null;
+  const average = wide && selected ? recentRoundAverage(all, selected) : null;
+  const nearestIndex = selected ? index : rows.indexOf(nearestEvent(rows, view.end)!);
+  function select(i: number) {
+    const event = rows[i];
+    if (!event) return;
+    setSelection(event.key);
+    if (event.time < view.start) setPan(event.time);
+    else if (event.time > view.end) setPan(event.time - (view.end - view.start));
+  }
+  return <Instrument title="Performance timeline" takeaway={`${rows.length} ${rows.length === 1 ? "activity" : "activities"}`}>
+    <div className="viz-instrument-split viz-timeline-layout">
+      <div className="viz-timeline-canvas" ref={ref}>
+        <div className="viz-timeline-toolbar">
+          <div className="viz-timeline-reading" aria-live="polite">
+            <strong>{selected ? readableDate.format(selected.time) : "No activity in view"}</strong>
+            {selected && <span>{score === null ? selected.kind === "round" ? "Score to par not recorded" : eventLabel(selected) :
+              <><b><RollingNumber value={score} format={(value) => scoreText(Math.round(value))} /></b> to par</>}</span>}
+          </div>
+          <select className="viz-timeline-filter" aria-label="Activity type" value={kind}
+            onChange={(event) => { setKind(event.currentTarget.value); setSelection(""); setPan(null); }}>
+            <option value="all">All activity</option>
+            {filters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+        <div className="viz-timeline-surface">
+          {rows.length > 0 && <input ref={scrubInput} type="range" className="sr-only" min="0" max={Math.max(1, rows.length - 1)} value={Math.max(0, nearestIndex)}
+            aria-label="Select activity" aria-valuetext={selected ? `${readableDate.format(selected.time)}: ${selected.title}` : "No activity in view"}
+            onChange={(event) => select(event.currentTarget.valueAsNumber)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") { event.preventDefault(); selected?.open(); }
+            }} />}
+          <TimelinePlot rows={rows} visible={visible} selected={selected} view={view} width={width} select={select}
+            focusScrubber={() => scrubInput.current?.focus({ preventScroll: true })} />
+        </div>
+        <TimelineOverview rows={all} history={history} view={view} width={width}
+          move={(start) => { setPan(start); setSelection(""); }}
+          resize={(next) => { setZoom(next.end - next.start); setPan(next.start); }} />
       </div>
-      <p className="viz-legend">{visibleLanes.map(([, label, symbol]) => `${symbol}: ${label}`).join(" · ")}</p>
-      {rows.length > 1 && <label className="viz-range"><span>Activity {(index < 0 ? rows.length - 1 : index) + 1} of {rows.length}</span>
-        <input type="range" min="0" max={rows.length - 1} value={index < 0 ? rows.length - 1 : index} aria-label="Select activity"
-          aria-valuetext={`${formatDate(selected.date)}: ${selected.title}`} onChange={(event) => setSelection(rows[Number(event.target.value)].key)} />
-      </label>}
-      <div className="viz-record"><div><strong>{selected.title}</strong><small>{formatDate(selected.date)} · {laneName(selected.kind)}</small></div>
-        <Button tone="secondary" onClick={selected.open}>Open source record</Button></div>
-      <DataTable title={visible.length < rows.length ? "Activity data near selection" : "Activity data"} columns={["Activity", "Type", "Date"]}
-        rows={visible.map((event) => ({ key: event.key, cells: [<button className="text-button" type="button" onClick={event.open}>{event.title}</button>, laneName(event.kind), formatDate(event.date)] }))} />
-    </>}
+      {selected && <div className="viz-timeline-panel">
+        <div>
+          <span>{eventLabel(selected)}</span>
+          <h3>{selected.title}</h3>
+          <p>{readableDate.format(selected.time)}{score !== null && ` · ${scoreText(score)} to par`}</p>
+          {average && <p className="viz-timeline-average">{scoreText(Number(average.mean.toFixed(1)))} to par · {average.count}-round avg</p>}
+        </div>
+        <Button tone="secondary" aria-label="Open source record" onClick={selected.open}>Open</Button>
+      </div>}
+    </div>
+    <DataTable title={table.length < rows.length ? "Nearby activity" : "Activity data"} columns={["Activity", "Type", "Date"]}
+      rows={table.map((event) => ({ key: event.key, cells: [<button className="text-button" type="button" onClick={event.open}>{event.title}</button>,
+        eventLabel(event), readableDate.format(event.time)] }))} />
   </Instrument>;
 }
 
-const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const shortMonth = months.map((month) => month.slice(0, 3));
-const sweep = Math.PI / 6;
-const center = 180;
-const polar = (angle: number, radius: number) => [center + Math.sin(angle) * radius, center - Math.cos(angle) * radius] as const;
-const monthIndex = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) ? Number(date.slice(5, 7)) - 1 : new Date(date).getMonth();
-const scaled = (count: number, max: number) => max && count ? 15 + 57 * count / max : 0;
-type Monthly = { rounds: number; practice: number; holes: number };
+const noEntries: readonly JournalEntry[] = [];
+const shortDate = { month: "short", day: "numeric" } as const;
+const countText = (value: number) => String(Math.round(value));
+const yearDate = (date: string) => formatDate(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00` : date, shortDate);
+const describeRecord = (item: YearRecord) => item.kind === "round"
+  ? item.score === null ? "Round" : `${item.score} strokes`
+  : item.kind === "practice" ? "Practice" : item.kind === "lesson" ? "Lesson" : "Equipment";
 
-function rings(row: Monthly, index: number, max: number) {
-  const a = index * sweep;
-  return {
-    label: polar(a, 157),
-    baseline: [polar(a - .205, 77), polar(a + .205, 77)] as const,
-    round: [polar(a - .09, 82), polar(a - .09, 82 + scaled(row.rounds, max))] as const,
-    practice: [polar(a + .09, 82), polar(a + .09, 82 + scaled(row.practice, max))] as const
-  };
-}
-
-function yearArt(pen: CanvasRenderingContext2D, rows: Monthly[], year: number, max: number, theme: CSSStyleDeclaration) {
-  const token = (name: string) => theme.getPropertyValue(name).trim();
-  pen.fillStyle = token("--surface"); pen.fillRect(0, 0, 1080, 1080);
-  pen.fillStyle = token("--ink"); pen.font = "600 41px system-ui"; pen.fillText("Pin · Golf year", 74, 107);
-  pen.save(); pen.translate(158, 130); pen.scale(764 / 360, 764 / 360);
-  function line(points: readonly [readonly [number, number], readonly [number, number]], color: string, width: number, dashed = false) {
-    pen.strokeStyle = token(color); pen.lineWidth = width; pen.setLineDash(dashed ? [3, 3] : []); pen.beginPath();
-    pen.moveTo(...points[0]); pen.lineTo(...points[1]); pen.stroke();
-  }
-  rows.forEach((row, i) => {
-    const mark = rings(row, i, max);
-    line(mark.baseline, "--line-strong", 1);
-    if (row.rounds) line(mark.round, "--ink", 4);
-    if (row.practice) line(mark.practice, "--ink-secondary", 2, true);
-    pen.fillStyle = token("--ink-secondary"); pen.font = "11px system-ui"; pen.textAlign = "center"; pen.textBaseline = "middle";
-    pen.fillText(shortMonth[i], ...mark.label);
-  });
-  pen.fillStyle = token("--ink"); pen.font = "650 41px system-ui"; pen.fillText(String(year), center, center);
-  pen.restore();
-  pen.fillStyle = token("--ink"); pen.font = "600 34px system-ui";
-  pen.fillText(`${rows.reduce((n, row) => n + row.rounds, 0)} rounds · ${rows.reduce((n, row) => n + row.practice, 0)} practice sessions`, 74, 951);
-  pen.fillStyle = token("--ink-secondary"); pen.font = "25px system-ui";
-  pen.fillText("Solid: rounds   ·   Dashed: practice", 74, 1007);
-}
-
-export function GolfYear({ rounds, sessions }: { rounds: Round[]; sessions: PracticeSession[] }) {
+export function GolfYear({ rounds, sessions, entries = noEntries }: { rounds: Round[]; sessions: PracticeSession[]; entries?: readonly JournalEntry[] }) {
   const [selection, setSelection] = useState("");
   const [month, setMonth] = useState<number | null>(null);
+  const [reveal, setReveal] = useState(true);
   const [error, setError] = useState(false);
-  const history = useMemo(() => {
-    const history = new Map<number, Monthly[]>();
-    function group(date: string) {
-      const year = localYear(date);
-      if (!Number.isFinite(year)) return;
-      if (!history.has(year)) history.set(year, months.map(() => ({ rounds: 0, practice: 0, holes: 0 })));
-      return history.get(year)?.[monthIndex(date)];
-    }
-    for (const round of rounds) {
-      if (round.status !== "complete") continue;
-      const row = group(round.startedAt);
-      if (row) { row.rounds++; row.holes += summarizePerformance([round]).scoring.recorded; }
-    }
-    for (const session of sessions) {
-      if (!session.completedAt) continue;
-      const row = group(session.startedAt);
-      if (row) row.practice++;
-    }
-    return history;
-  }, [rounds, sessions]);
+  const svg = useRef<SVGSVGElement>(null);
+  const history = useMemo(() => golfYears(rounds, sessions, entries), [rounds, sessions, entries]);
   const years = [...history.keys()].sort((a, b) => b - a);
   const year = years.includes(Number(selection)) ? Number(selection) : years[0];
   const rows = history.get(year);
-  const max = Math.max(0, ...(rows ?? []).flatMap(({ rounds, practice }) => [rounds, practice]));
-  const totals = rows?.reduce((total, row) => ({ rounds: total.rounds + row.rounds, practice: total.practice + row.practice }), { rounds: 0, practice: 0 });
-  const current = month === null ? null : rows?.[month];
-  async function savePng() {
-    if (!rows) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1080;
-    const pen = canvas.getContext("2d");
-    if (!pen) throw new Error("Canvas unavailable");
-    yearArt(pen, rows, year, max, getComputedStyle(document.documentElement));
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("PNG unavailable")), "image/png"));
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url; link.download = `pin-golf-year-${year}.png`; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  if (!rows) return <Instrument title="Golf year" takeaway="No completed activity yet" />;
+
+  const totals = rows.reduce((total, row) => ({ rounds: total.rounds + row.rounds, practice: total.practice + row.practice }), { rounds: 0, practice: 0 });
+  const current = month === null ? null : rows[month];
+  const counts = current ?? totals;
+  const { best, busiest, longest } = yearHighlights(rows);
+  const highlights: YearHighlight[] = [
+    ...(best ? [{ label: "Best round", value: `${best.score} · ${best.title} · ${yearDate(best.date)}` }] : []),
+    ...(busiest >= 0 ? [{ label: "Busiest month", value: `${months[busiest]} · ${rows[busiest].records.length} activities` }] : []),
+    ...(longest ? [{ label: "Practice streak", value: `${longest} ${longest === 1 ? "week" : "weeks"}` }] : [])
+  ];
+  const chooseYear = (value: string) => { setSelection(value); setMonth(null); setReveal(false); };
+  const yearOptions = years.map((value) => ({ id: String(value), label: String(value) }));
+  async function save() {
+    if (!svg.current) return;
+    setError(false);
+    try { await saveYearCard(svg.current, year, totals, highlights); }
+    catch { setError(true); }
   }
-  return <Instrument title="Golf year" takeaway={totals ? `${year}: ${totals.rounds} ${totals.rounds === 1 ? "round" : "rounds"} and ${totals.practice} practice ${totals.practice === 1 ? "session" : "sessions"} completed`
-    : "Finish a round or practice session to start your annual recap."}>
-    {rows && <>
-      <div className="viz-year">
-        <svg viewBox="0 0 360 360" role="img" aria-label={`Monthly golf activity in ${year}. Solid marks are rounds; dashed marks are practice.`}>
-          <circle className="viz-year-ring" cx={center} cy={center} r="72" />
-          {rows.map((row, i) => {
-            const mark = rings(row, i, max);
-            const path = (points: typeof mark.round) => `M${points[0].join(" ")} L${points[1].join(" ")}`;
-            return <g key={i} data-current={month === i}>
-              <path className="viz-year-baseline" d={path(mark.baseline)} />
-              {row.rounds > 0 && <path className="viz-year-round" d={path(mark.round)} />}
-              {row.practice > 0 && <path className="viz-year-practice" d={path(mark.practice)} />}
-              <text x={mark.label[0]} y={mark.label[1]} textAnchor="middle" dominantBaseline="central">{shortMonth[i]}</text>
-            </g>;
-          })}
-          <text className="viz-year-number" x={center} y={center} textAnchor="middle" dominantBaseline="central">{year}</text>
-        </svg>
-        <div>
-          <Selector label="Year" options={years.map((value) => [String(value), String(value)])} value={String(year)} onChange={(value) => { setSelection(value); setMonth(null); }} />
-          <Selector label="Month" value={month === null ? "" : String(month)} onChange={(value) => setMonth(value === "" ? null : Number(value))}
-            options={[["", "Whole year"], ...months.map((label, i): [string, string] => [String(i), label])]} />
-          {current && <p className="viz-readout">{current.rounds} rounds · {current.practice} practice sessions · {current.holes} scored holes</p>}
-          <p className="viz-legend">Solid: rounds · Dashes: practice · Blank: no completed activity</p>
-          <Button tone="secondary" onClick={() => { setError(false); void savePng().catch(() => setError(true)); }}>Save year PNG</Button>
-          {error && <p role="status">Could not save the image. Try again.</p>}
+  return <Instrument title="Golf year" takeaway={busiest >= 0 ? `${months[busiest]} was busiest` : "Activity by month"}>
+    <div className="viz-year-controls">
+      {years.length <= 4 ? <div className="viz-compact-segments"><Segmented label="Year" value={String(year)} options={yearOptions} onChange={chooseYear} /></div>
+        : <Selector label="Year" value={String(year)} options={yearOptions.map(({ id, label }) => [id, label])} onChange={chooseYear} />}
+      <Button tone="secondary" onClick={() => { void save(); }}>Save year PNG</Button>
+    </div>
+    {error && <p role="status">Image not saved. Try again.</p>}
+    <div className="viz-year">
+      <div className="viz-year-visual">
+        <YearDial svgRef={svg} year={year} rows={rows} month={month} reveal={reveal} select={(i) => setMonth(month === i ? null : i)} />
+        <div className="viz-year-center" aria-hidden="true">
+          <span>{month === null ? "Whole year" : months[month]}</span>
+          <strong>{year}</strong>
+          <div><b><RollingNumber value={counts.rounds} format={countText} /></b> rounds <i>·</i> <b><RollingNumber value={counts.practice} format={countText} /></b> sessions</div>
         </div>
+        <p className="sr-only" aria-live="polite">{month === null ? year : months[month]}: {counts.rounds} {counts.rounds === 1 ? "round" : "rounds"} and {counts.practice} practice {counts.practice === 1 ? "session" : "sessions"}</p>
       </div>
-      <DataTable title="Year data" columns={["Month", "Rounds", "Practice sessions", "Scored holes"]}
-        rows={rows.map((row, i) => ({ key: months[i], cells: [months[i], row.rounds, row.practice, row.holes] }))} />
-    </>}
+      <div className="viz-year-panel">
+        <div>
+          <h3>Highlights</h3>
+          <dl className="viz-year-highlights">{highlights.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        </div>
+        {current && month !== null && <div className="viz-year-detail">
+          <div><h3>{months[month]}</h3><Button tone="quiet" onClick={() => setMonth(null)}>Whole year</Button></div>
+          <p>{current.holes} scored holes</p>
+          {current.records.length ? <ul>{[...current.records].sort((a, b) => a.day - b.day).map((item) =>
+            <li key={`${item.kind}-${item.id}`}><span>{item.title}</span><small>{yearDate(item.date)} · {describeRecord(item)}</small></li>)}</ul>
+            : <p>No recorded activity</p>}
+        </div>}
+        <ul className="viz-year-key" aria-label="Plot key">
+          <li><i data-mark="round" /> Rounds</li><li><i data-mark="practice" /> Practice</li><li><i data-mark="event" /> Lessons &amp; equipment</li>
+        </ul>
+      </div>
+    </div>
+    <DataTable title="Year data" columns={["Month", "Rounds", "Practice sessions", "Scored holes"]}
+      rows={rows.map((row, i) => ({ key: months[i], cells: [months[i], row.rounds, row.practice, row.holes] }))} />
   </Instrument>;
 }

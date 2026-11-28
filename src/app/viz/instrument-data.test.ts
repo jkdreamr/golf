@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chartSamples } from "./instrument-fixtures";
-import { localYear, percentiles, sessionRuns, wilson } from "./instrument-data";
+import { localYear, percentiles, runningOutcomes, sessionRuns, wilson } from "./instrument-data";
 
 describe("visualization facts", () => {
   it("leaves unknown rates out and gives sparse outcomes wide Wilson intervals", () => {
@@ -23,5 +23,12 @@ describe("visualization facts", () => {
   });
   it("keeps timezone-free imported dates in their stated year", () => {
     expect(localYear("2025-01-01")).toBe(2025);
+  });
+  it("counts only recorded makes and misses in the running rate", () => {
+    expect(runningOutcomes([])).toEqual([]);
+    expect(runningOutcomes([null, false, true, null])).toEqual([
+      { made: 0, recorded: 0, rate: null }, { made: 0, recorded: 1, rate: 0 },
+      { made: 1, recorded: 2, rate: .5 }, { made: 1, recorded: 2, rate: .5 }
+    ]);
   });
 });

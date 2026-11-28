@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { scoringTrend } from "./trend";
 
 async function scrollScene(page: Page, id: string, progress: number) {
   await page.locator(`#${id}`).evaluate((scene, progress) => {
@@ -52,8 +53,8 @@ test.describe("Pin landing", () => {
     await scrollScene(page, "chapter-trends", .8);
     await expect.poll(async () => Math.abs((await frame.boundingBox())!.y)).toBeLessThan(2);
     await expect(contour).not.toHaveAttribute("d", original!);
-    await expect(chart).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){35}$/);
-    await expect(trend.locator(".yardage-trend__point")).toHaveCount(40);
+    await expect(chart).toHaveAttribute("d", new RegExp(`^M[^MC]+(?:C[^MC]+){${scoringTrend.average.length - 1}}$`));
+    await expect(trend.locator(".yardage-trend__point")).toHaveCount(scoringTrend.average.length + 4);
 
     const slider = trend.getByRole("slider", { name: "Select sample round" });
     await slider.press("Home");

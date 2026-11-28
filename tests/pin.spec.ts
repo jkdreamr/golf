@@ -2,6 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { read, utils, write } from "xlsx";
 import { readFile } from "node:fs/promises";
+import { DEMO_ROUNDS } from "../src/data/demo";
+import { scoringTrend } from "../src/app/landing/trend";
+import { scoreRelation } from "../src/app/ui/scorecard";
 
 test("records a partial round, keeps zero and false, and shows it in Journal", async ({ page }) => {
   await page.goto("/#game");
@@ -62,7 +65,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await expect(page.getByRole("heading", { name: "Game Trends" })).toBeVisible();
   await page.getByRole("button", { name: /^Fairways / }).click();
   await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
-  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuenow", "39");
+  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuenow", String(DEMO_ROUNDS.length - 1));
   await page.getByRole("link", { name: "Journal", exact: true }).click();
   await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
   await context.setOffline(false);
@@ -129,8 +132,15 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await page.goto("/");
   const positive = colorScheme === "dark" ? "rgb(48, 209, 88)" : "rgb(28, 114, 52)";
   const negative = colorScheme === "dark" ? "rgb(255, 147, 140)" : "rgb(191, 39, 36)";
+  const neutral = colorScheme === "dark" ? "rgb(199, 199, 204)" : "rgb(86, 86, 92)";
+  const strokeForChange = (change: number) => change < 0 ? positive : change > 0 ? negative : neutral;
+  const trendStroke = (rounds: typeof DEMO_ROUNDS) => {
+    const toPar = (round: (typeof rounds)[number]) => round.holes.reduce((sum, { score, par }) => sum + score! - par!, 0) / round.holeCount;
+    return strokeForChange(toPar(rounds.at(-1)!) - toPar(rounds[0]));
+  };
   const preview = page.getByRole("region", { name: "Interactive Game preview" });
-  await expect(preview.locator(".chart-line")).toHaveCSS("stroke", positive);
+  const { average } = scoringTrend;
+  await expect(preview.locator(".chart-line")).toHaveCSS("stroke", strokeForChange(average.at(-1)! - average[0]));
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });
   await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 3");
@@ -152,20 +162,30 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await focus.getByRole("button", { name: "Reset demo" }).click();
   await expect(focus.getByRole("button", { name: "Generate practice session" })).toBeVisible();
   await page.getByRole("link", { name: "Try the demo" }).click();
-  await expect(page.getByText(/^Avg\. (to par|strokes) per 18 · 40 rounds$/)).toBeVisible();
-  await expect(page.locator(".chart-raw-points circle")).toHaveCount(40);
+  await expect(page.getByText(new RegExp(`^Avg\\. (to par|strokes) per 18 · ${DEMO_ROUNDS.length} rounds$`))).toBeVisible();
+  await expect(page.locator(".chart-raw-points circle")).toHaveCount(DEMO_ROUNDS.length);
   await button(page, "Raw rounds").click();
   const chart = page.getByRole("slider", { name: "Select Round on Chart" });
   const svg = chart.locator("svg");
-  await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){39}$/);
+  await expect(svg.locator(".chart-line")).toHaveAttribute("d", new RegExp(`^M[^MC]+(?:C[^MC]+){${DEMO_ROUNDS.length - 1}}$`));
   const path = (await svg.locator(".chart-line").getAttribute("d"))!;
   const stops = path.slice(1).split("C").map((segment) => Number(segment.split(" ").at(-1)!.split(",")[0]));
-  expect((stops[1] - stops[0]) / (stops[2] - stops[1])).toBeCloseTo(17 / 16, 6);
-  for (const [range, stroke] of [["5 rounds", positive], ["20 rounds", negative], ["1 year", positive], ["All", positive]]) {
+  const dates = DEMO_ROUNDS.slice(0, 3).map(({ startedAt }) => Date.parse(startedAt));
+  expect((stops[1] - stops[0]) / (stops[2] - stops[1])).toBeCloseTo((dates[1] - dates[0]) / (dates[2] - dates[1]), 6);
+  const yearCutoff = Date.parse(DEMO_ROUNDS.at(-1)!.startedAt) - 365 * 24 * 60 * 60 * 1000;
+  const ranges = [
+    ["5 rounds", DEMO_ROUNDS.slice(-5)],
+    ["20 rounds", DEMO_ROUNDS.slice(-20)],
+    ["1 year", DEMO_ROUNDS.filter(({ startedAt }) => Date.parse(startedAt) >= yearCutoff)],
+    ["All", DEMO_ROUNDS]
+  ] as const;
+  for (const [range, rounds] of ranges) {
     await button(page, range).click();
-    await expect(svg.locator(".chart-line")).toHaveCSS("stroke", stroke);
+    await expect(svg.locator(".chart-line")).toHaveCSS("stroke", trendStroke(rounds));
   }
-  await expect(button(page, /Hole 4, Score/)).toHaveClass(/scorecard__cell--eagle/);
+  const { score, par } = DEMO_ROUNDS.at(-1)!.holes[3];
+  const relation = scoreRelation(score, par);
+  await expect(button(page, /Hole 4, Score/)).toHaveClass(new RegExp(`scorecard__cell--${relation === "albatross" ? "eagle" : relation}`));
   await button(page, /Hole 3, Score/).click();
   await expect(page.locator(".instrument-footer")).toContainText("Hole 3");
   await button(page, /Hole 3, Score/).press("ArrowRight");

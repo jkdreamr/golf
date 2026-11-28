@@ -4,7 +4,7 @@ import type { AggregateRound, Course, JournalEntry, PracticeRoutine, PracticeSes
 import { summarizePerformance, getScoreToPar } from "../stats/engine";
 import { createBackup, restoreBackup } from "./backup";
 import { db, demoDb, PinDatabase } from "./database";
-import { DEMO_ROUNDS, seedDemo } from "./demo";
+import { DEMO_JOURNAL, DEMO_PRACTICE, DEMO_ROUNDS, seedDemo } from "./demo";
 import { startPractice } from "./practice";
 import { schemaV2 } from "./schema";
 
@@ -78,10 +78,33 @@ describe("foundation storage migration", () => {
     databases.push(db, demoDb);
     await db.open();
     await seedDemo();
-    expect(await demoDb.rounds.count()).toBe(40);
+    expect(await demoDb.rounds.count()).toBe(DEMO_ROUNDS.length);
     const backup = await createBackup();
     expect(backup.data.rounds).toEqual([]);
+    expect(backup.data.practiceSessions).toEqual([]);
+    expect(backup.data.journalEntries).toEqual([]);
     await restoreBackup(backup);
-    expect(await demoDb.rounds.count()).toBe(40);
+    expect(await demoDb.rounds.count()).toBe(DEMO_ROUNDS.length);
+  });
+
+  it("replaces stale demo data once without changing personal records", async () => {
+    databases.push(db, demoDb);
+    await Promise.all([db.open(), demoDb.open()]);
+    await db.rounds.add(round);
+    await demoDb.rounds.add(round);
+    await demoDb.practiceSessions.add(session);
+    await demoDb.journalEntries.add(note);
+    await demoDb.settings.put({ key: "demo-data-version", value: 0, updatedAt: timestamp });
+
+    await seedDemo();
+    expect(await demoDb.rounds.get(round.id)).toBeUndefined();
+    expect(await demoDb.practiceSessions.get(session.id)).toBeUndefined();
+    expect(await demoDb.journalEntries.get(note.id)).toBeUndefined();
+    expect(await db.rounds.get(round.id)).toEqual(round);
+
+    await Promise.all([seedDemo(), seedDemo()]);
+    expect(await demoDb.rounds.orderBy("startedAt").toArray()).toEqual(DEMO_ROUNDS);
+    expect(await demoDb.practiceSessions.orderBy("startedAt").toArray()).toEqual(DEMO_PRACTICE);
+    expect(await demoDb.journalEntries.orderBy("date").toArray()).toEqual(DEMO_JOURNAL);
   });
 });
