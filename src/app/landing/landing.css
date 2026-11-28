@@ -415,6 +415,11 @@
 .yardage-focus .button--secondary { min-height: 49px; border-radius: 100px; }
 .yardage-focus .yardage-link { padding-inline: 10px; }
 
+@media (min-width: 1560px) {
+  .yardage-scene--practice .yardage-scene__heading { font-size: clamp(5.5rem, 5.5vw, 6.6rem); }
+  .yardage-focus-object { width: min(100%, 710px); }
+}
+
 .yardage-scene--loop { --scene-travel: clamp(550px, 120svh, 1180px); }
 .yardage-scene--loop .yardage-scene__layout { justify-items: center; text-align: center; gap: clamp(12px, 2.2svh, 25px); }
 .yardage-scene--loop .yardage-scene__heading { max-width: none; }

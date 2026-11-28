@@ -3,9 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function scrollScene(page: Page, id: string, progress: number) {
   await page.locator(`#${id}`).evaluate((scene, progress) => {
-    const frame = scene.firstElementChild as HTMLElement;
+    const rect = scene.getBoundingClientRect();
+    const frame = scene.firstElementChild!.getBoundingClientRect();
     window.scrollTo({
-      top: window.scrollY + scene.getBoundingClientRect().top + (scene.offsetHeight - frame.offsetHeight) * progress,
+      top: window.scrollY + rect.top + (rect.height - frame.height) * progress,
       behavior: "instant"
     });
   }, progress);
