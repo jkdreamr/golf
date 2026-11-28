@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5f7">
+  <meta name="description" content="Pin Stack is a tactile concept for recording and reviewing a golf round.">
+  <title>Pin Stack</title>
+  <link rel="stylesheet" href="stack.css">
+  <script src="stack.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <symbol id="pin" viewBox="0 0 32 32">
+      <path d="M9 26V5h17l-5 6 5 6H9m-4 10h13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="undo-icon" viewBox="0 0 24 24"><path d="M10 5 5 10l5 5M5 10h9a5 5 0 0 1 0 10h-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="land" viewBox="0 0 550 390">
+      <path class="land-base" d="M-42 449C-40 337 29 295 87 241c54-49 85-110 175-128 88-19 145-54 171-89 20-25 43-34 117-37l26 432Z"/>
+      <g class="land-lines">
+        <path id="contour" d="M-62 384c74-4 97-31 127-77 34-52 45-67 99-77 62-12 82-57 126-70 41-13 67 20 114-6 47-26 46-80 106-97 34-10 55-6 78 7"/>
+        <use href="#contour" transform="translate(0 -18)"/>
+        <use href="#contour" transform="translate(0 -9)"/>
+        <use href="#contour" transform="translate(0 9)"/>
+        <use href="#contour" transform="translate(0 18)"/>
+        <use href="#contour" transform="translate(0 27)"/>
+        <use href="#contour" transform="translate(0 36)"/>
+        <use href="#contour" transform="translate(0 45)"/>
+        <use href="#contour" transform="translate(0 54)"/>
+        <use href="#contour" transform="translate(0 63)"/>
+        <use href="#contour" transform="translate(0 72)"/>
+        <use href="#contour" transform="translate(0 81)"/>
+        <use href="#contour" transform="translate(0 90)"/>
+        <use href="#contour" transform="translate(0 99)"/>
+        <use href="#contour" transform="translate(0 108)"/>
+        <use href="#contour" transform="translate(0 117)"/>
+        <use href="#contour" transform="translate(0 126)"/>
+        <use href="#contour" transform="translate(0 135)"/>
+        <use href="#contour" transform="translate(0 144)"/>
+      </g>
+      <path class="land-fairway" d="M170 298c37 12 59-43 97-54 23-6 62-2 78-17 14-14 10-37 33-52 21-14 51-3 58-21 6-16-15-32-43-29-30 3-59 29-83 44-28 18-73 17-105 44-36 31-66 70-35 85Z"/>
+      <path class="land-route" d="M157 328c56-37 66-89 120-104 31-8 68-1 81-38 11-26 29-36 58-37"/>
+      <circle class="land-tee" cx="157" cy="328" r="5"/>
+      <ellipse class="land-hole" cx="416" cy="149" rx="10" ry="4"/>
+      <path class="land-flag" d="M416 149V84l42 14-42 13"/>
+    </symbol>
+  </defs>
+</svg>
+<a class="skip" href="#main">Skip to Play</a>
+<header class="mast">
+  <button type="button" class="brand" id="play" aria-label="Pin Play"><svg aria-hidden="true"><use href="#pin"/></svg>Pin</button>
+  <span class="mast-page">Play</span>
+  <button type="button" id="round-link" class="icon-text" hidden><svg aria-hidden="true"><use href="#layers"/></svg><span>Scorecard</span></button>
+</header>
+<main class="layout" id="main" tabindex="-1">
+  <aside class="field-note" aria-hidden="true">
+    <div class="field-meta"><span>Juniper Ridge Golf Club</span><span>Par 72</span></div>
+    <div id="folio-title" class="folio-title">Juniper<br>Ridge</div>
+    <svg class="field-art" viewBox="0 0 550 390" preserveAspectRatio="xMidYMax slice"><use href="#land"/></svg>
+    <div class="field-foot"><span>18 Holes</span><span id="folio-status">Play</span></div>
+  </aside>
+  <div class="workbench">
+    <section id="home" class="screen home" aria-labelledby="home-title">
+      <div class="cover-deck">
+        <div class="cover">
+          <div class="cover-meta"><span>Golf Club</span><span>Par 72</span></div>
+          <h1 id="home-title" tabindex="-1">Juniper<br>Ridge</h1>
+          <svg class="cover-art" viewBox="0 0 550 390" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><use href="#land"/></svg>
+          <div class="cover-foot"><span>18 Holes</span><span id="home-status">Round 01</span></div>
+        </div>
+      </div>
+      <button type="button" class="primary" id="start">Start Round</button>
+      <button type="button" class="text-button" id="sample">View Sample Round</button>
+    </section>
+    <section id="record" class="screen record" aria-labelledby="hole-title" hidden>
+      <div class="stage-line"><span>Juniper Ridge</span><span id="hole-progress">01 / 18</span></div>
+      <div class="ticket-deck">
+        <div class="card-edge" aria-hidden="true"></div>
+        <article class="ticket" id="active-card">
+          <header class="ticket-head">
+            <div><h1 id="hole-title" tabindex="-1">Hole 1</h1><span id="hole-distance">392 Yards</span></div>
+            <span class="par" id="hole-par">Par 4</span>
+          </header>
+          <div class="number-area">
+            <svg class="ticket-art" viewBox="0 0 550 390" aria-hidden="true"><use href="#land"/></svg>
+            <div class="dial">
+              <div class="number-window" aria-hidden="true"><span id="score-number">−</span></div>
+              <span class="dial-label">Strokes</span>
+              <span id="score-type" class="score-type"></span>
+            </div>
+            <div class="steppers" role="group" aria-label="Strokes" aria-describedby="score-help">
+              <button type="button" id="stroke-less" aria-label="Remove Stroke">−</button>
+              <button type="button" id="stroke-more" aria-label="Add Stroke">+</button>
+            </div>
+            <span class="scrub-label" id="score-help">Drag to Score</span>
+          </div>
+          <div class="ticket-stats">
+            <div class="stat">
+              <span>Putts</span>
+              <div class="putt-control" role="group" aria-label="Putts">
+                <button type="button" id="putt-less" aria-label="Remove Putt">−</button>
+                <span id="putt-number" aria-hidden="true">−</span>
+                <button type="button" id="putt-more" aria-label="Add Putt">+</button>
+              </div>
+            </div>
+            <div class="stat">
+              <span>Fairway</span>
+              <div class="options" id="fairway" role="group" aria-label="Fairway">
+                <button type="button" data-value="Left" aria-pressed="false">Left</button>
+                <button type="button" data-value="Hit" aria-pressed="false">Hit</button>
+                <button type="button" data-value="Right" aria-pressed="false">Right</button>
+              </div>
+            </div>
+            <div class="stat">
+              <span>GIR</span>
+              <div class="options" id="green" role="group" aria-label="Green in Regulation">
+                <button type="button" data-value="Yes" aria-pressed="false">Yes</button>
+                <button type="button" data-value="No" aria-pressed="false">No</button>
+              </div>
+            </div>
+          </div>
+          <div class="throw-zone" id="throw-zone">
+            <span class="grip" aria-hidden="true"></span>
+            <span>Swipe Up to Finish</span>
+          </div>
+        </article>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="undo" disabled><svg aria-hidden="true"><use href="#undo-icon"/></svg>Undo</button>
+        <button type="button" class="primary" id="finish" disabled>Finish Hole</button>
+      </div>
+    </section>
+    <section id="complete" class="screen complete" aria-labelledby="complete-title" hidden>
+      <div class="stage-line"><span>Juniper Ridge</span><span id="complete-progress">01 / 18</span></div>
+      <div class="receipt-stage">
+        <h1 id="complete-title" tabindex="-1">Hole 1<br>Complete</h1>
+        <div class="receipt-deck" id="receipt-deck">
+          <div class="receipt-back" aria-hidden="true"></div>
+          <div class="receipt-back" aria-hidden="true"></div>
+          <div id="receipt-leaves" aria-hidden="true"></div>
+          <article class="receipt" id="saved-card">
+            <div class="receipt-top"><span id="receipt-hole">Hole 01</span><svg aria-hidden="true"><use href="#check"/></svg></div>
+            <strong id="receipt-score">3</strong>
+            <div class="receipt-type" id="receipt-type">Birdie</div>
+            <svg class="receipt-art" viewBox="0 0 550 390" aria-hidden="true"><use href="#land"/></svg>
+            <div class="receipt-foot"><span id="receipt-par">Par 4</span><span id="receipt-putts">1 Putt</span></div>
+          </article>
+        </div>
+        <div class="save-count"><svg aria-hidden="true"><use href="#layers"/></svg><span id="saved-count">1 of 18 Saved</span></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="unfinish"><svg aria-hidden="true"><use href="#undo-icon"/></svg>Undo</button>
+        <button type="button" class="primary" id="next">Next Hole</button>
+      </div>
+    </section>
+    <section id="summary" class="screen summary" aria-labelledby="summary-title" hidden>
+      <div class="stage-line"><span>Juniper Ridge</span><span id="summary-mode">Round 01</span></div>
+      <div class="summary-title">
+        <h1 id="summary-title" tabindex="-1">Scorecard</h1>
+        <div><strong id="round-total">74</strong><span id="round-result">+2</span></div>
+      </div>
+      <div class="fan-space" id="fan-space">
+        <div class="fan" id="fan" aria-hidden="true"></div>
+      </div>
+      <div class="deck-nav">
+        <button type="button" class="deck-step" id="prev-card" aria-label="Previous Hole">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+        </button>
+        <label class="deck-index"><span id="fan-label">Hole 01 / 18</span><input type="range" id="scrubber" min="1" max="18" value="1" aria-label="Browse Holes"></label>
+        <button type="button" class="deck-step" id="next-card" aria-label="Next Hole">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div class="summary-bottom">
+        <dl class="summary-stats">
+          <div><dt>Putts</dt><dd id="total-putts">33</dd></div>
+          <div><dt>Fairways</dt><dd id="total-fairways">9 / 14</dd></div>
+          <div><dt>GIR</dt><dd id="total-green">10 / 18</dd></div>
+        </dl>
+        <button type="button" class="primary" id="back">Back to Play</button>
+      </div>
+    </section>
+    <span class="sr-only" id="announcement" role="status"></span>
+    <noscript><p>Enable JavaScript to Record a Round.</p></noscript>
+  </div>
+</main>
+</body>
+</html>

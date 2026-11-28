@@ -1,0 +1,66 @@
+[
+  {
+    "key": "dailyme",
+    "title": "Nutrition App UI DailyMe",
+    "shot": "https://dribbble.com/shots/27201379-Nutrition-App-UI-DailyMe",
+    "asset": "https://cdn.dribbble.com/userupload/47121914/file/still-f60683d9f7b469071235659a48e49633.png?resize=940x705&vertical=center"
+  },
+  {
+    "key": "golfy",
+    "title": "Golf Tracker App Design Golf Training Mobile App UI UX Golfy",
+    "shot": "https://dribbble.com/shots/25993100-Golf-Tracker-App-Design-Golf-Training-Mobile-App-UI-UX-Golfy",
+    "asset": "https://cdn.dribbble.com/userupload/43214454/file/original-08da9ccb092fa5de729fd9337eaf9bef.jpg?resize=940x705&vertical=center"
+  },
+  {
+    "key": "golf-companion",
+    "title": "Golf Companion App Stats Rankings",
+    "shot": "https://dribbble.com/shots/27731364-Golf-Companion-App-Stats-Rankings",
+    "asset": "https://cdn.dribbble.com/userupload/49022504/file/713d6fa9d02b1aa9a8c0ace212d79cdb.png?resize=940x705&vertical=center"
+  },
+  {
+    "key": "holeswing",
+    "title": "Holeswing Golf App Input Score Round Setup",
+    "shot": "https://dribbble.com/shots/15863889-Holeswing-Golf-App-Input-Score-Round-Setup",
+    "asset": "https://cdn.dribbble.com/userupload/32153868/file/original-a3359f5c25cade4170c54148ff0f51bc.png?resize=940x705&vertical=center"
+  },
+  {
+    "key": "fitness",
+    "title": "Fitness App UI",
+    "shot": "https://dribbble.com/shots/24242234-Fitness-App-UI",
+    "asset": "https://cdn.dribbble.com/userupload/14782148/file/original-2030b61b5c8049fe690fc823690d8387.png?resize=940x705&vertical=center"
+  },
+  {
+    "key": "apx",
+    "title": "APX Fitness App Light Dark Mode",
+    "shot": "https://dribbble.com/shots/27715922-APX-Fitness-App-Light-Dark-Mode",
+    "asset": "https://cdn.dribbble.com/userupload/48965088/file/7306b41f8c0cc58715e271b855f015bf.png?resize=940x705&vertical=center"
+  },
+  {
+    "key": "smart-nutrition",
+    "title": "Smart Nutrition App UI Calorie Tracker Food Scanner Experien",
+    "shot": "https://dribbble.com/shots/27225599-Smart-Nutrition-App-UI-Calorie-Tracker-Food-Scanner-Experien",
+    "asset": "https://cdn.dribbble.com/userupload/47203747/file/3e7119d2c6fa22da73ae2ad97ef02eca.png?resize=940x705&vertical=center"
+  },
+  {
+    "key": "football",
+    "title": "Football Live Scores Mobile App",
+    "shot": "https://dribbble.com/shots/27883811-Football-Live-Scores-Mobile-App",
+    "asset": "https://cdn.dribbble.com/userupload/49600826/file/b300cf5a5b7f15e02c94a223ef493d1e.png?resize=940x705&vertical=center"
+  },
+  {
+    "key": "bike-ride",
+    "title": "Bike Ride Tracking App",
+    "shot": "https://dribbble.com/shots/27906334-Bike-Ride-Tracking-App",
+    "asset": "https://cdn.dribbble.com/userupload/49683300/file/8432e46c330175dd88cb4e5277ce6ade.jpg?resize=940x705&vertical=center"
+  },
+  {
+    "key": "mobbin-ios",
+    "title": "Mobbin: Fitbod, Nike Run Club & Strava (iOS)",
+    "shot": "https://mobbin.com/explore/mobile/app-categories/health-fitness",
+    "apps": [
+      "Strava iOS Fitness App Design App screen",
+      "Fitbod iOS Fitness App Design App screen",
+      "Nike Run Club iOS Fitness App Design App screen"
+    ]
+  }
+]
