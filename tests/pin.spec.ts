@@ -93,7 +93,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await instrument.getByRole("button", { name: "Increase strokes" }).click();
   await instrument.getByRole("button", { name: "Next hole" }).click();
   await expect(instrument.locator(".v3-hole-label")).toContainText("Hole 4");
-  await page.goto("/#demo");
+  await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(page.getByText(/^(To par|Strokes) per 18 · 5 rounds$/)).toBeVisible();
   await expect(button(page, /Hole 4, Score/)).toHaveClass(/scorecard__cell--eagle/);
   await button(page, /Hole 3, Score/).click();
