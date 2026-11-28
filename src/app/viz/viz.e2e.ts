@@ -102,10 +102,19 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   await page.getByRole("slider", { name: "Select attempt" }).press("Home");
   await expect(page.getByRole("slider", { name: "Select attempt" })).toHaveAttribute("aria-valuetext", /^Attempt 1 of 20:/);
   await choose.selectOption("Golf year");
-  await page.getByRole("combobox", { name: "Year", exact: true }).selectOption("2025");
-  await page.getByRole("combobox", { name: "Month", exact: true }).selectOption("4");
-  await expect(page.getByRole("region", { name: "Golf year" })).toContainText("scored holes");
-  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save year PNG" }).click()]);
+  const year = page.getByRole("region", { name: "Golf year" });
+  await year.getByRole("button", { name: "2025", exact: true }).click();
+  const may = year.getByRole("button", { name: "May", exact: true });
+  await may.press("Enter");
+  await expect(may).toHaveAttribute("aria-pressed", "true");
+  await expect(year).toContainText("scored holes");
+  const january = year.getByRole("button", { name: "January", exact: true });
+  await january.locator(".viz-year-sector").click();
+  await expect(january).toHaveAttribute("aria-pressed", "true");
+  await expect(may).toHaveAttribute("aria-pressed", "false");
+  await expect(year.getByText("No recorded activity")).toBeVisible();
+  await expect(year.locator(".viz-year-event").first()).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent("download"), year.getByRole("button", { name: "Save year PNG" }).click()]);
   expect(file.suggestedFilename()).toBe("pin-golf-year-2025.png");
 });
 

@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
-import type { JournalKind, PracticeSession, Round } from "../../domain/types";
-import { summarizePerformance } from "../../stats/engine";
+import { useMemo, useRef, useState } from "react";
+import type { JournalEntry, JournalKind, PracticeSession, Round } from "../../domain/types";
 import { formatDate } from "../common";
-import { Button } from "../ui/primitives";
+import { Button, Segmented } from "../ui/primitives";
+import { saveYearCard, YearDial, type YearHighlight } from "./golf-year-art";
+import { golfYears, months, yearHighlights, type YearRecord } from "./golf-year-data";
 import { DataTable, Instrument, Selector } from "./instrument";
-import { localYear } from "./instrument-data";
+import { RollingNumber } from "./motion";
 
 export interface TimelineEvent {
   key: string;
@@ -64,123 +65,79 @@ export function PerformanceTimeline({ events }: { events: TimelineEvent[] }) {
   </Instrument>;
 }
 
-const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const shortMonth = months.map((month) => month.slice(0, 3));
-const sweep = Math.PI / 6;
-const center = 180;
-const polar = (angle: number, radius: number) => [center + Math.sin(angle) * radius, center - Math.cos(angle) * radius] as const;
-const monthIndex = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) ? Number(date.slice(5, 7)) - 1 : new Date(date).getMonth();
-const scaled = (count: number, max: number) => max && count ? 15 + 57 * count / max : 0;
-type Monthly = { rounds: number; practice: number; holes: number };
+const noEntries: readonly JournalEntry[] = [];
+const shortDate = { month: "short", day: "numeric" } as const;
+const countText = (value: number) => String(Math.round(value));
+const yearDate = (date: string) => formatDate(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00` : date, shortDate);
+const describeRecord = (item: YearRecord) => item.kind === "round"
+  ? item.score === null ? "Round" : `${item.score} strokes`
+  : item.kind === "practice" ? "Practice" : item.kind === "lesson" ? "Lesson" : "Equipment";
 
-function rings(row: Monthly, index: number, max: number) {
-  const a = index * sweep;
-  return {
-    label: polar(a, 157),
-    baseline: [polar(a - .205, 77), polar(a + .205, 77)] as const,
-    round: [polar(a - .09, 82), polar(a - .09, 82 + scaled(row.rounds, max))] as const,
-    practice: [polar(a + .09, 82), polar(a + .09, 82 + scaled(row.practice, max))] as const
-  };
-}
-
-function yearArt(pen: CanvasRenderingContext2D, rows: Monthly[], year: number, max: number, theme: CSSStyleDeclaration) {
-  const token = (name: string) => theme.getPropertyValue(name).trim();
-  pen.fillStyle = token("--surface"); pen.fillRect(0, 0, 1080, 1080);
-  pen.fillStyle = token("--ink"); pen.font = "600 41px system-ui"; pen.fillText("Pin · Golf year", 74, 107);
-  pen.save(); pen.translate(158, 130); pen.scale(764 / 360, 764 / 360);
-  function line(points: readonly [readonly [number, number], readonly [number, number]], color: string, width: number, dashed = false) {
-    pen.strokeStyle = token(color); pen.lineWidth = width; pen.setLineDash(dashed ? [3, 3] : []); pen.beginPath();
-    pen.moveTo(...points[0]); pen.lineTo(...points[1]); pen.stroke();
-  }
-  rows.forEach((row, i) => {
-    const mark = rings(row, i, max);
-    line(mark.baseline, "--line-strong", 1);
-    if (row.rounds) line(mark.round, "--ink", 4);
-    if (row.practice) line(mark.practice, "--ink-secondary", 2, true);
-    pen.fillStyle = token("--ink-secondary"); pen.font = "11px system-ui"; pen.textAlign = "center"; pen.textBaseline = "middle";
-    pen.fillText(shortMonth[i], ...mark.label);
-  });
-  pen.fillStyle = token("--ink"); pen.font = "650 41px system-ui"; pen.fillText(String(year), center, center);
-  pen.restore();
-  pen.fillStyle = token("--ink"); pen.font = "600 34px system-ui";
-  pen.fillText(`${rows.reduce((n, row) => n + row.rounds, 0)} rounds · ${rows.reduce((n, row) => n + row.practice, 0)} practice sessions`, 74, 951);
-  pen.fillStyle = token("--ink-secondary"); pen.font = "25px system-ui";
-  pen.fillText("Solid: rounds   ·   Dashed: practice", 74, 1007);
-}
-
-export function GolfYear({ rounds, sessions }: { rounds: Round[]; sessions: PracticeSession[] }) {
+export function GolfYear({ rounds, sessions, entries = noEntries }: { rounds: Round[]; sessions: PracticeSession[]; entries?: readonly JournalEntry[] }) {
   const [selection, setSelection] = useState("");
   const [month, setMonth] = useState<number | null>(null);
+  const [reveal, setReveal] = useState(true);
   const [error, setError] = useState(false);
-  const history = useMemo(() => {
-    const history = new Map<number, Monthly[]>();
-    function group(date: string) {
-      const year = localYear(date);
-      if (!Number.isFinite(year)) return;
-      if (!history.has(year)) history.set(year, months.map(() => ({ rounds: 0, practice: 0, holes: 0 })));
-      return history.get(year)?.[monthIndex(date)];
-    }
-    for (const round of rounds) {
-      if (round.status !== "complete") continue;
-      const row = group(round.startedAt);
-      if (row) { row.rounds++; row.holes += summarizePerformance([round]).scoring.recorded; }
-    }
-    for (const session of sessions) {
-      if (!session.completedAt) continue;
-      const row = group(session.startedAt);
-      if (row) row.practice++;
-    }
-    return history;
-  }, [rounds, sessions]);
+  const svg = useRef<SVGSVGElement>(null);
+  const history = useMemo(() => golfYears(rounds, sessions, entries), [rounds, sessions, entries]);
   const years = [...history.keys()].sort((a, b) => b - a);
   const year = years.includes(Number(selection)) ? Number(selection) : years[0];
   const rows = history.get(year);
-  const max = Math.max(0, ...(rows ?? []).flatMap(({ rounds, practice }) => [rounds, practice]));
-  const totals = rows?.reduce((total, row) => ({ rounds: total.rounds + row.rounds, practice: total.practice + row.practice }), { rounds: 0, practice: 0 });
-  const current = month === null ? null : rows?.[month];
-  async function savePng() {
-    if (!rows) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1080;
-    const pen = canvas.getContext("2d");
-    if (!pen) throw new Error("Canvas unavailable");
-    yearArt(pen, rows, year, max, getComputedStyle(document.documentElement));
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("PNG unavailable")), "image/png"));
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url; link.download = `pin-golf-year-${year}.png`; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  if (!rows) return <Instrument title="Golf year" takeaway="No completed activity yet" />;
+
+  const totals = rows.reduce((total, row) => ({ rounds: total.rounds + row.rounds, practice: total.practice + row.practice }), { rounds: 0, practice: 0 });
+  const current = month === null ? null : rows[month];
+  const counts = current ?? totals;
+  const { best, busiest, longest } = yearHighlights(rows);
+  const highlights: YearHighlight[] = [
+    ...(best ? [{ label: "Best round", value: `${best.score} · ${best.title} · ${yearDate(best.date)}` }] : []),
+    ...(busiest >= 0 ? [{ label: "Busiest month", value: `${months[busiest]} · ${rows[busiest].records.length} activities` }] : []),
+    ...(longest ? [{ label: "Practice streak", value: `${longest} ${longest === 1 ? "week" : "weeks"}` }] : [])
+  ];
+  const chooseYear = (value: string) => { setSelection(value); setMonth(null); setReveal(false); };
+  const yearOptions = years.map((value) => ({ id: String(value), label: String(value) }));
+  async function save() {
+    if (!svg.current) return;
+    setError(false);
+    try { await saveYearCard(svg.current, year, totals, highlights); }
+    catch { setError(true); }
   }
-  return <Instrument title="Golf year" takeaway={totals ? `${year}: ${totals.rounds} ${totals.rounds === 1 ? "round" : "rounds"} and ${totals.practice} practice ${totals.practice === 1 ? "session" : "sessions"} completed`
-    : "Finish a round or practice session to start your annual recap."}>
-    {rows && <>
-      <div className="viz-year">
-        <svg viewBox="0 0 360 360" role="img" aria-label={`Monthly golf activity in ${year}. Solid marks are rounds; dashed marks are practice.`}>
-          <circle className="viz-year-ring" cx={center} cy={center} r="72" />
-          {rows.map((row, i) => {
-            const mark = rings(row, i, max);
-            const path = (points: typeof mark.round) => `M${points[0].join(" ")} L${points[1].join(" ")}`;
-            return <g key={i} data-current={month === i}>
-              <path className="viz-year-baseline" d={path(mark.baseline)} />
-              {row.rounds > 0 && <path className="viz-year-round" d={path(mark.round)} />}
-              {row.practice > 0 && <path className="viz-year-practice" d={path(mark.practice)} />}
-              <text x={mark.label[0]} y={mark.label[1]} textAnchor="middle" dominantBaseline="central">{shortMonth[i]}</text>
-            </g>;
-          })}
-          <text className="viz-year-number" x={center} y={center} textAnchor="middle" dominantBaseline="central">{year}</text>
-        </svg>
-        <div>
-          <Selector label="Year" options={years.map((value) => [String(value), String(value)])} value={String(year)} onChange={(value) => { setSelection(value); setMonth(null); }} />
-          <Selector label="Month" value={month === null ? "" : String(month)} onChange={(value) => setMonth(value === "" ? null : Number(value))}
-            options={[["", "Whole year"], ...months.map((label, i): [string, string] => [String(i), label])]} />
-          {current && <p className="viz-readout">{current.rounds} rounds · {current.practice} practice sessions · {current.holes} scored holes</p>}
-          <p className="viz-legend">Solid: rounds · Dashes: practice · Blank: no completed activity</p>
-          <Button tone="secondary" onClick={() => { setError(false); void savePng().catch(() => setError(true)); }}>Save year PNG</Button>
-          {error && <p role="status">Could not save the image. Try again.</p>}
+  return <Instrument title="Golf year" takeaway={busiest >= 0 ? `${months[busiest]} was busiest` : "Activity by month"}>
+    <div className="viz-year-controls">
+      {years.length <= 4 ? <div className="viz-compact-segments"><Segmented label="Year" value={String(year)} options={yearOptions} onChange={chooseYear} /></div>
+        : <Selector label="Year" value={String(year)} options={yearOptions.map(({ id, label }) => [id, label])} onChange={chooseYear} />}
+      <Button tone="secondary" onClick={() => { void save(); }}>Save year PNG</Button>
+    </div>
+    {error && <p role="status">Could not save the image. Try again.</p>}
+    <div className="viz-year">
+      <div className="viz-year-visual">
+        <YearDial svgRef={svg} year={year} rows={rows} month={month} reveal={reveal} select={(i) => setMonth(month === i ? null : i)} />
+        <div className="viz-year-center" aria-hidden="true">
+          <span>{month === null ? "Whole year" : months[month]}</span>
+          <strong>{year}</strong>
+          <div><b><RollingNumber value={counts.rounds} format={countText} /></b> rounds <i>·</i> <b><RollingNumber value={counts.practice} format={countText} /></b> sessions</div>
         </div>
+        <p className="sr-only" aria-live="polite">{month === null ? year : months[month]}: {counts.rounds} {counts.rounds === 1 ? "round" : "rounds"} and {counts.practice} practice {counts.practice === 1 ? "session" : "sessions"}</p>
       </div>
-      <DataTable title="Year data" columns={["Month", "Rounds", "Practice sessions", "Scored holes"]}
-        rows={rows.map((row, i) => ({ key: months[i], cells: [months[i], row.rounds, row.practice, row.holes] }))} />
-    </>}
+      <div className="viz-year-panel">
+        <div>
+          <h3>Highlights</h3>
+          <dl className="viz-year-highlights">{highlights.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        </div>
+        {current && month !== null && <div className="viz-year-detail">
+          <div><h3>{months[month]}</h3><Button tone="quiet" onClick={() => setMonth(null)}>Whole year</Button></div>
+          <p>{current.holes} scored holes</p>
+          {current.records.length ? <ul>{[...current.records].sort((a, b) => a.day - b.day).map((item) =>
+            <li key={`${item.kind}-${item.id}`}><span>{item.title}</span><small>{yearDate(item.date)} · {describeRecord(item)}</small></li>)}</ul>
+            : <p>No recorded activity</p>}
+        </div>}
+        <ul className="viz-year-key" aria-label="Plot key">
+          <li><i data-mark="round" /> Rounds</li><li><i data-mark="practice" /> Practice</li><li><i data-mark="event" /> Lessons &amp; equipment</li>
+        </ul>
+        <dl className="viz-year-scale"><dt>Score to par · outside in</dt><dd>Under par · 0–3 · +4–9 · +10–17 · +18 and up · Unknown</dd></dl>
+      </div>
+    </div>
+    <DataTable title="Year data" columns={["Month", "Rounds", "Practice sessions", "Scored holes"]}
+      rows={rows.map((row, i) => ({ key: months[i], cells: [months[i], row.rounds, row.practice, row.holes] }))} />
   </Instrument>;
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DEMO_ROUNDS } from "../../data/demo";
+import { DEMO_JOURNAL, DEMO_ROUNDS } from "../../data/demo";
 import { holePatterns } from "../../stats/explorer";
 import type { Round } from "../../domain/types";
 import { formatDate } from "../common";
@@ -50,7 +50,7 @@ export function VizGallery({ onInspect }: { onInspect: (round: Round | undefined
         setPracticeSample(session); setInstrument("Practice pulse");
       } }))
     ]} />}
-    {instrument === "Golf year" && <GolfYear rounds={chartRoundSamples} sessions={chartSamples} />}
+    {instrument === "Golf year" && <GolfYear rounds={chartRoundSamples} sessions={chartSamples} entries={DEMO_JOURNAL} />}
     {!instrument && style === "Season terrain" && <section className="viz-gallery__plate" aria-label="Season terrain">
       <SeasonTerrain points={points} unit="number" target={null} heading="Scoring across the season"
         basis={toPar ? "To par per 18" : "Strokes per 18"} toPar={toPar} displayScale={18} lowerIsBetter showAverage
