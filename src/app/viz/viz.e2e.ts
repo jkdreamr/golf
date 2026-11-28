@@ -48,6 +48,10 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await hole.press("ArrowRight");
   await expect(hole).toHaveAttribute("aria-valuenow", "3");
   await expect(page.getByText(/Hole 3 · Average to par/)).toBeVisible();
+  const memory = page.getByRole("complementary", { name: "Selected hole" });
+  await expect(memory.getByText("Best", { exact: true })).toBeVisible();
+  await expect(memory.getByText("Worst", { exact: true })).toBeVisible();
+  await expect(memory.getByRole("listitem")).toHaveCount(5);
   await page.getByRole("button", { name: "Hole data" }).click();
   await expect(page.getByRole("table").getByRole("row")).toHaveCount(19);
   await page.getByLabel("Course layout").selectOption("1");

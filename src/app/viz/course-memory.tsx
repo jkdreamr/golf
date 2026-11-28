@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { formatNumber } from "../common";
+import { useMemo, useState, type CSSProperties } from "react";
+import { formatDate, formatNumber } from "../common";
+import { memoryGlyph, memoryVisits } from "./course-memory-data";
 import type { CourseMemoryLayout } from "./data";
 import { svgPoint, useScrub } from "./scrub";
 import { VizData } from "./viz-data";
@@ -9,8 +10,9 @@ export interface CourseMemoryProps {
   layout: CourseMemoryLayout;
 }
 
-const reading = (value: number | null, relative: boolean) =>
-  value === null ? "Not recorded" : (relative && value > 0 ? "+" : "") + formatNumber(value, 2);
+const reading = (value: number | null, relative: boolean, precision = 2) =>
+  value === null ? "Not recorded" : (relative && value > 0 ? "+" : "") + formatNumber(value, precision);
+const seam = 57;
 
 export function CourseMemory({ layout }: CourseMemoryProps) {
   const [holeNumber, setHoleNumber] = useState<number | null>(null);
@@ -22,46 +24,46 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
   const scrub = useScrub(holes.length, selected, (i) => setHoleNumber(holes[i].holeNumber));
   const maximum = holes.reduce((highest, { value }) => Math.max(highest, Math.abs(value ?? 0)), 1);
   const metric = usePar ? "Average to par" : "Average strokes";
-  const sequences = holes.map(({ recorded }) => [...recorded].sort((a, b) =>
-    Date.parse(a.round.startedAt) - Date.parse(b.round.startedAt)).slice(-12));
-  return <div className="viz-memory" data-to-par={usePar || undefined}>
-    <div className="viz-memory__heading">
-      <p>{record.courseName} · {record.teeName} tees</p>
-      <div className="viz-memory__reading" aria-live="polite">
-        {current && <><strong>{reading(current.value, usePar)}</strong><span>Hole {current.holeNumber} · {metric}<br />{current.recorded.length}/{current.eligible} visits recorded</span></>}
-      </div>
-    </div>
+  const sequences = useMemo(() => holes.map(({ recorded }) => memoryVisits(recorded, usePar)), [holes, usePar]);
+  const longest = record.holes.reduce((max, { yardage }) => yardage !== null && Number.isFinite(yardage) ? Math.max(max, yardage) : max, 0);
+  const layoutHoles = new Map(record.holes.map((hole) => [hole.number, hole]));
+  const currentHole = current && layoutHoles.get(current.holeNumber);
+  const visits = sequences[selected];
+  return <div className="viz-memory">
+    <p className="viz-memory__name">{record.courseName} · {record.teeName} tees</p>
+    <div className="viz-memory__layout">
     {current && <div className="viz-memory__control" tabIndex={0} role="slider" aria-label="Select course hole"
       aria-valuemin={1} aria-valuemax={holes.length} aria-valuenow={selected + 1}
       aria-valuetext={`Hole ${current.holeNumber}: ${reading(current.value, usePar)}; ${current.recorded.length} of ${current.eligible} visits recorded`}
       onKeyDown={scrub.key}>
       {[holes.slice(0, 9), holes.slice(9)].filter((row) => row.length).map((row, rowIndex) =>
         <div className="viz-memory__nine" key={row[0].holeNumber}>
-          <span className="viz-memory__nine-name">{rowIndex === 0 ? "Out" : "In"}</span>
+          <div className="viz-memory__nine-name"><span>{rowIndex === 0 ? "Front nine" : "Back nine"}</span>
+            <span>{usePar ? "Par seam" : "Zero strokes"}</span></div>
           <svg viewBox="0 0 216 102" preserveAspectRatio="none" aria-hidden="true"
             {...scrub.surface((event) => {
               const p = svgPoint(event);
               return p ? rowIndex * 9 + Math.min(row.length - 1, Math.max(0, Math.floor(p.x / 24))) : null;
             })}>
-            <path d="M0 33H216" className="viz-memory__zero" />
+            <path d={`M0 ${seam}H${row.length * 24}`} className="viz-memory__zero" />
             {row.map((hole, i) => {
-              const value = hole.value;
-              const length = value === null ? 0 : Math.abs(value) / maximum * 27;
-              const below = value !== null && value < 0;
+              const { value, holeNumber } = hole;
+              const shape = layoutHoles.get(holeNumber);
+              const glyph = memoryGlyph(shape?.par ?? null, shape?.yardage ?? null, longest);
+              const y = seam - (value ?? 0) / maximum * 29;
+              const index = rowIndex * 9 + i;
               return <g key={hole.holeNumber} transform={`translate(${i * 24} 0)`}>
-                {hole === current && <rect width="24" height="102" className="viz-memory__selected" />}
-                {value === null ? <path d="M7 31l10 4m-10 0 10-4" className="viz-memory__unknown" />
-                  : value === 0 ? <rect x="7" y="32" width="10" height="2" className="viz-memory__even" />
-                    : <rect x="3" y={below ? 33 : 33 - length} width="18" height={length}
-                      className={below ? "viz-memory__under" : "viz-memory__over"} />}
-                {usePar && sequences[rowIndex * 9 + i].map(({ round, hole: visit }, j) => {
-                  const result = visit.score! - visit.par!;
-                  const cx = 5 + j % 4 * 4.6;
-                  const cy = 72 + Math.floor(j / 4) * 8;
-                  return result === 0
-                    ? <path key={round.id} d={`M${cx - 1.5} ${cy}h3`} className="viz-memory__visit-even" />
-                    : <circle key={round.id} cx={cx} cy={cy} r="1.4"
-                      className={result > 0 ? "viz-memory__visit-over" : "viz-memory__visit-under"} />;
+                {hole === current && <rect width="24" height="102" rx="2" className="viz-memory__selected" />}
+                <rect className="viz-memory__glyph" data-unknown={!glyph.knownPar} x={12 - glyph.width / 2} y="8" width={glyph.width} height="5" rx="2.5" />
+                {value === null ? <path d={`M9 ${seam}h6`} className="viz-memory__unknown" /> :
+                  <g className="viz-memory__mark" style={{ "--memory-delay": `${index * 24}ms`, "--memory-seam": `${seam}px` } as CSSProperties}>
+                    <path className="viz-memory__stem" d={`M12 ${seam}V${y}`} />
+                    <path className="viz-memory__dot" d={`M12 ${y}h.001`} />
+                  </g>}
+                {sequences[index].recent.map(({ round, value: visit }, j) => {
+                  const cx = 5 + j % 4 * 4.6, cy = 86 + Math.floor(j / 4) * 6;
+                  return <path key={round.id} d={`M${cx} ${cy}h.001`} className="viz-memory__visit"
+                    data-result={usePar ? Math.sign(visit) : 0} />;
                 })}
               </g>;
             })}
@@ -71,8 +73,26 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
           )}</div>
         </div>)}
     </div>}
-    <p className="viz-legend">{roundCount} rounds · {usePar ? "Above: over par · Below: under par" : "Height: strokes"} · × Not recorded</p>
-    {usePar && <p className="viz-legend">Last 12 scored visits: ● Over par · ○ Under par · – Even</p>}
+    {current && visits && <aside className="viz-memory__panel" aria-label="Selected hole">
+      <div className="viz-memory__reading" aria-live="polite">
+        <h3>Hole {current.holeNumber} · {metric}</h3>
+        <strong data-score={usePar && current.value !== null ? Math.sign(current.value) : 0}>{reading(current.value, usePar)}</strong>
+        <p>{current.recorded.length} of {current.eligible} visits recorded</p>
+        {currentHole && (currentHole.par !== null || currentHole.yardage !== null) && <p>{[currentHole.par !== null && `Par ${currentHole.par}`,
+          currentHole.yardage !== null && `${currentHole.yardage} yd`].filter(Boolean).join(" · ")}</p>}
+      </div>
+      {visits.best !== null && <dl className="viz-memory__extremes">
+        <div><dt>Best</dt><dd>{reading(visits.best, usePar, 0)}</dd></div>
+        <div><dt>Worst</dt><dd>{reading(visits.worst, usePar, 0)}</dd></div>
+      </dl>}
+      {visits.recent.length > 0 && <div className="viz-memory__recent"><h4>Recent visits</h4>
+        <ol>{visits.recent.slice(0, 5).map(({ round, value }) => <li key={round.id}>
+          <time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time><span>{reading(value, usePar, 0)}</span>
+        </li>)}</ol>
+      </div>}
+    </aside>}
+    </div>
+    <p className="viz-legend">{roundCount} rounds · {usePar ? "Above par seam: over par" : "Height: strokes"} · Last 12 recorded visits</p>
     <VizData label="Hole data">
       <table><caption>{metric} · {roundCount} rounds</caption>
         <thead><tr><th scope="col">Hole</th><th scope="col">Average</th><th scope="col">Recorded visits</th></tr></thead>
