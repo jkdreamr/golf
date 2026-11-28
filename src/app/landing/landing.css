@@ -343,11 +343,15 @@
   .yardage-stage:not([data-motion="scrub"]) .yardage-beat:first-of-type { padding-top: 121px; }
 }
 @media (max-width: 767px) and (max-height: 740px) {
-  .yardage-stage[data-motion="scrub"] .yardage-grid { grid-template-rows: minmax(0, .55fr) minmax(0, 1.45fr); padding-bottom: 14px; }
-  .yardage-copy :is(h1, h2) { font-size: clamp(2rem, 9vw, 3.2rem); }
+  .yardage-stage[data-motion="scrub"] .yardage-grid { grid-template-rows: minmax(172px, .65fr) minmax(0, 1.35fr); padding-bottom: 12px; }
+  .yardage-copy :is(h1, h2) { font-size: clamp(1.85rem, 8.25vw, 3.2rem); }
+  .yardage-copy p { margin-top: 6px; }
+  .yardage-copy .yardage-actions { margin-top: 9px; }
+  .yardage-copy .yardage-actions > a { min-height: 44px; }
   .yardage-recorder .pin-instrument { gap: 2px; padding-block: 2px 8px; }
   .yardage-recorder .pin-hole-body { gap: 4px; }
   .yardage-recorder .pin-score-control output { font-size: 2.25rem; }
+  .yardage-stage[data-motion="scrub"] .yardage-recorder .pin-lie-controls { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .yardage-page :is(a, button) { transition: none; }

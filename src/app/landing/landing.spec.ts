@@ -19,13 +19,20 @@ test.describe("Pin landing", () => {
     await page.goto("/");
   });
 
-  test("loads responsive course photography and lets the recorder alter the sample scorecard", async ({ page }) => {
+  test("loads responsive course photography and lets the recorder alter the sample scorecard", async ({ page, viewport }) => {
     await expect(page.getByRole("heading", { name: "Track less. Understand more. Play better." })).toBeVisible();
     const photo = page.locator(".yardage-course picture img");
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
 
     const recorder = page.getByRole("region", { name: "Interactive Record preview" });
+    if (viewport && viewport.width < 768) {
+      const nav = (await page.locator(".yardage-nav__bar").boundingBox())!;
+      const title = (await page.locator(".yardage-copy h1").boundingBox())!;
+      const instrument = (await recorder.boundingBox())!;
+      expect(title.y).toBeGreaterThanOrEqual(nav.y + nav.height);
+      expect(instrument.y + instrument.height).toBeLessThanOrEqual(viewport.height);
+    }
     const signature = page.locator(".yardage-signature path").first();
     const original = await signature.getAttribute("d");
     await recorder.getByRole("button", { name: /^Go to hole 3,/ }).click();

@@ -10,7 +10,7 @@ export const chapters = [
   { id: "finish", label: "Finish", at: .94 }
 ] as const;
 
-const staticQuery = "(prefers-reduced-motion: reduce), (max-height: 570px)";
+const staticQuery = "(prefers-reduced-motion: reduce), (max-width: 767px) and (max-height: 650px), (max-height: 450px)";
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (t: number) => clamp01(t) ** 2 * (3 - 2 * clamp01(t));
 
