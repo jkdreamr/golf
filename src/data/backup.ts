@@ -1,12 +1,12 @@
-import type { BackupPayload, Course, JournalEntry, PracticeRoutine, PracticeSession, Preferences, Round, Setting, StatTemplate } from "../domain/types";
+import type { AggregateRound, BackupPayload, Course, JournalEntry, PracticeRoutine, PracticeSession, Preferences, Round, Setting, StatTemplate } from "../domain/types";
 import { db, type PinDatabase } from "./database";
 import { snapshotLegacySession } from "./schema";
 
 const legacyTables = ["rounds", "courses", "templates", "routines", "practiceSessions", "journalEntries", "settings"] as const;
-const tables = [...legacyTables, "preferences"] as const;
+const tables = [...legacyTables, "aggregateRounds", "preferences"] as const;
 
 export async function createBackup(database: PinDatabase = db): Promise<BackupPayload> {
-  const [rounds, courses, templates, routines, practiceSessions, journalEntries, settings, preferences] = await database.transaction("r", tables.map((table) => database.table(table)), () => Promise.all([
+  const [rounds, courses, templates, routines, practiceSessions, journalEntries, settings, aggregateRounds, preferences] = await database.transaction("r", tables.map((table) => database.table(table)), () => Promise.all([
     database.rounds.toArray(),
     database.courses.toArray(),
     database.templates.toArray(),
@@ -14,6 +14,7 @@ export async function createBackup(database: PinDatabase = db): Promise<BackupPa
     database.practiceSessions.toArray(),
     database.journalEntries.toArray(),
     database.settings.toArray(),
+    database.aggregateRounds.toArray(),
     database.preferences.toArray()
   ]));
 
@@ -21,7 +22,7 @@ export async function createBackup(database: PinDatabase = db): Promise<BackupPa
     format: "pin-local-backup",
     version: 2,
     exportedAt: new Date().toISOString(),
-    data: { rounds, courses, templates, routines, practiceSessions, journalEntries, settings, preferences }
+    data: { rounds, aggregateRounds, courses, templates, routines, practiceSessions, journalEntries, settings, preferences }
   };
 }
 
@@ -60,21 +61,23 @@ const validAggregate = (facts: unknown, limit: number) => isRecord(facts) && cou
   && [facts.strokes, facts.par, facts.putts, facts.penalties].every(optionalCount) && validTally(facts.fairways, facts.holesPlayed) && validTally(facts.greens, facts.holesPlayed);
 const validRoutine = (row: Record<string, unknown>) => [row.name, row.category, row.description].every(text) && typeof row.isSystem === "boolean"
   && records(row.drills, (drill) => text(drill.id) && text(drill.name) && text(drill.kind) && isRecord(drill.settings));
+const roundHeader = (row: Record<string, unknown>) => [row.courseName, row.teeName, row.templateId, row.templateName, row.notes].every(text) && strings(row.tags)
+  && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt)) && (row.holeCount === 9 || row.holeCount === 18)
+  && ["casual", "competitive", "tournament"].includes(String(row.classification)) && ["in-progress", "complete", "abandoned"].includes(String(row.status))
+  && typeof row.tournamentMode === "boolean" && statFields(row.templateFields);
 
 const validateRows: Record<typeof tables[number], (row: Record<string, unknown>) => boolean> = {
-  rounds: (row) => [row.courseName, row.teeName, row.templateId, row.templateName, row.notes].every(text) && strings(row.tags)
-    && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt)) && (row.holeCount === 9 || row.holeCount === 18)
-    && ["casual", "competitive", "tournament"].includes(String(row.classification)) && ["in-progress", "complete", "abandoned"].includes(String(row.status))
-    && typeof row.tournamentMode === "boolean" && statFields(row.templateFields)
-    && isArray(row.holes) && (row.aggregate === undefined
-      ? row.holes.length === row.holeCount && holeRecords(row.holes) && row.holes.every((hole, index) => isRecord(hole) && hole.number === index + 1)
-      : row.status === "complete" && row.holes.length === 0 && validAggregate(row.aggregate, row.holeCount)),
+  rounds: (row) => roundHeader(row) && row.aggregate === undefined && isArray(row.holes)
+    && row.holes.length === row.holeCount && holeRecords(row.holes) && row.holes.every((hole, index) => isRecord(hole) && hole.number === index + 1),
+  aggregateRounds: (row) => roundHeader(row) && row.status === "complete" && isArray(row.holes) && row.holes.length === 0
+    && validAggregate(row.aggregate, Number(row.holeCount)),
   courses: (row) => [row.name, row.normalizedName, row.location].every(text) && records(row.tees, (tee) => text(tee.id) && text(tee.name)
     && isArray(tee.pars) && tee.pars.every(nullableNumber) && isArray(tee.yardages) && tee.yardages.every(nullableNumber)),
   templates: (row) => text(row.name) && text(row.description) && typeof row.isSystem === "boolean" && statFields(row.fields),
   routines: validRoutine,
   practiceSessions: (row) => text(row.routineName) && text(row.notes) && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt))
     && (row.focus === undefined || row.focus === null || text(row.focus))
+    && (row.routineSnapshotSource === undefined || ["recorded", "legacy-inferred", "unavailable"].includes(String(row.routineSnapshotSource)))
     && (row.routineSnapshot === undefined || row.routineSnapshot === null || (isRecord(row.routineSnapshot) && text(row.routineSnapshot.id) && validRoutine(row.routineSnapshot)))
     && records(row.attempts, (attempt) => text(attempt.id) && text(attempt.drillId) && nullableBoolean(attempt.made) && nullableNumber(attempt.value)
       && text(attempt.target) && text(attempt.unit) && validDate(attempt.createdAt) && (attempt.measurements === undefined || isRecord(attempt.measurements))),
@@ -101,6 +104,10 @@ export function parseBackup(value: unknown): BackupPayload {
   }
 
   const data = value.data;
+  const rounds = data.rounds as Round[];
+  const aggregateRounds = value.version === 1 ? [] : data.aggregateRounds as AggregateRound[];
+  const roundIds = new Set(rounds.map((round) => round.id));
+  if (aggregateRounds.some((round) => roundIds.has(round.id))) throw new Error("The backup contains duplicate round IDs.");
   const routines = data.routines as PracticeRoutine[];
   const routineLookup = new Map(routines.map((routine) => [routine.id, routine]));
   return {
@@ -108,7 +115,8 @@ export function parseBackup(value: unknown): BackupPayload {
     version: 2,
     exportedAt: typeof value.exportedAt === "string" ? value.exportedAt : new Date(0).toISOString(),
     data: {
-      rounds: data.rounds as Round[],
+      rounds,
+      aggregateRounds,
       courses: data.courses as Course[],
       templates: data.templates as StatTemplate[],
       routines,
@@ -126,6 +134,7 @@ export async function restoreBackup(value: unknown, database: PinDatabase = db):
     for (const table of tables) await database.table(table).clear();
     await Promise.all([
       database.rounds.bulkPut(backup.data.rounds),
+      database.aggregateRounds.bulkPut(backup.data.aggregateRounds),
       database.courses.bulkPut(backup.data.courses),
       database.templates.bulkPut(backup.data.templates),
       database.routines.bulkPut(backup.data.routines),

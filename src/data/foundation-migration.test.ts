@@ -1,6 +1,6 @@
 import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Course, JournalEntry, PracticeRoutine, PracticeSession, Round, Setting, StatTemplate } from "../domain/types";
+import type { AggregateRound, Course, JournalEntry, PracticeRoutine, PracticeSession, Round, Setting, StatTemplate } from "../domain/types";
 import { summarizePerformance, getScoreToPar } from "../stats/engine";
 import { createBackup, restoreBackup } from "./backup";
 import { db, demoDb, PinDatabase } from "./database";
@@ -19,6 +19,7 @@ const note: JournalEntry = { id: "note", kind: "lesson", title: "Legacy lesson",
 const template: StatTemplate = { id: "template", name: "Test", description: "", isSystem: false, fields: [], ...dates };
 const setting: Setting = { key: "goal:scoring", value: 0, updatedAt: timestamp };
 const data = { rounds: [round], courses: [course], routines: [routine], practiceSessions: [session], journalEntries: [note], templates: [template], settings: [setting] };
+const migratedSession = { ...session, routineSnapshot: { ...routine, name: session.routineName }, routineSnapshotSource: "legacy-inferred" };
 
 describe("foundation storage migration", () => {
   const databases: PinDatabase[] = [];
@@ -36,7 +37,7 @@ describe("foundation storage migration", () => {
     await next.open();
     expect(next.verno).toBe(3);
     const exported = await createBackup(next);
-    expect(exported.data).toEqual({ ...data, practiceSessions: [{ ...session, routineSnapshot: { ...routine, name: session.routineName } }], preferences: [] });
+    expect(exported.data).toEqual({ ...data, practiceSessions: [migratedSession], aggregateRounds: [], preferences: [] });
     await next.routines.update(routine.id, { drills: [] });
     expect((await next.practiceSessions.get(session.id))?.routineSnapshot?.drills).toEqual(routine.drills);
   });
@@ -45,18 +46,19 @@ describe("foundation storage migration", () => {
     const next = new PinDatabase("pin-v1-backup-fixture-" + crypto.randomUUID());
     databases.push(next);
     await restoreBackup({ format: "pin-local-backup", version: 1, exportedAt: timestamp, data }, next);
-    expect((await createBackup(next)).data).toEqual({ ...data, practiceSessions: [{ ...session, routineSnapshot: { ...routine, name: session.routineName } }], preferences: [] });
-    const aggregate: Round = {
+    expect((await createBackup(next)).data).toEqual({ ...data, practiceSessions: [migratedSession], aggregateRounds: [], preferences: [] });
+    const aggregate: AggregateRound = {
       ...round, id: "totals", holes: [], status: "complete", holeCount: 9, aggregate: {
         holesPlayed: 9, strokes: 39, par: 36, putts: 0, penalties: null, fairways: { hits: 1, recorded: 3 }, greens: { hits: 0, recorded: 4 }
       }
     };
-    await next.rounds.put(aggregate);
+    await next.aggregateRounds.put(aggregate);
     await next.preferences.put({ key: "player", recentCourseIds: [course.id], favoriteRoutineIds: [routine.id], filters: { range: "5r" } });
     const backup = await createBackup(next);
     await restoreBackup(backup, next);
     expect((await createBackup(next)).data).toEqual(backup.data);
-    expect((await next.rounds.get(aggregate.id))?.holes).toEqual([]);
+    expect(await next.rounds.get(aggregate.id)).toBeUndefined();
+    expect((await next.aggregateRounds.get(aggregate.id))?.holes).toEqual([]);
     expect(getScoreToPar(aggregate)).toBe(3);
     expect(summarizePerformance([aggregate])).toMatchObject({
       holesPlayed: 9, scoring: { total: 39, recorded: 9 }, putts: { total: 0, recorded: 9 },
@@ -69,7 +71,7 @@ describe("foundation storage migration", () => {
     await db.routines.put(routine);
     const started = await startPractice(routine, "Pace");
     await db.routines.update(routine.id, { name: "Changed", drills: [] });
-    expect(await db.practiceSessions.get(started.id)).toMatchObject({ focus: "Pace", routineSnapshot: routine });
+    expect(await db.practiceSessions.get(started.id)).toMatchObject({ focus: "Pace", routineSnapshot: routine, routineSnapshotSource: "recorded" });
   });
 
   it("keeps demo fixtures out of personal backups and personal restores out of demo", async () => {

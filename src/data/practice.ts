@@ -19,6 +19,7 @@ export async function startPractice(routine: PracticeRoutine, focus: string | nu
     routineId: routine.id,
     routineName: routine.name,
     routineSnapshot: structuredClone(routine),
+    routineSnapshotSource: "recorded",
     focus,
     startedAt: now,
     completedAt: null,

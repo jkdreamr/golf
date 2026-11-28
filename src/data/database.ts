@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import type {
+  AggregateRound,
   Course,
   JournalEntry,
   PracticeRoutine,
@@ -13,6 +14,7 @@ import { schemaV2, snapshotLegacySession } from "./schema";
 
 export class PinDatabase extends Dexie {
   rounds!: Table<Round, string>;
+  aggregateRounds!: Table<AggregateRound, string>;
   courses!: Table<Course, string>;
   templates!: Table<StatTemplate, string>;
   routines!: Table<PracticeRoutine, string>;
@@ -45,7 +47,7 @@ export class PinDatabase extends Dexie {
         });
       });
 
-    this.version(3).stores({ ...schemaV2, preferences: "&key" }).upgrade(async (transaction) => {
+    this.version(3).stores({ ...schemaV2, aggregateRounds: schemaV2.rounds, preferences: "&key" }).upgrade(async (transaction) => {
       const routines = new Map<string, PracticeRoutine>((await transaction.table("routines").toArray()).map((routine) => [routine.id, routine]));
       await transaction.table("practiceSessions").toCollection().modify((session: PracticeSession) => {
         Object.assign(session, snapshotLegacySession(session, routines.get(session.routineId ?? "")));

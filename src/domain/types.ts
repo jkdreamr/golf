@@ -73,6 +73,8 @@ export interface Round {
   updatedAt: string;
 }
 
+export type AggregateRound = Round & { status: "complete"; holes: []; aggregate: AggregateRoundFacts };
+
 export type StatFieldKind = "number" | "boolean" | "category" | "rating" | "text";
 
 export interface StatField {
@@ -146,6 +148,7 @@ export interface PracticeSession {
   completedAt: string | null;
   attempts: PracticeAttempt[];
   routineSnapshot?: PracticeRoutine | null;
+  routineSnapshotSource?: "recorded" | "legacy-inferred" | "unavailable";
   focus?: string | null;
   notes: string;
   createdAt: string;
@@ -202,6 +205,7 @@ export interface BackupPayload {
   exportedAt: string;
   data: {
     rounds: Round[];
+    aggregateRounds: AggregateRound[];
     courses: Course[];
     templates: StatTemplate[];
     routines: PracticeRoutine[];

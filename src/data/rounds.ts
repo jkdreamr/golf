@@ -1,4 +1,4 @@
-import type { FairwayResult, HoleRecord, MissDirection, Round, RoundStartInput } from "../domain/types";
+import type { AggregateRound, FairwayResult, HoleRecord, MissDirection, Round, RoundStartInput } from "../domain/types";
 import { db } from "./database";
 
 function createId(): string {
@@ -119,7 +119,19 @@ function teeValue(edited: number | null | undefined, saved: number | null | unde
 
 export async function saveRound(round: Round): Promise<Round> {
   const updated = { ...round, updatedAt: new Date().toISOString() };
-  await db.rounds.put(updated);
+  if (round.aggregate) {
+    if (round.status !== "complete" || round.holes.length) throw new Error("Round totals cannot contain hole records.");
+    const aggregate: AggregateRound = { ...updated, status: round.status, holes: [], aggregate: round.aggregate };
+    await db.transaction("rw", [db.rounds, db.aggregateRounds], async () => {
+      if (await db.rounds.get(round.id)) throw new Error("A hole-by-hole round already uses this ID.");
+      await db.aggregateRounds.put(aggregate);
+    });
+  } else {
+    await db.transaction("rw", [db.rounds, db.aggregateRounds], async () => {
+      if (await db.aggregateRounds.get(round.id)) throw new Error("A totals-only round already uses this ID.");
+      await db.rounds.put(updated);
+    });
+  }
   return updated;
 }
 
@@ -190,5 +202,6 @@ export async function resumeActiveRound(): Promise<Round | undefined> {
 }
 
 export async function listRounds(): Promise<Round[]> {
-  return db.rounds.orderBy("startedAt").reverse().toArray();
+  const rows = await db.transaction("r", [db.rounds, db.aggregateRounds], () => Promise.all([db.rounds.toArray(), db.aggregateRounds.toArray()]));
+  return rows.flat().sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
 }

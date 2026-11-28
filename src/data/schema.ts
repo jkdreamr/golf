@@ -14,5 +14,9 @@ export const defaultPreferences: Preferences = { key: "player", recentCourseIds:
 
 export function snapshotLegacySession(session: PracticeSession, routine: PracticeRoutine | undefined): PracticeSession {
   if (session.routineSnapshot !== undefined) return session;
-  return { ...session, routineSnapshot: routine ? structuredClone({ ...routine, name: session.routineName }) : null };
+  return {
+    ...session,
+    routineSnapshot: routine ? structuredClone({ ...routine, name: session.routineName }) : null,
+    routineSnapshotSource: routine ? "legacy-inferred" : "unavailable"
+  };
 }

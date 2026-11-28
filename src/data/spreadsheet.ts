@@ -142,10 +142,10 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Importe
 }
 
 export async function importRounds(rounds: ImportedRound[]): Promise<{ added: number; skipped: number }> {
-  return db.transaction("rw", db.rounds, async () => {
+  return db.transaction("rw", [db.rounds, db.aggregateRounds], async () => {
     const stored = await db.rounds.toArray();
     const storedKeys = new Set(stored.map(localRoundKey));
-    const ids = new Set(stored.map((round) => round.id));
+    const ids = new Set([...stored.map((round) => round.id), ...await db.aggregateRounds.toCollection().primaryKeys()]);
     const additions: Round[] = [];
     for (const { hasSpreadsheetId, ...round } of rounds) {
       const key = localRoundKey(round);
