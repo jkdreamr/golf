@@ -23,9 +23,11 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await expect(chart).toHaveAttribute("aria-valuenow", "39");
   await chart.press("End");
   await capture("season-terrain");
-  await page.getByText("Round data", { exact: true }).click();
+  const roundData = page.getByRole("button", { name: "Round data" });
+  await roundData.click();
+  await expect(roundData).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("table").getByRole("row")).toHaveCount(41);
-  await page.getByText("Round data", { exact: true }).click();
+  await roundData.click();
   await page.getByRole("button", { name: "See round signature" }).click();
   const signature = page.getByRole("slider", { name: "Select signature hole" });
   await signature.press("Home");
@@ -35,7 +37,7 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await expect(signature).toHaveAttribute("aria-valuetext", /^Hole 2:/);
   await page.evaluate(() => window.scrollTo(0, 0));
   await capture("round-signature");
-  await page.getByText("Signature data", { exact: true }).click();
+  await page.getByRole("button", { name: "Signature data" }).click();
   await expect(page.getByRole("table").getByRole("row")).toHaveCount(19);
   await page.getByRole("button", { name: "Course memory", exact: true }).click();
   await capture("course-memory");
@@ -45,7 +47,7 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await hole.press("ArrowRight");
   await expect(hole).toHaveAttribute("aria-valuenow", "3");
   await expect(page.getByText(/Hole 3 · Average to par/)).toBeVisible();
-  await page.getByText("Hole data", { exact: true }).click();
+  await page.getByRole("button", { name: "Hole data" }).click();
   await expect(page.getByRole("table").getByRole("row")).toHaveCount(19);
   await page.getByLabel("Course and layout").selectOption("1");
   await expect(page.getByRole("table")).toHaveCount(0);

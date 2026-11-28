@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { formatNumber, formatPercent } from "../common";
 import { Chart } from "../ui/chart";
 import type { ChartLandscape } from "../ui/chart";
+import { VizData } from "./viz-data";
 import "./viz.css";
 
 export type SeasonTerrainProps = Omit<ComponentProps<typeof Chart>, "landscape">;
@@ -29,13 +30,12 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
   if (!points.length) return <p>No recorded rounds.</p>;
   return <div className="viz-terrain">
     <Chart {...props} landscape={landscape} />
-    <details className="viz-data viz-terrain-data">
-      <summary>Round data</summary>
+    <VizData label="Round data">
       <table><caption>{props.basis ?? props.heading ?? "Scoring"}</caption>
         <thead><tr><th scope="col">Date</th><th scope="col">Course</th><th scope="col">Value</th><th scope="col">Recorded</th></tr></thead>
         <tbody>{points.map((point) => <tr key={point.id}><td>{point.label}</td><td>{point.detail}</td>
           <td>{label(point.value)}</td><td>{point.recorded}</td></tr>)}</tbody>
       </table>
-    </details>
+    </VizData>
   </div>;
 }

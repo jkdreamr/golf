@@ -7,6 +7,7 @@ import { formatDate } from "../common";
 import { Button } from "../ui/primitives";
 import { signatureFacts } from "./data";
 import { svgPoint, useScrub } from "./scrub";
+import { VizData } from "./viz-data";
 import "./viz.css";
 
 const tau = Math.PI * 2;
@@ -147,14 +148,13 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
     </figcaption>
     {failed && <p role="status">Could not save the image. Try again.</p>}
     <p className="viz-legend">{scored}/{sectors.length} holes to par · Ridge height: to par · Inner lines: putts (up to 6) · Dot: miss direction</p>
-    <details className="viz-data">
-      <summary>Signature data</summary>
+    <VizData label="Signature data">
       <table><caption>{round.courseName} · {formatDate(round.startedAt)}</caption>
         <thead><tr><th scope="col">Hole</th><th scope="col">Score</th><th scope="col">Par</th><th scope="col">Putts</th><th scope="col">Miss</th></tr></thead>
         <tbody>{sectors.map(({ number, score, par, putts, miss }) => <tr key={number}>
           <th scope="row">{number}</th><td>{score ?? "—"}</td><td>{par ?? "—"}</td><td>{putts ?? "—"}</td><td>{miss ?? "—"}</td>
         </tr>)}</tbody>
       </table>
-    </details>
+    </VizData>
   </figure>;
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatNumber } from "../common";
 import type { CourseMemoryLayout } from "./data";
 import { svgPoint, useScrub } from "./scrub";
+import { VizData } from "./viz-data";
 import "./viz.css";
 
 export interface CourseMemoryProps {
@@ -72,13 +73,12 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
     </div>}
     <p className="viz-legend">{roundCount} rounds · {usePar ? "Over par above the line; under par below" : "Bar height shows strokes"} · × Not recorded</p>
     {usePar && <p className="viz-legend">Last 12 scored visits: ● Over par · ○ Under par · – Even</p>}
-    <details className="viz-data">
-      <summary>Hole data</summary>
+    <VizData label="Hole data">
       <table><caption>{metric} · {roundCount} rounds</caption>
         <thead><tr><th scope="col">Hole</th><th scope="col">Average</th><th scope="col">Recorded visits</th></tr></thead>
         <tbody>{holes.map((hole) => <tr key={hole.holeNumber}><th scope="row">{hole.holeNumber}</th>
           <td>{reading(hole.value, usePar)}</td><td>{hole.recorded.length}/{hole.eligible}</td></tr>)}</tbody>
       </table>
-    </details>
+    </VizData>
   </div>;
 }

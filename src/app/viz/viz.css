@@ -51,7 +51,6 @@
   vector-effect: non-scaling-stroke;
 }
 .viz-terrain-level--major, .viz-terrain-scale { stroke-opacity: .32; }
-.viz-terrain-data:not([open]) { margin-top: 0; }
 
 .viz-legend {
   margin: 0;
@@ -60,8 +59,7 @@
   line-height: 1.5;
 }
 .viz-data { min-width: 0; color: var(--ink-secondary); font-size: var(--text-label); }
-.viz-data summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
-.viz-data summary:hover { color: var(--accent-strong); }
+.viz-data button span { margin-inline-end: var(--space-1); }
 .viz-data table { width: 100%; border-collapse: collapse; margin-bottom: var(--space-2); }
 .viz-data caption { text-align: start; padding-block: var(--space-2); }
 .viz-data :is(th, td) {
