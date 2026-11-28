@@ -1,325 +1,261 @@
-import { useMemo, useState, type FormEvent } from "react";
-import type { DrillKind, PracticeAttempt, PracticeRoutine, PracticeSession } from "../../domain/types";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PracticeRoutine, PracticeSession } from "../../domain/types";
 import { db } from "../../data/database";
-import { usePracticeRoutines, usePracticeSessions } from "../../data/hooks";
-import { readSessionRoutine } from "../../practice/session";
-import { addPracticeAttempt, createRoutine, finishPractice, startPractice, undoPracticeAttempt, updatePracticeNotes } from "../../data/practice";
-import { Dialog, EmptyState, Fullscreen, Icon, ListRow, formatDate, formatNumber } from "../common";
+import { usePracticeRoutines, usePracticeSessions, usePreferences } from "../../data/hooks";
+import { finishPractice, startPractice } from "../../data/practice";
+import { updatePreferences } from "../../data/preferences";
+import { sessionPlan } from "../../practice/plan";
+import { describeConfig, drillTitle, PROTOCOLS, readConfig } from "../../practice/protocols";
+import { bestRate, comparableResults, personalBests, rateValue, sessionHeadline } from "../../practice/results";
+import { canResume, sessionMinutes, sessionRoutine } from "../../practice/session";
+import { EmptyState, formatDate, Icon } from "../common";
+import { Skeleton } from "../ui/primitives";
+import { RoutineEditor } from "./editor";
+import { DrillResult } from "./results";
+import { AttemptLog, PracticeRunner } from "./runner";
+import "./practice.css";
 
-const drillKinds: Array<{ id: DrillKind; label: string; unit: string }> = [
-  { id: "putting-ladder", label: "Putting ladder", unit: "ft" },
-  { id: "lag-putting", label: "Lag putting", unit: "ft" },
-  { id: "up-and-down", label: "Up & down challenge", unit: "attempts" },
-  { id: "wedge-matrix", label: "Wedge distance matrix", unit: "yd" },
-  { id: "approach-random", label: "Random approach challenge", unit: "yd" },
-  { id: "club-gapping", label: "Club gapping", unit: "yd" },
-  { id: "custom", label: "Custom", unit: "" }
-];
+type Selection = { kind: "routine"; id: string } | { kind: "session"; id: string } | null;
 
-function distancesFrom(routine: PracticeRoutine, fallback: number[]): number[] {
-  const raw = routine.drills[0]?.settings.distances;
-  if (typeof raw !== "string") return fallback;
-  const values = raw.split(",").map(Number).filter((value) => Number.isFinite(value) && value > 0);
-  return values.length ? values : fallback;
+function useWide(ref: React.RefObject<HTMLElement | null>, min = 760) {
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () => setWide(element.clientWidth >= min);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, min]);
+  return wide;
 }
 
-function summarizeSession(session: PracticeSession) {
-  const outcomes = session.attempts.filter((attempt) => attempt.made !== null);
-  return outcomes.length ? `${outcomes.filter((attempt) => attempt.made).length} / ${outcomes.length} made` : `${session.attempts.length} attempts`;
-}
+const shortDate = (date: string) => formatDate(date, { month: "short", day: "numeric" });
 
-function PersonalRecords({ sessions }: { sessions: PracticeSession[] }) {
-  const records = useMemo(() => {
-    const grouped = new Map<string, { routine: string; successes: number; recorded: number; sessions: number }>();
-    for (const session of sessions) {
-      const attempts = session.attempts.filter((attempt) => attempt.made !== null);
-      if (!attempts.length) continue;
-      const successes = attempts.filter((attempt) => attempt.made).length;
-      const current = grouped.get(session.routineId ?? session.routineName);
-      const entry = current ?? { routine: session.routineName, successes: 0, recorded: 0, sessions: 0 };
-      entry.successes = Math.max(entry.successes, successes);
-      entry.recorded = Math.max(entry.recorded, attempts.length);
-      entry.sessions += 1;
-      grouped.set(session.routineId ?? session.routineName, entry);
-    }
-    return [...grouped.values()].sort((a, b) => b.successes - a.successes).slice(0, 3);
-  }, [sessions]);
-
-  if (!records.length) return null;
-  return (
-    <section className="practice-records" aria-label="Practice personal records">
-      <p className="eyebrow">Your best sessions</p>
-      {records.map((record) => <div key={record.routine}><span>{record.routine}</span><strong>{record.successes} <small>made</small></strong><small>{record.sessions} {record.sessions === 1 ? "session" : "sessions"}</small></div>)}
-    </section>
-  );
+function routineSummary(routine: PracticeRoutine): string {
+  if (routine.drills.length === 1) return describeConfig(readConfig(routine.drills[0]));
+  return `${routine.drills.length} drills · ${routine.drills.map(drillTitle).join(", ")}`;
 }
 
 export function PracticePage({ resumeId, onResumeExit }: { resumeId?: string; onResumeExit?: () => void } = {}) {
   const storedRoutines = usePracticeRoutines();
-  const sessions = usePracticeSessions() ?? [];
-  const routines = storedRoutines ?? [];
-  const [sessionOverride, setActiveSession] = useState<PracticeSession | null>(null);
-  const [activeRoutine, setActiveRoutine] = useState<PracticeRoutine | null>(null);
-  const [editing, setEditing] = useState<PracticeRoutine | "new" | null>(null);
+  const storedSessions = usePracticeSessions();
+  const preferences = usePreferences();
+  const routines = useMemo(() => storedRoutines ?? [], [storedRoutines]);
+  const sessions = useMemo(() => storedSessions ?? [], [storedSessions]);
+  const favorites = useMemo(() => preferences?.favoriteRoutineIds ?? [], [preferences]);
+  const [running, setRunning] = useState<PracticeSession | null>(null);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [editor, setEditor] = useState<{ routine?: PracticeRoutine } | null>(null);
+  const [error, setError] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const wide = useWide(root);
+  const handled = useRef(false);
+
+  useEffect(() => {
+    if (handled.current || !resumeId || !storedSessions) return;
+    handled.current = true;
+    const session = storedSessions.find((item) => item.id === resumeId);
+    if (session && canResume(session)) setRunning(session);
+    else if (session) setSelection({ kind: "session", id: session.id });
+  }, [resumeId, storedSessions]);
+
+  useEffect(() => {
+    function onPop(event: PopStateEvent) { if (!(event.state as { practice?: unknown } | null)?.practice) setSelection(null); }
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const lastUsed = useMemo(() => {
+    const map = new Map<string, PracticeSession>();
+    for (const session of sessions) if (session.routineId && !map.has(session.routineId)) map.set(session.routineId, session);
+    return map;
+  }, [sessions]);
+  const ordered = useMemo(() => [...routines].sort((a, b) => {
+    const fa = favorites.includes(a.id) ? 0 : 1, fb = favorites.includes(b.id) ? 0 : 1;
+    if (fa !== fb) return fa - fb;
+    const la = lastUsed.get(a.id)?.startedAt ?? "", lb = lastUsed.get(b.id)?.startedAt ?? "";
+    return lb.localeCompare(la) || a.name.localeCompare(b.name);
+  }), [routines, favorites, lastUsed]);
   const unfinished = sessions.filter((session) => session.completedAt === null);
   const completed = sessions.filter((session) => session.completedAt !== null);
-  const [historyId, setHistoryId] = useState("");
-  const [sheet, setSheet] = useState("");
-  const [sessionDetail, setSessionDetail] = useState<PracticeSession | null>(null);
-  const activeSession = sessionOverride ?? unfinished.find((session) => session.id === resumeId);
+  const bests = useMemo(() => personalBests(completed, drillTitle, (drill) => describeConfig(readConfig(drill))), [completed]);
+
+  const fallback: Selection = wide && ordered[0] ? { kind: "routine", id: ordered[0].id } : null;
+  const active = selection ?? fallback;
+  const selectedRoutine = active?.kind === "routine" ? routines.find((item) => item.id === active.id) : undefined;
+  const selectedSession = active?.kind === "session" ? sessions.find((item) => item.id === active.id) : undefined;
+
+  function select(next: Selection) {
+    if (!wide && next && !selection) history.pushState({ practice: true }, "");
+    setSelection(next);
+  }
+  function back() { if ((history.state as { practice?: unknown } | null)?.practice) history.back(); else setSelection(null); }
 
   async function begin(routine: PracticeRoutine) {
-    const session = await startPractice(routine);
-    setActiveRoutine(routine);
-    setActiveSession(session);
+    setError("");
+    try { setRunning(await startPractice(routine)); }
+    catch { setError("Practice could not start. Check storage and try again."); }
+  }
+  async function toggleFavorite(id: string) {
+    await updatePreferences({ favoriteRoutineIds: favorites.includes(id) ? favorites.filter((item) => item !== id) : [id, ...favorites] });
+  }
+  async function finishLogged(session: PracticeSession) {
+    try { await finishPractice(session.id); } catch { setError("That session could not be finished."); }
   }
 
-  function resume(session: PracticeSession) {
-    const routine = readSessionRoutine(session, routines);
-    setActiveRoutine(routine);
-    setActiveSession(session);
+  if (running) {
+    const routine = sessionRoutine(running);
+    if (routine) return <PracticeRunner key={running.id} session={running} routine={routine} sessions={sessions} onSessionChange={setRunning}
+      onPause={() => { setRunning(null); onResumeExit?.(); }}
+      onDone={() => { const id = running.id; setRunning(null); onResumeExit?.(); select({ kind: "session", id }); }}
+      onRepeat={(snapshot) => void begin(snapshot)} />;
   }
 
-  if (activeSession) {
-    return (
-      <PracticeRunner
-        session={activeSession}
-        routine={activeRoutine ?? readSessionRoutine(activeSession, routines)}
-        previous={completed.filter((session) => session.routineId === activeSession.routineId)}
-        onSessionChange={setActiveSession}
-        onFinish={async () => {
-          await finishPractice(activeSession.id);
-          setActiveSession(null);
-          setActiveRoutine(null);
-          onResumeExit?.();
-        }}
-        onExit={() => { setActiveSession(null); setActiveRoutine(null); onResumeExit?.(); }}
-      />
-    );
-  }
+  const loading = !storedRoutines || !storedSessions;
+  const list = <div className="ps-list">
+    {unfinished.length > 0 && <section aria-labelledby="ps-active">
+      <h2 id="ps-active">In progress</h2>
+      <div className="pin-group">{unfinished.map((session) => {
+        const routine = sessionRoutine(session);
+        const plan = routine ? sessionPlan(routine, session) : null;
+        return canResume(session) ? <button key={session.id} type="button" className="pin-row ps-resume" onClick={() => setRunning(session)} aria-label={`Resume ${session.routineName}`}>
+          <span className="pin-row__copy"><strong>{session.routineName}</strong><small>{plan ? `${plan.recorded} of ${plan.planned} attempts · started ${shortDate(session.startedAt)}` : ""}</small></span>
+          <span className="ps-resume__go">Resume</span>
+        </button> : <div key={session.id} className="pin-row">
+          <span className="pin-row__copy"><strong>{session.routineName}</strong><small>{session.attempts.length} attempts · recorded before routine snapshots</small></span>
+          <button type="button" className="button button--quiet" onClick={() => void finishLogged(session)}>Finish as logged</button>
+        </div>;
+      })}</div>
+    </section>}
+    <section aria-labelledby="ps-routines">
+      <div className="ps-section-head"><h2 id="ps-routines">Routines</h2><button type="button" className="text-button" onClick={() => setEditor({})}><Icon name="plus" size={16} /> New routine</button></div>
+      {loading ? <Skeleton label="Loading routines" /> : <div className="pin-group" role="list">{ordered.map((routine) => {
+        const last = lastUsed.get(routine.id);
+        const favorite = favorites.includes(routine.id);
+        return <div role="listitem" key={routine.id} className="ps-routine" data-selected={wide && selectedRoutine?.id === routine.id || undefined}>
+          <button type="button" className="pin-row" onClick={() => select({ kind: "routine", id: routine.id })} aria-label={routine.name}>
+            <span className="pin-row__copy"><strong>{routine.name}</strong><small>{routineSummary(routine)}</small></span>
+            {last && <small className="ps-when">{shortDate(last.startedAt)}</small>}
+          </button>
+          <button type="button" className="icon-button ps-star" aria-pressed={favorite} aria-label={favorite ? `Remove ${routine.name} from favorites` : `Add ${routine.name} to favorites`} onClick={() => void toggleFavorite(routine.id)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z" /></svg>
+          </button>
+        </div>;
+      })}</div>}
+    </section>
+    {bests.length > 0 && <section aria-labelledby="ps-bests">
+      <h2 id="ps-bests">Personal bests</h2>
+      <div className="pin-group">{bests.slice(0, 6).map((best) => <button key={best.key} type="button" className="pin-row" onClick={() => select({ kind: "session", id: best.result.session.id })}>
+        <span className="pin-row__copy"><strong>{best.label}</strong><small>{best.detail}</small></span>
+        <span className="ps-figure"><strong>{best.result.summary.rate!.hits} of {best.result.summary.rate!.recorded}</strong><small>{shortDate(best.result.session.startedAt)}</small></span>
+      </button>)}</div>
+    </section>}
+    {completed.length > 0 && <section aria-labelledby="ps-history">
+      <h2 id="ps-history">History</h2>
+      <div className="pin-group">{(showAll ? completed : completed.slice(0, 6)).map((session) => <button key={session.id} type="button" className="pin-row" data-selected={wide && selectedSession?.id === session.id || undefined} onClick={() => select({ kind: "session", id: session.id })}>
+        <span className="pin-row__copy"><strong>{session.routineName}</strong><small>{sessionHeadline(session)}</small></span>
+        <small className="ps-when">{shortDate(session.startedAt)}</small>
+      </button>)}</div>
+      {completed.length > 6 && <button type="button" className="text-button" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${completed.length}`}</button>}
+    </section>}
+  </div>;
 
-  return (
-    <div className="page-content practice-page">
-      <div className="page-heading"><h1>Practice</h1></div>
-      {unfinished.length > 0 && <div className="pin-group" aria-label="Unfinished practice sessions">{unfinished.map((session) => <ListRow key={session.id} title={session.routineName} detail="In progress" label={"Resume " + session.routineName} onClick={() => resume(session)} />)}</div>}
-      <div className="pin-group" aria-label="Practice routines">
-        {routines.map((routine) => <ListRow key={routine.id} title={routine.name} detail={routine.drills[0]?.kind === "putting-ladder" ? distancesFrom(routine, [3, 6, 9, 12]).join(", ") + " ft" : routine.drills[0]?.kind === "wedge-matrix" ? distancesFrom(routine, [40, 60, 80, 100]).join(", ") + " yd" : routine.drills[0]?.name} onClick={() => void begin(routine)} />)}
-        <ListRow title="New routine" onClick={() => setEditing("new")} />
-      </div>
-      <div className="pin-group">
-        {completed.length > 0 && <><ListRow title="Session history" onClick={() => setSheet("Session history")} /><ListRow title="Personal records" onClick={() => setSheet("Personal records")} /></>}
-        <ListRow title="Manage routines" onClick={() => setSheet("Manage routines")} />
-      </div>
-      {sheet && <Dialog title={sheet} className="pin-sheet" onClose={() => { setSheet(""); setSessionDetail(null); }}>
-        {sheet === "Manage routines" ? <div className="pin-group">{routines.filter((routine) => routine.isSystem || !unfinished.some((session) => session.routineId === routine.id)).map((routine) => <ListRow key={routine.id} title={routine.name} detail={routine.isSystem ? "Customize a copy" : "Edit"} onClick={() => { setSheet(""); setEditing(routine); }} />)}</div> : sheet === "Personal records" ? <PersonalRecords sessions={completed} /> : sessionDetail ? <><p>{sessionDetail.notes}</p><ol>{sessionDetail.attempts.map((attempt) => <li key={attempt.id}>{attempt.target || "Attempt"}{attempt.made === null ? "" : attempt.made ? " · made" : " · missed"}{attempt.value === null ? "" : " · " + attempt.value + " " + attempt.unit}{attempt.measurements?.total == null ? "" : " · " + attempt.measurements.total + " yd total"}</li>)}</ol><button className="text-button" onClick={() => setSessionDetail(null)}>Back</button></> : <>
-          <label className="field"><span>Routine</span><select value={historyId} onChange={(event) => setHistoryId(event.target.value)}><option value="">All routines</option>{routines.map((routine) => <option key={routine.id} value={routine.id}>{routine.name}</option>)}</select></label>
-          <div className="pin-group">{completed.filter((session) => !historyId || session.routineId === historyId).map((session) => <ListRow key={session.id} title={session.routineName} detail={formatDate(session.startedAt) + " · " + summarizeSession(session)} onClick={() => setSessionDetail(session)} />)}</div>
-        </>}
-      </Dialog>}
-      {editing && <CreateRoutineDialog routine={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
-    </div>
-  );
+  const detail = selectedRoutine ? <RoutineDetail routine={selectedRoutine} sessions={sessions} favorite={favorites.includes(selectedRoutine.id)} onBack={wide ? undefined : back}
+    onStart={() => void begin(selectedRoutine)} onFavorite={() => void toggleFavorite(selectedRoutine.id)} onEdit={() => setEditor({ routine: selectedRoutine })}
+    onDuplicate={() => setEditor({ routine: { ...selectedRoutine, isSystem: true, name: selectedRoutine.name } })}
+    onDelete={async () => { await db.routines.delete(selectedRoutine.id); if (favorites.includes(selectedRoutine.id)) await toggleFavorite(selectedRoutine.id); setSelection(null); }}
+    onSession={(id) => setSelection({ kind: "session", id })} />
+    : selectedSession ? <SessionDetail session={selectedSession} sessions={sessions} onBack={wide ? undefined : back}
+      onResume={canResume(selectedSession) ? () => setRunning(selectedSession) : undefined}
+      onRepeat={sessionRoutine(selectedSession) ? () => void begin(sessionRoutine(selectedSession)!) : undefined} /> : null;
+
+  return <div ref={root} className="page-content ps-library" data-wide={wide || undefined} data-detail={!wide && detail ? "" : undefined}>
+    {(wide || !detail) && <header className="page-heading"><h1>Practice</h1></header>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+    {!loading && !routines.length && !sessions.length ? <EmptyState title="No routines yet" action={<button type="button" className="button button--primary" onClick={() => setEditor({})}>New routine</button>} />
+      : wide ? <div className="ps-columns">{list}<div className="ps-inspector" aria-label="Practice details" role="region">{detail}</div></div>
+        : detail ?? list}
+    {editor && <RoutineEditor routine={editor.routine} onClose={() => setEditor(null)} onSaved={(routine) => { setEditor(null); setSelection({ kind: "routine", id: routine.id }); }} />}
+  </div>;
 }
 
-function CreateRoutineDialog({ routine, onClose }: { routine?: PracticeRoutine; onClose: () => void }) {
-  const startingDrill = routine?.drills[0];
-  const [name, setName] = useState(routine?.isSystem ? `${routine.name} copy` : routine?.name ?? "");
-  const [category, setCategory] = useState(routine?.category ?? "Putting");
-  const [kind, setKind] = useState<DrillKind>(startingDrill?.kind ?? "putting-ladder");
-  const [description, setDescription] = useState(routine?.description ?? "");
-  const [distanceText, setDistanceText] = useState(String(startingDrill?.settings.distances ?? "3,6,9,12"));
-  const [error, setError] = useState("");
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const distances = distanceText.split(",").map((entry) => Number(entry.trim())).filter((value) => Number.isFinite(value) && value > 0);
-    if (!name.trim()) { setError("Give your routine a name."); return; }
-    if (["putting-ladder", "lag-putting", "wedge-matrix"].includes(kind) && !distances.length) { setError("Add at least one valid distance."); return; }
-    const changes = {
-      name: name.trim(),
-      category: category.trim(),
-      description: description.trim(),
-      drills: [{
-        id: routine && !routine.isSystem && startingDrill?.kind === kind ? startingDrill.id : crypto.randomUUID(),
-        name: kind === "club-gapping" ? "Carry & total" : name.trim(),
-        kind,
-        target: startingDrill?.kind === kind ? startingDrill.target : null,
-        unit: drillKinds.find((item) => item.id === kind)?.unit ?? "",
-        notes: "",
-        settings: { reps: 5, attempts: 10, min: 80, max: 200, ...(startingDrill?.kind === kind ? startingDrill.settings : {}), distances: distances.join(",") }
-      }, ...(routine?.drills.slice(1) ?? [])]
-    };
-    try {
-      if (routine && !routine.isSystem) await db.routines.update(routine.id, { ...changes, updatedAt: new Date().toISOString() });
-      else await createRoutine(changes);
-      onClose();
-    } catch {
-      setError("The routine could not be saved.");
-    }
-  }
-
-  return (
-    <Dialog title={routine && !routine.isSystem ? "Edit routine" : "Create a routine"} onClose={onClose}>
-      <form className="form-stack" onSubmit={(event) => void submit(event)}>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <label className="field"><span>Name</span><input name="routineName" value={name} maxLength={60} required onChange={(event) => setName(event.target.value)} /></label>
-        <div className="form-grid form-grid--two">
-          <label className="field"><span>Category</span><input name="routineCategory" value={category} maxLength={40} onChange={(event) => setCategory(event.target.value)} /></label>
-          <label className="field"><span>Drill type</span><select value={kind} onChange={(event) => setKind(event.target.value as DrillKind)}>{drillKinds.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
-        </div>
-        <label className="field"><span>What is this for?</span><textarea name="routineDescription" rows={2} maxLength={180} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-        {["putting-ladder", "lag-putting", "wedge-matrix"].includes(kind) && <label className="field"><span>Distances <small>comma-separated · {drillKinds.find((item) => item.id === kind)?.unit}</small></span><input name="routineDistances" value={distanceText} onChange={(event) => setDistanceText(event.target.value)} /></label>}
-        <div className="dialog__actions"><button className="button button--quiet" type="button" onClick={onClose}>Cancel</button><button className="button button--primary" type="submit">Save Routine</button></div>
-      </form>
-    </Dialog>
-  );
+function DetailHeader({ title, meta, onBack, children }: { title: string; meta: string; onBack?: () => void; children?: React.ReactNode }) {
+  return <header className="ps-detail__header">
+    {onBack && <button type="button" className="text-button ps-back" onClick={onBack}><Icon name="chevron" size={16} /> Practice</button>}
+    <div className="ps-detail__title"><div><h2>{title}</h2><p>{meta}</p></div>{children}</div>
+  </header>;
 }
 
-function PracticeRunner({
-  session,
-  routine,
-  previous,
-  onSessionChange,
-  onFinish,
-  onExit
-}: {
-  session: PracticeSession;
-  routine: PracticeRoutine | null;
-  previous: PracticeSession[];
-  onSessionChange: (session: PracticeSession) => void;
-  onFinish: () => void;
-  onExit: () => void;
+function RoutineDetail({ routine, sessions, favorite, onBack, onStart, onFavorite, onEdit, onDuplicate, onDelete, onSession }: {
+  routine: PracticeRoutine; sessions: readonly PracticeSession[]; favorite: boolean; onBack?: () => void; onStart: () => void; onFavorite: () => void;
+  onEdit: () => void; onDuplicate: () => void; onDelete: () => Promise<void>; onSession: (id: string) => void;
 }) {
-  const firstDrill = routine?.drills[0];
-  const attempts = session.attempts;
-  const [carry, setCarry] = useState("");
-  const [total, setTotal] = useState("");
-  const [club, setClub] = useState("Driver");
-  function nextTarget() {
-    const minimum = Number(firstDrill?.settings.min ?? 80);
-    const maximum = Number(firstDrill?.settings.max ?? 200);
-    return Math.min(maximum, Math.max(minimum, Math.round((minimum + Math.random() * (maximum - minimum)) / 10) * 10));
-  }
-  const [randomTarget, setRandomTarget] = useState(nextTarget);
-  const [saveError, setSaveError] = useState("");
-  const [swing, setSwing] = useState("Half");
-  const [notes, setNotes] = useState(session.notes);
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [clubOpen, setClubOpen] = useState(false);
-  const [showResult, setShowResult] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const history = sessions.filter((session) => session.routineId === routine.id && session.completedAt !== null);
+  const last = history[0];
+  return <article className="ps-detail" aria-label={routine.name}>
+    <DetailHeader title={routine.name} onBack={onBack}
+      meta={`${routine.drills.length} ${routine.drills.length === 1 ? "drill" : "drills"}${last ? ` · last practiced ${shortDate(last.startedAt)}` : ""}`}>
+      <button type="button" className="icon-button ps-star" aria-pressed={favorite} aria-label={favorite ? "Remove from favorites" : "Add to favorites"} onClick={onFavorite}>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z" /></svg>
+      </button>
+    </DetailHeader>
+    <div className="ps-start"><button type="button" className="button button--primary" onClick={onStart}>{last ? "Start again" : "Start"}</button></div>
+    <ol className="ps-drills">{routine.drills.map((drill, i) => {
+      const previous = comparableResults(sessions, drill);
+      const best = bestRate(previous);
+      const lastRate = previous[0]?.summary.rate;
+      return <li key={drill.id}>
+        <span className="ps-drills__n">{i + 1}</span>
+        <div>
+          <h3>{drillTitle(drill)}</h3>
+          <p>{describeConfig(readConfig(drill))}</p>
+          <p className="ps-drills__measure">{PROTOCOLS[drill.kind].measures}</p>
+          {(lastRate || best) && <p className="ps-drills__history">
+            {lastRate && lastRate.recorded > 0 && <span>Last {lastRate.hits} of {lastRate.recorded}</span>}
+            {best?.summary.rate && <span>Best {Math.round(rateValue(best.summary.rate)! * 100)}%</span>}
+          </p>}
+          {!lastRate && previous[0] && <p className="ps-drills__history"><span>{previous[0].summary.recorded} shots last time</span></p>}
+        </div>
+      </li>;
+    })}</ol>
+    {history.length > 0 && <section aria-label="Recent sessions">
+      <h3 className="ps-subhead">Recent sessions</h3>
+      <div className="pin-group">{history.slice(0, 5).map((session) => <button key={session.id} type="button" className="pin-row" onClick={() => onSession(session.id)}>
+        <span className="pin-row__copy"><strong>{formatDate(session.startedAt)}</strong><small>{sessionHeadline(session)}</small></span><Icon name="chevron" size={16} />
+      </button>)}</div>
+    </section>}
+    <div className="ps-detail__actions">
+      {routine.isSystem ? <button type="button" className="text-button" onClick={onEdit}>Customize a copy</button> : <>
+        <button type="button" className="text-button" onClick={onEdit}>Edit</button>
+        <button type="button" className="text-button" onClick={onDuplicate}>Duplicate</button>
+        <button type="button" className="text-button ps-danger" onClick={() => confirm ? void onDelete() : setConfirm(true)}>{confirm ? "Confirm delete" : "Delete"}</button>
+      </>}
+    </div>
+  </article>;
+}
 
-  if (!routine || !firstDrill) {
-    return <div className="page-content"><EmptyState title="This practice routine is unavailable." action={<button className="button button--secondary" onClick={onExit}>Back to Practice</button>} /></div>;
-  }
-
-  const drill = firstDrill;
-  const distances = distancesFrom(routine, [3, 6, 9, 12]);
-  const repsPerDistance = Math.max(1, Number(drill.settings.reps ?? 5));
-  const currentDistance = distances[Math.floor(attempts.length / repsPerDistance) % distances.length] ?? 0;
-  const currentAttemptNumber = attempts.length + 1;
-  const clubs = String(drill.settings.clubs ?? "Driver,3W,5W,4i,5i,6i,7i,8i,9i,PW,GW,SW,LW").split(",");
-  const attemptGoal = drill.kind === "putting-ladder" ? distances.length * repsPerDistance : drill.kind === "up-and-down" ? 10 : null;
-  const finished = showResult || (attemptGoal !== null && attempts.length >= attemptGoal);
-  const makeRate = attempts.filter((attempt) => attempt.made !== null).length
-    ? attempts.filter((attempt) => attempt.made).length / attempts.filter((attempt) => attempt.made !== null).length
-    : null;
-
-  async function logAttempt(input: Omit<PracticeAttempt, "id" | "createdAt" | "drillId">) {
-    setSaveError("");
-    setBusy(true);
-    try {
-      const updated = await addPracticeAttempt(session.id, { ...input, drillId: drill.id });
-      onSessionChange(updated);
-      if (drill.kind === "approach-random") setRandomTarget(nextTarget());
-      setCarry("");
-      setTotal("");
-    } catch {
-      setSaveError("This attempt could not be saved.");
-    } finally { setBusy(false); }
-  }
-
-  async function undoAttempt() {
-    setSaveError("");
-    setBusy(true);
-    try {
-      onSessionChange(await undoPracticeAttempt(session.id));
-      setShowResult(false);
-    } catch {
-      setSaveError("This attempt could not be undone.");
-    } finally { setBusy(false); }
-  }
-
-  function quickResult(label: string, made: boolean, value: number | null, unit: string, target: string) {
-    return <button className={made ? "attempt-button attempt-button--made" : "attempt-button attempt-button--miss"} type="button" disabled={busy} onClick={() => void logAttempt({ made, score: null, value, unit, target, measurements: {}, note: "" })}>{label}</button>;
-  }
-
-  const dots = drill.kind === "putting-ladder" ? Array.from({ length: Math.min(repsPerDistance, 15) }, (_, i) => attempts.at(attempts.length - attempts.length % repsPerDistance + i)) : attempts.slice(-15);
-  const attemptDots = <div className="pin-attempt-dots" aria-label="Attempt results">{dots.map((attempt, i) => <i key={attempt?.id ?? i} data-result={attempt?.made === true ? "made" : attempt?.made === false ? "missed" : attempt ? "logged" : undefined} aria-label={attempt?.made === true ? "Made" : attempt?.made === false ? "Missed" : attempt ? "Recorded" : "Not recorded"} />)}</div>;
-  function target(value: number, unit: string, detail?: string) {
-    return <div className="practice-target"><strong>{value}<small> {unit}</small></strong>{detail && <span>{detail}</span>}{attemptDots}</div>;
-  }
-
-  function renderDrill() {
-    if (drill.kind === "putting-ladder") {
-      return <div className="practice-focus practice-focus--putting">{target(currentDistance, "ft")}<div className="attempt-actions">{quickResult("Made", true, currentDistance, "ft", `${currentDistance} ft`)}{quickResult("Missed", false, currentDistance, "ft", `${currentDistance} ft`)}</div></div>;
-    }
-    if (drill.kind === "lag-putting") {
-      const distance = distances[attempts.length % distances.length] ?? 20;
-      const radius = `${drill.target ?? 3} ft`;
-      return <div className="practice-focus practice-focus--putting">{target(distance, "ft", `Target: ${radius} from the cup`)}<div className="attempt-actions">{quickResult(`Inside ${radius}`, true, distance, "ft", `${distance} ft · inside`)}{quickResult("Outside", false, distance, "ft", `${distance} ft · outside`)}</div></div>;
-    }
-    if (drill.kind === "up-and-down") {
-      return <div className="practice-focus practice-focus--shortgame">{target(Math.max(0, 10 - attempts.length), "to go")}<div className="attempt-actions">{quickResult("Made", true, null, "", `Attempt ${currentAttemptNumber}`)}{quickResult("Missed", false, null, "", `Attempt ${currentAttemptNumber}`)}</div></div>;
-    }
-    if (drill.kind === "wedge-matrix") {
-      const distance = distances[attempts.length % distances.length] ?? 60;
-      return <div className="practice-focus practice-focus--measure">{target(distance, "yd")}<div className="form-grid form-grid--two"><div className="segmented-control" role="group" aria-label="Swing Length">{["Half", "Three-quarter", "Full"].map((length) => <button className="segment" type="button" key={length} aria-pressed={swing === length} onClick={() => setSwing(length)}>{length}</button>)}</div><label className="field"><span>Measured Carry <small>yd</small></span><input type="number" min="0" max="250" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry || Number(carry) < 0 || Number(carry) > 250} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${distance} yd · ${swing}`, measurements: { target: distance, carry: Number(carry), swing }, note: "" })}>Save Carry</button></div>;
-    }
-    if (drill.kind === "approach-random") {
-      return <div className="practice-focus practice-focus--approach">{target(randomTarget, "yd")}<div className="attempt-actions">{quickResult("Made", true, randomTarget, "yd", `${randomTarget} yd`)}{quickResult("Missed", false, randomTarget, "yd", `${randomTarget} yd`)}</div><button className="text-button" type="button" onClick={() => setRandomTarget(nextTarget())}>New Target</button></div>;
-    }
-    if (drill.kind === "club-gapping") {
-      return <div className="practice-focus practice-focus--measure">{attemptDots}<div className="form-grid form-grid--two"><ListRow title="Club" detail={club} onClick={() => setClubOpen(true)} /><label className="field"><span>Carry (yd)</span><input type="number" min="0" max="400" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label><label className="field"><span>Total (yd) <small>optional</small></span><input type="number" min="0" max="450" inputMode="numeric" value={total} onChange={(event) => setTotal(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${club} · carry`, measurements: { club, carry: Number(carry), total: total ? Number(total) : null }, note: "" })}>Save Measurement</button></div>;
-    }
-    return <div className="practice-focus">{attemptDots}<label className="field"><span>Result Note</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label><div className="attempt-actions">{quickResult("Complete", true, null, "", `Attempt ${currentAttemptNumber}`)}{quickResult("Try again", false, null, "", `Attempt ${currentAttemptNumber}`)}</div></div>;
-  }
-
-  const priorRates = previous.flatMap((entry) => {
-    const outcomes = entry.attempts.filter((attempt) => attempt.made !== null);
-    return outcomes.length ? [outcomes.filter((attempt) => attempt.made).length / outcomes.length] : [];
-  });
-  const best = priorRates.length ? Math.max(...priorRates) : null;
-  const subtitle = drill.kind === "putting-ladder" ? "Distance " + (Math.floor(attempts.length / repsPerDistance) % distances.length + 1) + " of " + distances.length : "Attempt " + currentAttemptNumber;
-  return <>
-    <Fullscreen label={finished ? "Practice complete" : routine.name} className="pin-fullscreen--practice" onClose={finished ? onFinish : onExit}>
-      <div className="pin-drill">
-        <header className="pin-instrument__header">
-          <button type="button" className="icon-button" aria-label="Close practice" onClick={finished ? onFinish : onExit}><Icon name="close" /></button>
-          <div><h1>{routine.name}</h1><p className="pin-hole-label">{finished ? "Session complete" : subtitle}</p></div>
-          <button type="button" className="text-button" onClick={() => setNoteOpen(true)}>Note</button>
-        </header>
-        {finished ? <div className="pin-drill__result">
-          <strong>{makeRate === null ? attempts.length : formatNumber(makeRate * 100, 0) + "%"}</strong>
-          <span>{makeRate === null ? "Attempts" : "Make rate"}</span>
-          {makeRate !== null && best !== null && <small>Previous best {formatNumber(best * 100, 0)}%</small>}
-          {saveError && <p className="form-error" role="alert">{saveError}</p>}
-          <button className="button button--primary" disabled={busy} onClick={onFinish}>Done</button>
-          <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={() => void undoAttempt()}>Undo last attempt</button>
-        </div> : <>
-          <div className="pin-drill__content">
-            {renderDrill()}
-            {saveError && <p className="form-error" role="alert">{saveError}</p>}
-            <span role="status" className="sr-only">{attempts.length} attempts</span>
-          </div>
-          <footer className="pin-drill__footer">
-            <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={() => void undoAttempt()}>Undo</button>
-            <button className="text-button" type="button" disabled={busy} onClick={() => setShowResult(true)}>Finish Session</button>
-          </footer>
-        </>}
-      </div>
-    </Fullscreen>
-    {clubOpen && <Dialog title="Club" className="pin-sheet" onClose={() => setClubOpen(false)}><div className="pin-group">{clubs.map((item) => <ListRow key={item} title={item} onClick={() => { setClub(item); setClubOpen(false); }} />)}</div></Dialog>}
-    {noteOpen && <Dialog title="Session Note" className="pin-sheet" onClose={() => setNoteOpen(false)}><label className="field"><span>Session Note</span><textarea rows={4} maxLength={1000} value={notes} onChange={(event) => { setNotes(event.target.value); void updatePracticeNotes(session.id, event.target.value); }} /></label></Dialog>}
-  </>;
+function SessionDetail({ session, sessions, onBack, onResume, onRepeat }: { session: PracticeSession; sessions: readonly PracticeSession[]; onBack?: () => void; onResume?: () => void; onRepeat?: () => void }) {
+  const [log, setLog] = useState(false);
+  const [current, setCurrent] = useState(session);
+  useEffect(() => setCurrent(session), [session]);
+  const routine = sessionRoutine(current);
+  const plan = routine ? sessionPlan(routine, current) : null;
+  const minutes = sessionMinutes(current);
+  return <article className="ps-detail" aria-label={`${current.routineName}, ${formatDate(current.startedAt)}`}>
+    <DetailHeader title={current.routineName} onBack={onBack} meta={`${formatDate(current.startedAt)}${minutes ? ` · ${minutes} min` : ""}${current.completedAt ? "" : " · in progress"}`} />
+    {(onResume || onRepeat) && <div className="ps-start">
+      {onResume ? <button type="button" className="button button--primary" onClick={onResume}>Resume</button>
+        : onRepeat && <button type="button" className="button button--primary" onClick={onRepeat}>Repeat this session</button>}
+    </div>}
+    {current.routineSnapshotSource !== "recorded" && <p className="ps-muted">Recorded before Pin saved routine settings with each session. Attempts are shown as logged and are not compared.</p>}
+    {plan ? plan.drills.map((item) => <DrillResult key={item.drill.id} progress={item} previous={comparableResults(sessions, item.drill, current.id).filter((result) => result.session.startedAt < current.startedAt)} />)
+      : <p>{sessionHeadline(current)}</p>}
+    {current.notes && <blockquote className="ps-note">{current.notes}</blockquote>}
+    {current.attempts.length > 0 && <div className="ps-detail__actions"><button type="button" className="text-button" onClick={() => setLog(true)}>Edit {current.attempts.length} attempts</button></div>}
+    {log && <AttemptLog session={current} routine={routine} onChange={setCurrent} onClose={() => setLog(false)} />}
+  </article>;
 }
