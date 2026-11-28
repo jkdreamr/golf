@@ -38,9 +38,10 @@ export function clamp01(value: number): number {
 export function useScrollProgress(
   ref: RefObject<HTMLElement | null>,
   onProgress: (progress: number) => void,
-  options?: { pinned?: boolean }
+  options?: { pinned?: boolean; skipWhenReduced?: boolean }
 ) {
   const pinned = options?.pinned ?? false;
+  const skipWhenReduced = options?.skipWhenReduced ?? false;
   const callbackRef = useRef(onProgress);
   callbackRef.current = onProgress;
 
@@ -54,6 +55,10 @@ export function useScrollProgress(
 
     function measure() {
       raf = 0;
+      if (reduced.matches && skipWhenReduced) {
+        previous = -1;
+        return;
+      }
       const rect = element!.getBoundingClientRect();
       const travel = frame ? rect.height - frame.getBoundingClientRect().height : rect.height;
       const progress = reduced.matches || travel < 1 ? 1 : clamp01(-rect.top / travel);
@@ -80,7 +85,7 @@ export function useScrollProgress(
       resize.disconnect();
       cancelAnimationFrame(raf);
     };
-  }, [ref, pinned]);
+  }, [ref, pinned, skipWhenReduced]);
 }
 
 /**

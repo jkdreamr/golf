@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type K
 import { ArrowDownToLine } from "lucide-react";
 import type { HoleRecord } from "../../domain/types";
 import { monotoneCurve } from "../ui/chart-curve";
-import { clamp01, useMagnetic, useReducedMotion, useScrollProgress } from "./motion";
+import { clamp01, useMagnetic, useScrollProgress } from "./motion";
 import { scoringTrend } from "./trend";
 
 export function ScorecardToSignatureMorph({
@@ -101,17 +101,16 @@ export function OrbitalLoop({ sectionRef, onInstall }: { sectionRef: RefObject<H
   const [active, setActive] = useState(0);
   const selectedByScroll = useRef(-1);
   const tabs = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
   const id = useId();
   const openRef = useMagnetic<HTMLAnchorElement>();
   const current = orbitNodes[active];
 
   useScrollProgress(sectionRef, (progress) => {
     const step = Math.min(lastStage, Math.floor(progress * stages.length));
-    if (selectedByScroll.current === step || reduced) return;
+    if (selectedByScroll.current === step) return;
     selectedByScroll.current = step;
     if (!tabs.current?.contains(document.activeElement)) setActive(step);
-  }, { pinned: true });
+  }, { pinned: true, skipWhenReduced: true });
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const next = {
