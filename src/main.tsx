@@ -47,7 +47,7 @@ function Landing({ onPrint }: { onPrint: () => void }) {
     <section className="v3-landing__hero">
       <h1>Your golf journal.</h1>
       <p>Record rounds on the course, build a practice habit, and see how your game changes.</p>
-      <div className="button-row"><a className="button button--primary" href="#game">Open Pin</a><a className="button button--secondary" href="#demo">Try the demo</a><button className="button button--secondary" onClick={onPrint}>Print a stat sheet</button></div>
+      <div className="button-row"><a className="button button--primary" href="#game">Open Pin</a><a className="button button--secondary" href="#demo">Try the demo</a></div>
     </section>
     <div className="v3-landing__previews">
       <section className="v3-landing__phone" aria-label="Interactive Record preview">
@@ -56,7 +56,7 @@ function Landing({ onPrint }: { onPrint: () => void }) {
       <section className="v3-landing__chart" aria-label="Interactive Game preview"><h2>Game</h2><SampleChart rounds={DEMO_ROUNDS} /></section>
     </div>
     <ul className="v3-landing__facts"><li>Works offline.</li><li>Your data stays on this device.</li><li>Free.</li></ul>
-    <footer className="landing-footer"><span><PinMark size={21} /> Pin</span></footer>
+    <footer className="landing-footer"><span><PinMark size={21} /> Pin</span><button className="text-button" onClick={onPrint}>Print a stat sheet</button></footer>
   </main>;
 }
 

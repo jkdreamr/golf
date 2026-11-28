@@ -161,17 +161,36 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(chart).toHaveAttribute("aria-valuenow", "3");
   const svg = chart.locator("svg");
   await svg.scrollIntoViewIfNeeded();
-  await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^ML]+(?:L[^ML]+){4}$/);
+  await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){4}$/);
   await expect(svg.locator(".chart-line")).toHaveCSS("stroke-linejoin", "round");
+  await expect(svg.locator(".chart-baseline")).toHaveCSS("stroke-dasharray", "1px, 5px");
+  await expect(svg.locator(".chart-average")).toHaveCount(0);
   await chart.press("Home");
   await chart.press("ArrowRight");
   const point = svg.locator("circle");
   const bounds = (await point.boundingBox())!;
   await chart.press("End");
-  if (isMobile) await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  else await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  const x = bounds.x + bounds.width / 2 + 6;
+  const y = bounds.y + bounds.height / 2;
+  const touch = isMobile ? await page.context().newCDPSession(page) : null;
+  if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+  }
   await expect(chart).toHaveAttribute("aria-valuenow", "1");
+  await expect(svg.locator(".chart-line")).toHaveAttribute("mask", /^url/);
+  await expect.poll(async () => (await point.boundingBox())!.x).toBeGreaterThan(bounds.x + 2);
   await expect(page.locator(".chart__reading")).toContainText("Single Round:");
+  if (touch) {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await touch.detach();
+  } else await page.mouse.up();
+  await expect(chart).toHaveAttribute("aria-valuenow", "4");
+  await button(page, "More metrics").click();
+  await page.getByRole("checkbox", { name: "Moving average" }).check();
+  await page.getByRole("dialog", { name: "More metrics" }).getByRole("button", { name: "Close dialog" }).click();
+  await expect(svg.locator(".chart-average")).toBeVisible();
   await page.getByRole("link", { name: "Journal" }).click();
   await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
 });

@@ -487,7 +487,7 @@ export function RoundInstrument({ round, index, onSelect, onRecord, onClose, onM
       {!tournament && <strong className="v3-instrument__running" aria-label="Running score to par"><SignedScore score={getScoreToPar(round)} /></strong>}
     </header>
     <div className="v3-hole-strip" role="group" aria-label="Holes">
-      {round.holes.map((item, i) => <button key={item.number} type="button" aria-current={i === index ? "step" : undefined} aria-label={"Go to hole " + item.number + (item.played ? ", recorded" : ", not entered")} data-score={tournament ? undefined : scoreRelation(item.score, item.par)} onClick={() => onSelect(i)}><span /></button>)}
+      {round.holes.map((item, i) => <button key={item.number} type="button" aria-current={i === index ? "step" : undefined} aria-label={"Go to hole " + item.number + (item.played ? ", recorded" : ", not entered")} data-recorded={item.played} data-score={tournament ? undefined : scoreRelation(item.score, item.par)} onClick={() => onSelect(i)}><span /></button>)}
     </div>
     <div className="v3-instrument__main"
       onPointerDown={({ clientX, clientY }) => { start.current = { x: clientX, y: clientY }; }}

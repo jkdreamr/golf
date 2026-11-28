@@ -13,10 +13,10 @@ The interface favors exact, useful information over decoration. Empty states exp
 - **Typography:** locally bundled Geist for interface text, with tabular numerals for values.
 
 Round DNA is not included: Pin shows recorded patterns with their sample sizes and denominators rather than assigning an archetype from sparse or incomplete rounds. Paper scanning is out of scope; use the printable sheet alongside manual or spreadsheet entry.
-- **Surfaces:** mostly open canvas, thin dividers, restrained white/raised surfaces only for distinct tasks. Avoid nested cards and decorative badges.
-- **Desktop:** a quiet top navigation bar with wide tables and charts in a constrained analysis workspace.
-- **Mobile:** two compact navigation rows keep the Record action easy to reach. Scorecards and spreadsheet tables scroll within their own regions.
-- **Motion:** CSS only. Frequent entry and value changes are immediate; short transform/opacity feedback is reserved for occasional sheet, save, and completion states. Every motion respects reduced-motion preferences.
+- **Surfaces:** open canvas for the trend and recorder; softly elevated, 22px inset groups for secondary reading and navigation. Blur belongs to the mobile tab bar, not card backgrounds.
+- **Desktop:** a quiet sidebar with wide tables and charts in a constrained analysis workspace.
+- **Mobile:** one translucent bottom tab bar keeps Record in reach and respects the safe area. Scorecards and spreadsheets scroll in their own regions.
+- **Motion:** frequent entry is immediate, with short press and hole-transition feedback. The trend cursor tracks the pointer directly and settles toward the latest round on release. Every motion respects reduced-motion preferences.
 - **Accessibility:** semantic controls, visible keyboard focus, explicit labels, live save/status messages, non-color-only score marks, and tap/click alternatives for all gestures.
 
 ## Interaction rules
