@@ -7,7 +7,8 @@ import { getScoreToPar, summarizePerformance } from "../../stats/engine";
 import { layoutKey, teeKey } from "../../stats/explorer";
 import { Dialog, EmptyState, Icon, SignedScore, formatDate } from "../common";
 import { hidesUnfinishedTournamentStats } from "../../domain/round-privacy";
-import { RoundSignature } from "../ui/round-signature";
+import { SignatureArtwork } from "../play/signature";
+import { Skeleton } from "../ui/primitives";
 import { routeHref, useRoute } from "../shell/router";
 import "./journal.css";
 
@@ -99,7 +100,8 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
       <h2>{month}</h2>
       <div className="journal-entries">{monthEntries.map((item) => <TimelineRow key={`${item.kind}:${item.id}`} item={item} onOpen={() => item.round ? onRound(item.round) : setSelected(item)} />)}</div>
     </section>)}{limit < items.length && <button className="button button--secondary" onClick={() => setLimit((previous) => previous + 40)}>Show older entries</button>}</div> :
-      <EmptyState title={query || kind !== "all" ? "No matching entries." : !entries || !sessions ? "Loading history…" : "No activity yet."} />}
+      !entries || !sessions ? <Skeleton label="Loading journal" /> :
+      <EmptyState title={query || kind !== "all" ? "No matching entries." : "No activity yet."} />}
     {kind === "all" && !query && <RoundBests rounds={rounds} onRound={onRound} />}
     {filterMenu && <Dialog title="Entry type" className="pin-sheet" onClose={() => setFilterMenu(false)}><div className="pin-group">
       {[["all", "All entries"], ...Object.entries(kinds)].map(([value, label]) => <button type="button" key={value} className="pin-row" aria-pressed={kind === value} onClick={() => { setKind(value); setLimit(40); setFilterMenu(false); }}>{label}</button>)}
@@ -131,7 +133,7 @@ function TimelineRow({ item, onOpen }: { item: Item; onOpen: () => void }) {
     <time dateTime={item.date}><strong>{formatDate(item.date, { day: "numeric" })}</strong><span>{formatDate(item.date, { weekday: "short" })}</span></time>
     <span className="journal-activity-text"><strong>{item.title}</strong><small>{item.detail}</small></span>
     {score !== null && <span className="journal-activity-score"><strong>{score}</strong><small>{toPar === null ? "strokes" : <><SignedScore score={toPar} /> to par</>}</small></span>}
-    {publicStats && item.round?.status === "complete" && <span className="journal-signature"><RoundSignature holes={item.round.holes} roundId={item.round.id} size={48} decorative /></span>}
+    {publicStats && item.round?.status === "complete" && <SignatureArtwork round={item.round} size={48} decorative />}
     <Icon name="chevron" size={16} />
   </button>;
 }

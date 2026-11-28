@@ -125,12 +125,12 @@ function App() {
   function closeRound() { location.replace(routeHref(page === "record" ? "game" : page)); }
 
   const main = <main className="app-main" id="main" tabIndex={-1}>
-    {(!round || round.status === "complete") && page !== "data" && <a className="icon-button pin-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
+    {!round && page !== "data" && <a className="icon-button pin-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
     {round && page !== "demo" ? <RoundRecorder key={round.id} initialRound={round} onDone={closeRound} onBack={closeRound} /> : <>
       {route.recordId && !round && (page === "demo" ? demoRounds.length > 0 : loadedRounds) && <div className="page-content"><EmptyState title="Round not found." action={<button className="button button--secondary" onClick={closeRound}>Back</button>} /></div>}
       {!route.recordId && page === "record" && <div className="page-content"><div className="page-heading"><h1>Record</h1></div><button className="button button--primary" onClick={onStartRound}>Record a Round</button></div>}
       {page === "home" && !route.recordId && <Home rounds={loadedRounds} sessions={loadedPracticeSessions} standalone={standalone} unavailable={storageError} onStart={onStartRound} onRound={openRound} onInstall={() => void install()} />}
-      {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />}
+      {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} loading={!loadedRounds && !storageError} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />}
       {page === "journal" && <Journal rounds={rounds} onRound={openRound} showNote={dialog === "note"} onNoteClose={() => setDialog(null)} />}
       {page === "practice" && <PracticePage key={route.sessionId ?? "practice"} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />}
       {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}

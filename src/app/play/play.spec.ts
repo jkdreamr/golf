@@ -34,6 +34,9 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   await expect(recorded(page)).toBeVisible();
   const firstSetup = performance.now() - started;
   await expect(recorded(page).getByText("Par unknown")).toBeVisible();
+  const entry = (await recorded(page).locator(".play-recorder__main").boundingBox())!;
+  const hole = (await recorded(page).getByRole("heading", { name: "Hole 1" }).boundingBox())!;
+  expect(hole.y - entry.y).toBeLessThanOrEqual(24);
   started = performance.now();
   await button(page, "Set 5 strokes").click();
   await button(page, "Set 2 putts").click();

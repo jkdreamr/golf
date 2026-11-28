@@ -7,6 +7,7 @@ import { db } from "../../data/database";
 import { startPractice } from "../../data/practice";
 import { Dialog, EmptyState, ListRow, SignedScore, formatDate, formatNumber, formatPercent } from "../common";
 import { Chart, weightedAverage } from "../ui/chart";
+import { Skeleton } from "../ui/primitives";
 import { datePositions, trendDirection } from "../ui/chart-curve";
 import { courseKey, teeKey } from "../../stats/explorer";
 import { routeHref } from "../shell/router";
@@ -97,6 +98,7 @@ export function PerformanceExplorer({
   rounds,
   practiceSessions = [],
   isDemo = false,
+  loading = false,
   filters,
   onFiltersChange,
   onStartRound,
@@ -107,6 +109,7 @@ export function PerformanceExplorer({
   rounds: Round[];
   practiceSessions?: PracticeSession[];
   isDemo?: boolean;
+  loading?: boolean;
   filters: GameFilters;
   onFiltersChange: (filters: GameFilters) => void;
   onStartRound: () => void;
@@ -115,7 +118,7 @@ export function PerformanceExplorer({
   active?: Round[];
 }) {
   const options = metricOptions(rounds);
-  const { metric, range } = filters;
+  const { metric, range, ...dimensions } = filters;
   const storedGoal = useLiveQuery(() => isDemo ? undefined : db.settings.get(`goal:${metric}`), [metric, isDemo]);
   const [goalInput, setGoalInput] = useState("");
   const [showAverage, setShowAverage] = useState(false);
@@ -148,7 +151,7 @@ export function PerformanceExplorer({
   const toPar = metric === "scoring" && goal === null && scoringToPar(ordered);
   const pointsFor = (items: Round[]) => items.map((round) => ({ round, ...(metric === "scoring" ? scoringPoint(round, toPar) : valueForRound(round, metric)) })).filter((point): point is ChartPoint => point.value !== null);
   const chartPoints = pointsFor(ranged);
-  const workingView = metric + JSON.stringify(filters);
+  const workingView = metric + JSON.stringify(dimensions);
   const morph = useRangeMorph(range, `${workingView}:${chartPoints.length}:${goal}`);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   function inspectPoint(id: string) {
@@ -191,7 +194,7 @@ export function PerformanceExplorer({
     (!filters.through || session.startedAt.slice(0, 10) <= filters.through));
   const focus = typeof practiceFocus?.value === "string" ? practiceFocus.value : null;
   const source = selectedRound ?? chartPoints.at(-1)?.round;
-  const activeFilters = Object.values(filters).filter(Boolean).length;
+  const activeFilters = Object.values(dimensions).filter(Boolean).length;
   const sourceNotes = source ? annotations?.filter((entry) => entry.roundId === source.id) ?? [] : [];
   const dates = { month: "short", day: "numeric" } as const;
   const point = activeIndex === null ? null : chartPoints[safeIndex];
@@ -243,7 +246,7 @@ export function PerformanceExplorer({
         {activeFilters > 0 && <button className="text-button" onClick={() => { onFiltersChange({ ...filters, ...defaultFilters }); resetSelection(); }}>Clear filters</button>}
       </div>
     </Disclosure>}
-    {rounds.length === 0 ? <EmptyState title={practiceSessions.length ? "No rounds recorded" : "Your first round starts here"} action={<div className="game-start-actions"><button className="button button--primary" onClick={onStartRound}>Record a Round</button>{!isDemo && <a className="button button--secondary" href={routeHref("demo")}>Explore sample rounds</a>}</div>} /> : <>
+    {loading ? <Skeleton label="Loading game" /> : rounds.length === 0 ? <EmptyState title={practiceSessions.length ? "No rounds recorded" : "Your first round starts here"} action={<div className="game-start-actions"><button className="button button--primary" onClick={onStartRound}>Record a Round</button>{!isDemo && <a className="button button--secondary" href={routeHref("demo")}>Explore sample rounds</a>}</div>} /> : <>
     <section className="pin-analytics">
       <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
         <div ref={morph.root} onPointerDownCapture={morph.interrupt} onKeyDownCapture={morph.interrupt} onClick={selectFromTap}>

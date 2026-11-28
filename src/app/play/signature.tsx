@@ -118,8 +118,8 @@ async function exportArtwork(round: Round, geometry: NonNullable<ReturnType<type
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-export function SignatureArtwork({ round, selected = -1, onSelect, animate = false, size = 400 }: {
-  round: Round; selected?: number; onSelect?: (index: number) => void; animate?: boolean; size?: 48 | 400;
+export function SignatureArtwork({ round, selected = -1, onSelect, animate = false, size = 400, decorative = false }: {
+  round: Round; selected?: number; onSelect?: (index: number) => void; animate?: boolean; size?: 48 | 400; decorative?: boolean;
 }) {
   const geometry = useMemo(() => signatureGeometry(round.holes, size === 48), [round.holes, size]);
   const [failed, setFailed] = useState(false);
@@ -127,7 +127,8 @@ export function SignatureArtwork({ round, selected = -1, onSelect, animate = fal
   const showMotion = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const active = geometry.marks[selected];
   const svg = <svg className="play-signature__art" width={size} height={size} viewBox="0 0 320 320"
-    role="img" aria-label={size === 48 ? "Round signature thumbnail" : "Round Signature contour artwork. Select a scorecard hole to trace its position."}
+    aria-hidden={decorative || undefined} role={decorative ? undefined : "img"}
+    aria-label={decorative ? undefined : size === 48 ? "Round signature thumbnail" : "Round Signature contour artwork. Select a scorecard hole to trace its position."}
     onClick={size > 48 && onSelect ? (event) => {
       const rect = event.currentTarget.getBoundingClientRect();
       const angle = Math.atan2(event.clientY - rect.top - rect.height / 2, event.clientX - rect.left - rect.width / 2);

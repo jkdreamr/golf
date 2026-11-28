@@ -128,7 +128,7 @@ export function Home({ rounds, sessions, standalone, unavailable, onStart, onRou
   }
 
   return <div className="page-content home-book">
-    <header className="home-heading"><h1>Home</h1></header>
+    <header className="page-heading home-heading"><h1>Home</h1></header>
     {unavailable ? <section className="home-section"><h2>Home is unavailable</h2><Button tone="secondary" onClick={() => location.reload()}>Reload Pin</Button></section>
       : !ready ? <div className="home-loading"><Skeleton label="Loading your golf journal" /></div>
       : !hasRecords ? <StartHome standalone={standalone} onStart={onStart} onInstall={onInstall} />

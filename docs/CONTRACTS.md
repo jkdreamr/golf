@@ -12,6 +12,7 @@ Direction: Yardage Book, with the Flight Line desktop source-record inspector. K
 | `/#home`, `/#game`, `/#practice`, `/#journal` | Main canvases. |
 | `/#record`, `/#record?round=<id>`, `/#record/<id>` | Start round, or open an existing round directly. Completed rounds never reopen as live entry. |
 | `/#round/<id>`, `/#journal?round=<id>`, `/#game?round=<id>` | Open a round from its source context. Aggregate rounds show totals only. |
+| `/#journal?annotate=<round-id>`, `/#journal?entry=<id>`, `/#journal?session=<id>` | Compose an annotation on a completed round, or inspect a saved note or practice result. |
 | `/#practice?session=<id>`, `/#practice/session/<id>` | Resume an unfinished practice session from its saved data. |
 | `/#courses`, `/#data`, `/#settings` | Courses listing, Settings and its legacy alias. Import/export/backup sheets remain mounted in Settings during foundation. |
 | `/#demo`, `/#demo?round=<id>` | Read sample rounds from the isolated demo DB; no personal writes. |
@@ -26,7 +27,7 @@ Desktop: sidebar, canvas, persistent source inspector. Tablet: compact navigatio
 | `src/app/ui/sheet.tsx` | `Sheet(title, onClose, className?, children)` uses a native modal, escapable and dismissible through its handle or close button, restoring focus when possible. `Dialog` is the existing alias. |
 | `src/app/ui/chart.tsx` | `Chart` receives chronological `ChartDatum[]` (`id, timestamp, label, detail, value, recorded`), controlled `activeIndex/onActiveIndexChange`, and optional `onInspectPoint(id)` for deliberate point selection. `onOpenPoint(id)` is available to consumers that want an explicit deep link. Inspector selection persists when the cursor returns to latest. Chart math stays independent of persistence and golf data. |
 | `src/app/ui/scorecard.tsx` | `LivingScorecard(round, selectedHole, onSelectHole, metric, onMetricChange, compact?)` takes hole-based round data. Never turn aggregate totals into cells. |
-| `src/app/ui/round-signature.tsx` | `RoundSignature(holes, roundId?, size?, decorative?)`. Deterministic contour fingerprint derived from known played-hole measurements; 48px uses four prominent contours, 400px uses the full artwork. No known measurements means no signature. Never show it for unfinished tournament rounds. |
+| `src/app/play/signature.tsx` | `SignatureArtwork(round, size?, decorative?, selected?, onSelect?, animate?)`. Scorecard and journal share the same hole-derived contours: 48px for thumbnails and 400px with hole highlighting and PNG export for review. No known measurements or an unfinished tournament round means no artwork. The approved landing keeps its original `src/app/ui/round-signature.tsx` preview. |
 | `src/app/ui/icons.tsx` | `Icon(name, size?)` wraps the approved Lucide set; `ContourMark(size?)` is for brand and launch surfaces. |
 
 ## Data access and stats
@@ -53,3 +54,5 @@ Streams may add feature-local tests and CSS only inside their paths. For a share
 ## Browser checks
 
 `npx playwright install --with-deps webkit chromium`, `npm run build`, `npm run test:e2e`. WebKit on Linux exercises desktop Safari, iPhone, iPad, and a simulated standalone launch; Chromium is secondary. This does not reproduce Apple's installed home-screen chrome, operating-system splash selection, haptics, or force termination.
+
+The root matrix includes the Play and Game colocated specs. Home checks are collected through `tests/foundation.spec.ts`. Use `npm run test:e2e -- src/app/play/play.spec.ts` to run just the Play workflows.

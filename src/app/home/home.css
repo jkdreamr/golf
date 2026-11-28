@@ -3,11 +3,8 @@
   gap: var(--space-6);
 }
 
-.home-heading h1 {
+.home-book .home-heading {
   margin: 0;
-  font-size: var(--text-title);
-  line-height: 1;
-  letter-spacing: -.06em;
 }
 
 .home-start,

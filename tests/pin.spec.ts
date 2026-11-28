@@ -280,18 +280,23 @@ test("keeps Game filters when returning from a source scorecard", async ({ page 
   await page.getByRole("link", { name: "Game", exact: true }).click();
   const metric = page.getByRole("button", { name: /^Putts/ });
   const range = page.getByRole("button", { name: "5R", exact: true });
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const course = page.getByRole("combobox", { name: "Course", exact: true });
+  await course.selectOption("filter links");
   await metric.click();
   await range.click();
   if (page.viewportSize()!.width >= 1120) {
     await page.getByRole("slider", { name: "Select Round on Chart" }).press("Home");
     await page.getByRole("link", { name: "Open scorecard" }).click();
   } else {
-    await page.getByRole("button", { name: /Filter Links/ }).click();
+    await page.getByRole("link", { name: "Open latest chart round" }).click();
   }
   await expect(page.getByRole("heading", { name: "Filter Links", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(metric).toHaveAttribute("aria-pressed", "true");
   await expect(range).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Filters · 1", exact: true }).click();
+  await expect(course).toHaveValue("filter links");
 });
 
 async function finishEarly(page: Page) {
