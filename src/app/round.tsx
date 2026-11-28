@@ -348,7 +348,7 @@ export function LivingScorecard({
           <h2 id={titleId}>{round.courseName || "Untitled course"}</h2>
         </div>
         <div className="scorecard-tabs" role="group" aria-label="Scorecard Statistic">
-          {metrics.map((item) => <button key={item.id} type="button" aria-pressed={metric === item.id} onClick={() => onMetricChange(item.id)}>{item.label}</button>)}
+          {metrics.slice(0, 4).map((item) => <button key={item.id} type="button" aria-pressed={metric === item.id} onClick={() => onMetricChange(item.id)}>{item.label}</button>)}
         </div>
         {compact && back.length > 0 && <div className="segmented-control" role="group" aria-label="Choose nine">
           <button className={`segment ${selectedHole < 9 ? "is-selected" : ""}`} aria-pressed={selectedHole < 9} onClick={() => onSelectHole(0)}>Front 9</button>
@@ -399,44 +399,32 @@ function NumberEntry({
   value,
   min,
   max,
-  onChange,
-  quickValue,
-  quickLabel,
-  error
+  onChange
 }: {
   label: string;
   value: number | null;
   min: number;
   max: number;
   onChange: (value: number | null) => void;
-  quickValue?: number | null;
-  quickLabel?: string;
-  error?: string;
 }) {
-  const errorId = useId();
+  const id = useId();
   return (
     <div className="entry-field">
-      <label className="field__label" htmlFor={`entry-${label.toLowerCase().replace(/\W+/g, "-")}`}>{label}</label>
+      <label className="field__label" htmlFor={id}>{label}</label>
       <div className="number-entry">
         <button type="button" className="stepper-button" aria-label={`Decrease ${label.toLowerCase()}`} disabled={value === null || value <= min} onClick={() => onChange(value === null ? null : Math.max(min, value - 1))}>−</button>
         <input
-          id={`entry-${label.toLowerCase().replace(/\W+/g, "-")}`}
+          id={id}
           type="number"
           min={min}
           max={max}
           inputMode="numeric"
           value={value ?? ""}
           aria-label={label}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
           onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
         />
         <button type="button" className="stepper-button" aria-label={`Increase ${label.toLowerCase()}`} disabled={value === null || value >= max} onClick={() => onChange(value === null ? null : Math.min(max, value + 1))}>+</button>
       </div>
-      {error && <small id={errorId} className="form-error">{error}</small>}
-      {quickValue !== undefined && quickValue !== null && (
-        <button className="quick-set" type="button" onClick={() => onChange(quickValue)}>{quickLabel}</button>
-      )}
     </div>
   );
 }
@@ -473,10 +461,10 @@ function CustomFieldInput({ field, value, onChange }: { field: StatField; value:
   );
 }
 
-export function RoundInstrument({ round, index, onSelect, onRecord, onClose, onMore, onNext, onPutts, status, preview = false, tournament = false }: {
+export function RoundInstrument({ round, index, onSelect, onRecord, onClose, onMore, onNext, status, preview = false, tournament = false }: {
   round: Round; index: number; onSelect: (index: number) => void;
   onRecord: (change: Partial<Omit<HoleRecord, "number">>) => void;
-  onClose?: () => void; onMore?: () => void; onNext: () => void; onPutts?: () => void; status?: string;
+  onClose?: () => void; onMore?: () => void; onNext: () => void; status?: string;
   preview?: boolean; tournament?: boolean;
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -512,7 +500,7 @@ export function RoundInstrument({ round, index, onSelect, onRecord, onClose, onM
       <div className="v3-hole-body" key={index} data-direction={direction}>
         <div className="v3-score-control">
           <button type="button" className="segment" aria-label="Decrease strokes" disabled={hole.score === null || hole.score <= 1} onClick={() => onRecord({ score: (hole.score ?? 2) - 1 })}>−</button>
-          <label><span>Strokes</span><input type="number" min={1} max={99} placeholder="–" inputMode="numeric" aria-label="Strokes on this Hole" value={hole.score ?? ""} onChange={(event) => onRecord({ score: event.target.value === "" ? null : Number(event.target.value) })} /></label>
+          {preview ? <div className="v3-stroke-reading"><span>Strokes</span><output aria-label="Strokes on this Hole">{hole.score ?? "–"}</output></div> : <label><span>Strokes</span><input type="number" min={1} max={99} placeholder="–" inputMode="numeric" aria-label="Strokes on this Hole" value={hole.score ?? ""} onChange={(event) => onRecord({ score: event.target.value === "" ? null : Number(event.target.value) })} /></label>}
           <button type="button" className="segment" aria-label="Increase strokes" disabled={hole.score === 99} onClick={() => onRecord({ score: Math.min(99, (hole.score ?? 0) + 1) })}>+</button>
         </div>
         {par !== null && <div className="v3-score-tiles" role="group" aria-label="Stroke shortcuts">
@@ -522,7 +510,7 @@ export function RoundInstrument({ round, index, onSelect, onRecord, onClose, onM
           <span>Putts</span>
           <div className="v3-score-tiles" role="group" aria-label="Putts" aria-describedby={tooManyPutts(hole) ? warning : undefined}>
             {[0, 1, 2, 3].map((putts) => <button type="button" className="segment" key={putts} aria-label={"Set " + putts + " putts"} aria-pressed={hole.putts === putts} onClick={() => onRecord({ putts: hole.putts === putts ? null : putts })}>{putts}</button>)}
-            <button type="button" className="segment" aria-pressed={fourPlus} onClick={() => onPutts ? onPutts() : onRecord({ putts: fourPlus ? null : 4 })}>{fourPlus ? hole.putts : "4+"}</button>
+            <button type="button" className="segment" aria-pressed={fourPlus} aria-label={fourPlus ? "4+ putts (" + hole.putts + " recorded)" : "4+ putts"} onClick={() => onRecord({ putts: fourPlus ? null : 4 })}>4+</button>
           </div>
           {tooManyPutts(hole) && <small className="form-error" id={warning}>Putts exceed strokes.</small>}
         </div>
@@ -554,19 +542,23 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
   const [sheet, setSheet] = useState("");
   const queue = useRef<Promise<void>>(Promise.resolve());
   const savingFailed = useRef(false);
+  const pendingWrites = useRef(0);
   const hole = round.holes[selectedHole];
   const isTournament = round.tournamentMode && round.status === "in-progress";
   const summary = summarizePerformance([round]);
 
   function save(job: () => Promise<unknown>) {
+    if (pendingWrites.current === 0) savingFailed.current = false;
+    pendingWrites.current += 1;
     setSyncState("Saving…");
     queue.current = queue.current.then(async () => {
       try {
         await job();
-        setSyncState("Saved on this Device");
       } catch {
         savingFailed.current = true;
-        setSyncState("Could not save");
+      } finally {
+        pendingWrites.current -= 1;
+        if (pendingWrites.current === 0) setSyncState(savingFailed.current ? "Could not save" : "Saved on this Device");
       }
     });
   }
@@ -619,7 +611,7 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
 
   return <>
     {mode === "hole" && <Fullscreen label="Record round" className="v3-fullscreen--record" onClose={() => void close()}>
-      <RoundInstrument round={round} index={selectedHole} onSelect={setSelectedHole} onRecord={record} onClose={() => void close()} onMore={() => setSheet("More")} onPutts={() => setSheet("Putts")} status={syncState} tournament={isTournament}
+      <RoundInstrument round={round} index={selectedHole} onSelect={setSelectedHole} onRecord={record} onClose={() => void close()} onMore={() => setSheet("More")} status={syncState} tournament={isTournament}
         onNext={() => selectedHole < round.holes.length - 1 ? setSelectedHole(selectedHole + 1) : round.status === "complete" ? void close() : void finish()} />
     </Fullscreen>}
     {mode === "table" && <Dialog title="Spreadsheet" className="v3-sheet spreadsheet-dialog" onClose={() => void close()}>
@@ -648,6 +640,7 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
     {mode === "review" && <div className="page-content v3-review">
       <div className="page-heading"><button type="button" className="text-button" onClick={onBack}>Back</button><h1>{round.courseName}</h1><time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time></div>
       {hero}{scorecard}
+      <button className="text-button v3-scorecard-more" onClick={() => setSheet("Scorecard metrics")}>{metric === "penalties" ? "Penalties" : round.templateFields.find((field) => field.id === metric)?.label ?? "More statistics"}</button>
       <dl className="v3-group v3-review__stats">{outcomes.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <div className="v3-group">
         <ListRow title="Classification" detail={round.classification} onClick={() => setSheet("Classification")} />
@@ -656,11 +649,12 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
       </div>
     </div>}
     {sheet && <Dialog title={sheet} className="v3-sheet" onClose={() => setSheet("")}>
+      {sheet === "Scorecard metrics" && <div className="v3-group">{[{ id: "penalties", label: "Penalties" }, ...round.templateFields].map(({ id, label }) => <ListRow key={id} title={label} onClick={() => { setMetric(id); setSheet(""); }} />)}</div>}
       {sheet === "Edit holes" && <div className="v3-group"><ListRow title="Hole by hole" onClick={() => { setSheet(""); setMode("hole"); }} /><ListRow title="Spreadsheet" onClick={() => { setSheet(""); setMode("table"); }} /></div>}
       {sheet === "Classification" && <div className="segmented-control" role="group" aria-label="Classification">{(["casual", "competitive", "tournament"] as const).map((classification) => <button className="segment" key={classification} aria-pressed={round.classification === classification} onClick={() => { setRound((current) => ({ ...current, classification })); save(() => updateRoundDetails(round.id, { classification })); setSheet(""); }}>{classification[0].toUpperCase() + classification.slice(1)}</button>)}</div>}
       {sheet === "Round notes" && <label className="field"><span>Round notes</span><textarea value={round.notes} rows={4} maxLength={2000} onChange={(event) => { const notes = event.target.value; setRound((current) => ({ ...current, notes })); save(() => updateRoundDetails(round.id, { notes })); }} /></label>}
-      {sheet === "Putts" && <div className="form-stack"><NumberEntry label="Putts" value={hole.putts} min={0} max={99} onChange={(putts) => record({ putts })} /><button className="button button--primary" onClick={() => { if (hole.putts === null || hole.putts < 4) record({ putts: 4 }); setSheet(""); }}>{hole.putts !== null && hole.putts >= 4 ? "Done" : "Set 4 putts"}</button></div>}
       {sheet === "More" && <div className="form-stack">
+        <NumberEntry label="Putts" value={hole.putts} min={0} max={99} onChange={(putts) => record({ putts })} />
         {!isTournament && <>
           <NumberEntry label="Penalties" value={hole.penalties} min={0} max={99} onChange={(penalties) => record({ penalties })} />
           {(hole.par === 4 || hole.par === 5) && <label className="field"><span>Fairway direction</span><select aria-label="Fairway miss direction" value={hole.fairway ?? ""} onChange={(event) => record({ fairway: (event.target.value || null) as FairwayResult })}><option value="">Not entered</option><option value="hit">Hit</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option><option value="other">Other</option></select></label>}

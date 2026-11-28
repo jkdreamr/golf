@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { PracticeSession, Round } from "../domain/types";
-import { summarizePerformance } from "../stats/engine";
+import { getScoreToPar, summarizePerformance } from "../stats/engine";
+import { hidesUnfinishedTournamentStats } from "./round-privacy";
 import { db } from "../data/database";
-import { EmptyState, formatDate, formatNumber, formatPercent } from "./common";
+import { Dialog, EmptyState, ListRow, SignedScore, formatDate, formatNumber, formatPercent } from "./common";
 
 type MetricId = "scoring" | "fir" | "gir" | "scrambling" | "putts" | "penalties" | string;
-type RangeId = "6m" | "1y" | "all";
+type RangeId = "5r" | "20r" | "1y" | "all";
 
 interface MetricOption {
   id: MetricId;
@@ -28,7 +29,7 @@ function metricOptions(rounds: Round[]): MetricOption[] {
     }
   }
   return [
-    { id: "scoring", label: "Strokes / hole", unit: "number" },
+    { id: "scoring", label: "Scoring", unit: "number" },
     { id: "fir", label: "Fairways hit", unit: "percent" },
     { id: "gir", label: "Greens in regulation", unit: "percent" },
     { id: "scrambling", label: "Scrambling", unit: "percent" },
@@ -50,6 +51,18 @@ function valueForRound(round: Round, metric: MetricId): { value: number | null; 
   return { value: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null, recorded: values.length };
 }
 
+function scoringToPar(rounds: Round[]) {
+  const scored = rounds.flatMap((round) => round.holes.filter((hole) => hole.played && hole.score !== null));
+  return scored.length > 0 && scored.every((hole) => hole.par !== null);
+}
+
+function scoringPoint(round: Round, toPar: boolean) {
+  const stat = valueForRound(round, "scoring");
+  if (!toPar) return stat;
+  const total = getScoreToPar(round);
+  return { value: total === null ? null : total / stat.recorded, recorded: stat.recorded };
+}
+
 function weightedAverage(points: ChartPoint[]) {
   const count = points.reduce((sum, item) => sum + item.recorded, 0);
   return count ? points.reduce((sum, item) => sum + item.value * item.recorded, 0) / count : null;
@@ -68,12 +81,22 @@ function Graph({
   points,
   unit,
   target,
+  displayScale = 1,
+  heading = "Scoring",
+  reading,
+  aggregate,
+  toPar = false,
   activeIndex,
   onActiveIndexChange
 }: {
   points: ChartPoint[];
   unit: MetricOption["unit"];
   target: number | null;
+  displayScale?: number;
+  heading?: string;
+  reading?: React.ReactNode;
+  aggregate?: number | null;
+  toPar?: boolean;
   activeIndex: number;
   onActiveIndexChange: (index: number) => void;
 }) {
@@ -92,13 +115,14 @@ function Graph({
   const x = (index: number) => padding.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
   const y = (value: number) => padding.top + ((high - value) / (high - low || 1)) * plotHeight;
   const path = points.map((point, index) => `${index === 0 ? "M" : "L"}${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ");
-  const averagePath = points.map((_, index) => {
-    const start = Math.max(0, index - 2);
-    const window = points.slice(start, index + 1);
-    const average = weightedAverage(window) ?? points[index].value;
+  const averagePath = points.map((point, index) => {
+    const average = weightedAverage(points.slice(Math.max(0, index - 2), index + 1)) ?? point.value;
     return `${index === 0 ? "M" : "L"}${x(index).toFixed(1)},${y(average).toFixed(1)}`;
   }).join(" ");
   const active = points[activeIndex];
+  const value = aggregate === undefined ? active?.value ?? null : aggregate;
+  const scaled = value === null ? null : value * displayScale;
+  const shown = toPar && scaled === 0 ? "E" : (toPar && scaled !== null && scaled > 0 ? "+" : "") + displayMetric(scaled, unit);
 
   function scrub(event: React.PointerEvent<SVGSVGElement>) {
     const svg = svgRef.current;
@@ -113,12 +137,12 @@ function Graph({
   return (
     <div className={points.length === 1 ? "chart-wrap chart-wrap--single" : "chart-wrap"}>
       <div className="chart__reading" aria-live="polite">
-        <strong>{displayMetric(active?.value ?? null, unit)}</strong>
-        <span>{active ? `Single Round: ${pointDate(active)}, ${active.round.courseName}` : "Select a round"}</span>
+        <h2>{heading}</h2><strong key={heading + shown}>{shown}</strong>
+        <span>{aggregate === undefined && active ? `Single Round: ${pointDate(active)}, ${active.round.courseName}` : `${points.length} ${points.length === 1 ? "round" : "rounds"}`}</span>{reading}
       </div>
       <div className="chart-control" tabIndex={0} role="slider" aria-label="Select Round on Chart"
         aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={activeIndex}
-        aria-valuetext={active ? `${pointDate(active)}: ${displayMetric(active.value, unit)}` : undefined}
+        aria-valuetext={active ? `${pointDate(active)}: ${displayMetric(active.value * displayScale, unit)}` : undefined}
         onKeyDown={(event) => {
           const index = event.key === "Home" ? 0 : event.key === "End" ? points.length - 1 :
             event.key === "ArrowLeft" || event.key === "ArrowDown" ? activeIndex - 1 :
@@ -131,6 +155,7 @@ function Graph({
         ref={svgRef}
         className="performance-chart"
         viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
         aria-hidden="true"
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -153,30 +178,33 @@ function Graph({
           />
         ))}
       </svg>
-      <div className="chart-dates" aria-hidden="true"><span>{pointDate(points[0])}</span>{points.length > 1 && <span>{pointDate(points[points.length - 1])}</span>}</div>
       </div>
-      <div className="chart-legend"><span><i className="chart-legend__line" /> Round</span><span><i className="chart-legend__line chart-legend__line--average" /> 3-round average</span>{target !== null && <span><i className="chart-legend__line chart-legend__line--target" /> Goal</span>}</div>
     </div>
   );
 }
 
 export function SampleChart({ rounds }: { rounds: Round[] }) {
-  const [index, setIndex] = useState(rounds.length - 1);
-  const points = rounds.map((round) => ({ round, ...valueForRound(round, "scoring") }))
+  const [index, setIndex] = useState<number | null>(null);
+  const toPar = scoringToPar(rounds);
+  const points = rounds.map((round) => ({ round, ...scoringPoint(round, toPar) }))
     .filter((point): point is ChartPoint => point.value !== null);
-  return <Graph points={points} unit="number" target={null} activeIndex={Math.min(index, points.length - 1)} onActiveIndexChange={setIndex} />;
+  return <Graph points={points} unit="number" target={null} displayScale={18} toPar={toPar} aggregate={index === null ? weightedAverage(points) : undefined} reading={<small>{toPar ? "To par per 18" : "Strokes per 18"}</small>} activeIndex={Math.min(index ?? points.length - 1, points.length - 1)} onActiveIndexChange={setIndex} />;
 }
 
 export function PerformanceExplorer({
   rounds,
   practiceSessions = [],
   isDemo = false,
-  onStartRound
+  onStartRound,
+  onRound,
+  active = []
 }: {
   rounds: Round[];
   practiceSessions?: PracticeSession[];
   isDemo?: boolean;
   onStartRound: () => void;
+  onRound?: (round: Round) => void;
+  active?: Round[];
 }) {
   const options = metricOptions(rounds);
   const [metric, setMetric] = useState<MetricId>("scoring");
@@ -186,25 +214,28 @@ export function PerformanceExplorer({
   const unit = options.find((option) => option.id === metric)?.unit ?? "number";
   const goal = typeof storedGoal?.value === "number" ? storedGoal.value : null;
   const now = isDemo ? new Date(rounds.at(-1)?.startedAt ?? 0).getTime() : Date.now();
-  const cutoff = range === "6m" ? now - 183 * 24 * 60 * 60 * 1000 : range === "1y" ? now - 365 * 24 * 60 * 60 * 1000 : 0;
-  const chartPoints = useMemo(() => rounds
-    .filter((round) => new Date(round.startedAt).getTime() >= cutoff)
-    .map((round) => ({ round, ...valueForRound(round, metric) }))
-    .filter((point): point is ChartPoint => point.value !== null)
-    .sort((a, b) => a.round.startedAt.localeCompare(b.round.startedAt)), [rounds, metric, cutoff]);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const safeIndex = Math.min(activeIndex, Math.max(0, chartPoints.length - 1));
-  const summary = summarizePerformance(rounds.filter((round) => new Date(round.startedAt).getTime() >= cutoff));
-  function changeMetric(next: string) {
-    setMetric(next);
-    setActiveIndex(0);
-    setGoalInput("");
-  }
-  const recent = chartPoints.slice(-3);
-  const previous = chartPoints.slice(-6, -3);
-  const recentAverage = weightedAverage(recent);
+  const cutoff = range === "1y" ? now - 365 * 24 * 60 * 60 * 1000 : 0;
+  const ordered = [...rounds].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const ranged = range === "5r" ? ordered.slice(-5) : range === "20r" ? ordered.slice(-20) : ordered.filter((round) => new Date(round.startedAt).getTime() >= cutoff);
+  const toPar = metric === "scoring" && goal === null && scoringToPar(ordered);
+  const pointsFor = (items: Round[]) => items.map((round) => ({ round, ...(metric === "scoring" ? scoringPoint(round, toPar) : valueForRound(round, metric)) })).filter((point): point is ChartPoint => point.value !== null);
+  const chartPoints = pointsFor(ranged);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [sheet, setSheet] = useState("");
+  const safeIndex = Math.min(activeIndex ?? chartPoints.length - 1, Math.max(0, chartPoints.length - 1));
+  const summary = summarizePerformance(ranged);
+  function changeMetric(next: string) { setMetric(next); setActiveIndex(null); setGoalInput(""); setSheet(""); }
+  const comparison = pointsFor(ordered);
+  const recentAverage = weightedAverage(comparison.slice(-5));
+  const previous = comparison.slice(-10, -5);
   const previousAverage = weightedAverage(previous);
-  const additionalMetrics = options.filter((option) => !["scoring", "fir", "gir", "scrambling"].includes(option.id));
+  const scale = metric === "scoring" ? 18 : 1;
+  const delta = recentAverage === null || previousAverage === null ? null : (recentAverage - previousAverage) * (unit === "percent" ? 100 : scale);
+  const lowerIsBetter = ["scoring", "putts", "penalties"].includes(metric);
+  const higherIsBetter = ["fir", "gir", "scrambling"].includes(metric);
+  const deltaReading = delta === null ? null : <small className="v3-delta" data-direction={delta === 0 || !(lowerIsBetter || higherIsBetter) ? undefined : lowerIsBetter === (delta < 0) ? "better" : "worse"}>{delta < 0 ? "−" : delta > 0 ? "+" : ""}{Math.abs(delta).toFixed(1)}{unit === "percent" ? " pp" : ""} vs previous {previous.length}</small>;
+  const recentRound = ordered.at(-1);
+  const title = options.find((option) => option.id === metric)?.label ?? "Scoring";
   const missCounts = ["left", "right", "short", "long", "other"].map((direction) => ({
     direction,
     count: rounds.flatMap((round) => round.holes).filter((hole) => hole.played && hole.greenInRegulation !== true && hole.approachMiss === direction).length
@@ -222,7 +253,7 @@ export function PerformanceExplorer({
       tee: items[0].teeName,
       rounds: items.length,
       summary: summarizePerformance(items)
-    })).sort((a, b) => b.rounds - a.rounds);
+    })).filter((row) => row.summary.scoring.recorded > 0).sort((a, b) => b.rounds - a.rounds);
   }, [rounds]);
   const practiceDistances = practiceSessions.flatMap((session) => session.attempts
     .flatMap((attempt) => typeof attempt.measurements?.club === "string" && typeof attempt.measurements.carry === "number"
@@ -237,96 +268,44 @@ export function PerformanceExplorer({
     setGoalInput("");
   }
 
-  if (rounds.length === 0) {
-    return (
-      <div className="page-content">
-        <div className="page-heading"><h1>Game</h1></div>
-        <EmptyState title="No rounds yet" action={<button className="button button--primary" onClick={onStartRound}>Record a Round</button>} />
+  return <div className="page-content v3-game">
+    <div className="page-heading"><h1>{isDemo ? "Game Trends" : "Game"}</h1></div>
+    {rounds.length === 0 ? <EmptyState title="Your first round starts here" action={<button className="button button--primary" onClick={onStartRound}>Record a Round</button>} /> : <>
+    <section className="v3-analytics">
+      <div className="v3-trend">
+        {chartPoints.length ? <Graph points={chartPoints} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} reading={metric === "scoring" ? <><small>{toPar ? "To par per 18" : "Strokes per 18"}</small>{deltaReading}</> : deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} /> : <div className="v3-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
+        <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" className={range === id ? "is-active" : ""} aria-pressed={range === id} key={id} onClick={() => { setRange(id); setActiveIndex(null); }}>{label}</button>)}</div>
       </div>
-    );
-  }
-
-  return (
-    <div className={`page-content explorer ${isDemo ? "is-demo" : ""}`}>
-      <div className="page-heading page-heading--row">
-        <h1>{isDemo ? "Game Trends" : "Game"}</h1>
-        {isDemo && <span className="demo-badge">Sample Data</span>}
-      </div>
-
-      <section className="explorer-panel trend-panel" aria-labelledby="explorer-chart-title">
-        <div className="explorer-panel__header">
-          <h2 id="explorer-chart-title">{options.find((option) => option.id === metric)?.label}</h2>
+      <div className="v3-game-side">
+        <div className="performance-summary" aria-label="Summary statistics">
+          <MetricSummary onClick={() => changeMetric("fir")} active={metric === "fir"} label="Fairways" value={formatPercent(summary.fairways.percentage)} detail={summary.fairways.hits + "/" + summary.fairways.recorded} />
+          <MetricSummary onClick={() => changeMetric("gir")} active={metric === "gir"} label="GIR" value={formatPercent(summary.greens.percentage)} detail={summary.greens.hits + "/" + summary.greens.recorded} />
+          <MetricSummary onClick={() => changeMetric("putts")} active={metric === "putts"} label="Putts" value={formatNumber(summary.putts.average, 2)} detail={summary.putts.total + "/" + summary.putts.recorded} />
+          <MetricSummary onClick={() => changeMetric("scrambling")} active={metric === "scrambling"} label="Scrambling" value={formatPercent(summary.scrambling.percentage)} detail={summary.scrambling.hits + "/" + summary.scrambling.recorded} />
         </div>
-        {chartPoints.length > 0 ? (
-          <Graph points={chartPoints} unit={unit} target={goal} activeIndex={safeIndex} onActiveIndexChange={setActiveIndex} />
-        ) : (
-          <p className="chart-empty">No recorded outcomes for this metric in this range.</p>
-        )}
-        <div className="trend-controls">
-          <div className="range-select" aria-label="Chart time range">
-            {([{ id: "6m", label: "6M" }, { id: "1y", label: "1Y" }, { id: "all", label: "All" }] as const).map((item) => (
-              <button key={item.id} type="button" className={range === item.id ? "is-active" : ""} aria-pressed={range === item.id} onClick={() => setRange(item.id)}>{item.label}</button>
-            ))}
-          </div>
-        <details className="chart-metrics">
-          <summary>More Metrics</summary>
-          <div className="range-select" role="group" aria-label="More Chart Metrics">
-            {additionalMetrics.map((option) => <button key={option.id} type="button" aria-pressed={metric === option.id} className={metric === option.id ? "is-active" : ""} onClick={() => changeMetric(option.id)}>{option.label}</button>)}
-          </div>
-        </details>
+        <div className="v3-group">
+          {recentRound && onRound && <ListRow title={recentRound.courseName} detail={"Last round · " + formatDate(recentRound.startedAt)} value={<strong><SignedScore score={getScoreToPar(recentRound)} /></strong>} onClick={() => onRound(recentRound)} />}
+          <ListRow title="More metrics" onClick={() => setSheet("More metrics")} />
+          {missCounts.some(({ count }) => count > 0) && <ListRow title="Approach misses" onClick={() => setSheet("Approach misses")} />}
+          {courseRows.length > 0 && <ListRow title="Course comparisons" onClick={() => setSheet("Course comparisons")} />}
+          {practiceDistances.length > 0 && <ListRow title="Club distances" onClick={() => setSheet("Club distances")} />}
         </div>
-        {recentAverage !== null && previousAverage !== null && (
-          <p className="comparison-note">Latest {recent.length}: <strong>{displayMetric(recentAverage, unit)}</strong>. Previous {previous.length}: <strong>{displayMetric(previousAverage, unit)}</strong>.</p>
-        )}
-        {!isDemo && <div className="goal-row">
-          <label className="field" htmlFor="goal-input"><span>Your Target <small>{unit === "percent" ? "%" : "per recorded hole"}</small></span><input id="goal-input" type="number" min={unit === "percent" ? 0 : undefined} max={unit === "percent" ? 100 : undefined} step={unit === "percent" ? 1 : "any"} value={goalInput || (goal === null ? "" : unit === "percent" ? String(Math.round(goal * 100)) : String(goal))} onChange={(event) => setGoalInput(event.target.value)} /></label>
-          <button className="button button--quiet" type="button" onClick={() => void saveGoal()} disabled={!goalInput}>Save Target</button>
-          {goal !== null && <button className="text-button" type="button" onClick={() => void db.settings.delete(`goal:${metric}`)}>Clear</button>}
-        </div>}
-      </section>
-
-      <p className="period-label">{range === "all" ? "All Rounds" : range === "6m" ? "Last 6 Months" : "Last 12 Months"}</p>
-      <section className="performance-summary" aria-label="Summary statistics">
-        <MetricSummary onClick={() => changeMetric("scoring")} active={metric === "scoring"} label="Scoring" value={formatNumber(summary.scoring.average, 2)} detail={`${summary.scoring.recorded} holes recorded`} />
-        <MetricSummary onClick={() => changeMetric("fir")} active={metric === "fir"} label="Fairways" value={formatPercent(summary.fairways.percentage)} detail={`${summary.fairways.recorded} / ${summary.fairways.eligible} opportunities recorded`} />
-        <MetricSummary onClick={() => changeMetric("gir")} active={metric === "gir"} label="GIR" value={formatPercent(summary.greens.percentage)} detail={`${summary.greens.recorded} / ${summary.greens.eligible} holes recorded`} />
-        <MetricSummary onClick={() => changeMetric("scrambling")} active={metric === "scrambling"} label="Scrambling" value={formatPercent(summary.scrambling.percentage)} detail={`${summary.scrambling.recorded} / ${summary.scrambling.eligible} missed greens recorded`} />
-      </section>
-
-      <div className="analysis-grid">
-        <section className="explorer-panel">
-          <div className="explorer-panel__header"><h2>Course Comparisons</h2></div>
-          {courseRows.length ? (
-            <div className="course-comparison">
-              {courseRows.map((row) => <div className="course-comparison__row" key={row.key}>
-                <span>{row.course} · {row.tee}</span><strong>{formatNumber(row.summary.scoring.average, 2)} <small>strokes / hole</small></strong><small>{row.rounds} {row.rounds === 1 ? "round" : "rounds"} · {row.summary.scoring.recorded} holes with scores</small>
-              </div>)}
-            </div>
-          ) : <p className="quiet-copy">No same-course comparisons yet.</p>}
-        </section>
-        <section className="explorer-panel">
-          <div className="explorer-panel__header"><h2>Approach Misses</h2></div>
-          {missCounts.reduce((sum, item) => sum + item.count, 0) > 0 ? (
-            <div className="miss-map" aria-label="Approach misses recorded by direction">
-              <div className="miss-map__diagram">
-                <span className="miss-map__target">Green</span>
-                {missCounts.filter(({ direction }) => direction !== "other").map(({ direction, count }) =>
-                  <span className={`miss-map__${direction}`} key={direction}><strong>{count}</strong> <small>{direction}</small></span>)}
-              </div>
-              <p className="field-note">Other: {missCounts.find((item) => item.direction === "other")?.count}</p>
-            </div>
-          ) : <p className="quiet-copy">Record a miss direction to see it here.</p>}
-        </section>
       </div>
-
-      <section className="explorer-panel distance-panel">
-        <div className="explorer-panel__header"><h2>Club Distances</h2></div>
-        {practiceDistances.length ? (
-          <div className="distance-list">{practiceDistances.slice(-10).reverse().map((distance, index) => <div key={`${distance.date}-${index}`}><span>{distance.target || "Distance"}</span><strong>{formatNumber(distance.value, 0)} yd</strong><small>{formatDate(distance.date)}</small></div>)}</div>
-        ) : <p className="quiet-copy">Club gaps appear after you record distances in a Club gapping practice session. Pin never estimates carry.</p>}
-      </section>
-    </div>
-  );
+    </section>
+    </>}
+    {active.length > 0 && onRound && <div className="v3-group">{active.map((round) => <ListRow key={round.id} title={round.courseName} detail={hidesUnfinishedTournamentStats(round) ? "In progress" : round.holes.filter((hole) => hole.played).length + " of " + round.holeCount + " holes entered"} label={"Resume Round: " + round.courseName} onClick={() => onRound(round)} />)}</div>}
+    {sheet && <Dialog title={sheet} className="v3-sheet" onClose={() => setSheet("")}>
+      {sheet === "More metrics" && <div className="v3-group">{options.map(({ id, label }) => <ListRow key={id} title={label} onClick={() => changeMetric(id)} />)}{!isDemo && <ListRow title="Target" detail={title} onClick={() => setSheet("Target")} />}</div>}
+      {sheet === "Target" && <div className="form-stack">
+        <label className="field"><span>Your Target <small>{unit === "percent" ? "%" : "per recorded hole"}</small></span><input type="number" min={unit === "percent" ? 0 : undefined} max={unit === "percent" ? 100 : undefined} step={unit === "percent" ? 1 : "any"} value={goalInput || (goal === null ? "" : unit === "percent" ? String(Math.round(goal * 100)) : String(goal))} onChange={(event) => setGoalInput(event.target.value)} /></label>
+        <button className="button button--primary" disabled={!goalInput} onClick={() => void saveGoal()}>Save Target</button>
+        {goal !== null && <button className="text-button" onClick={() => void db.settings.delete("goal:" + metric)}>Clear</button>}
+      </div>}
+      {sheet === "Approach misses" && <div className="miss-map" aria-label="Approach misses recorded by direction"><div className="miss-map__diagram"><span className="miss-map__target">Green</span>{missCounts.filter(({ direction }) => direction !== "other").map(({ direction, count }) => <span className={"miss-map__" + direction} key={direction}><strong>{count}</strong> <small>{direction}</small></span>)}</div><p>Other: {missCounts.find(({ direction }) => direction === "other")?.count}</p></div>}
+      {sheet === "Course comparisons" && <div className="course-comparison">{courseRows.map((row) => <div className="course-comparison__row" key={row.key}><span>{row.course} · {row.tee}</span><strong>{formatNumber(row.summary.scoring.average, 2)} <small>strokes / hole</small></strong><small>{row.rounds} rounds · {row.summary.scoring.recorded} holes with scores</small></div>)}</div>}
+      {sheet === "Club distances" && <div className="distance-list">{practiceDistances.slice(-10).reverse().map((distance, index) => <div key={distance.date + index}><span>{distance.target}</span><strong>{formatNumber(distance.value, 0)} yd</strong><small>{formatDate(distance.date)}</small></div>)}</div>}
+    </Dialog>}
+  </div>;
 }
 
 function MetricSummary({ label, value, detail, onClick, active }: { label: string; value: string; detail: string; onClick: () => void; active: boolean }) {

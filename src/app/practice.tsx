@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import type { DrillKind, PracticeAttempt, PracticeRoutine, PracticeSession } from "../domain/types";
 import { db } from "../data/database";
 import { addPracticeAttempt, createRoutine, finishPractice, startPractice, undoPracticeAttempt, updatePracticeNotes } from "../data/practice";
-import { Dialog, EmptyState, formatDate, formatNumber } from "./common";
+import { Dialog, EmptyState, Fullscreen, Icon, ListRow, formatDate, formatNumber } from "./common";
 
 const drillKinds: Array<{ id: DrillKind; label: string; unit: string }> = [
   { id: "putting-ladder", label: "Putting ladder", unit: "ft" },
@@ -63,6 +63,8 @@ export function PracticePage() {
   const unfinished = sessions.filter((session) => session.completedAt === null);
   const completed = sessions.filter((session) => session.completedAt !== null);
   const [historyId, setHistoryId] = useState("");
+  const [sheet, setSheet] = useState("");
+  const [sessionDetail, setSessionDetail] = useState<PracticeSession | null>(null);
 
   async function begin(routine: PracticeRoutine) {
     const session = await startPractice(routine);
@@ -81,7 +83,7 @@ export function PracticePage() {
       <PracticeRunner
         session={activeSession}
         routine={activeRoutine}
-        previous={completed.find((session) => session.routineId === activeSession.routineId)}
+        previous={completed.filter((session) => session.routineId === activeSession.routineId)}
         onSessionChange={setActiveSession}
         onFinish={async () => {
           await finishPractice(activeSession.id);
@@ -95,48 +97,23 @@ export function PracticePage() {
 
   return (
     <div className="page-content practice-page">
-      <div className="page-heading page-heading--row">
-        <h1>Practice</h1>
-        <button className="button button--secondary" type="button" onClick={() => setEditing("new")}>Create Routine</button>
+      <div className="page-heading"><h1>Practice</h1></div>
+      {unfinished.length > 0 && <div className="v3-group" aria-label="Unfinished practice sessions">{unfinished.map((session) => <ListRow key={session.id} title={session.routineName} detail="In progress" label={"Resume " + session.routineName} onClick={() => resume(session)} />)}</div>}
+      <div className="v3-group" aria-label="Practice routines">
+        {routines.map((routine) => <ListRow key={routine.id} title={routine.name} detail={routine.drills[0]?.kind === "putting-ladder" ? distancesFrom(routine, [3, 6, 9, 12]).join(", ") + " ft" : routine.drills[0]?.kind === "wedge-matrix" ? distancesFrom(routine, [40, 60, 80, 100]).join(", ") + " yd" : routine.drills[0]?.name} onClick={() => void begin(routine)} />)}
+        <ListRow title="New routine" onClick={() => setEditing("new")} />
       </div>
-      {unfinished.length > 0 && (
-        <section className="resume-practice" aria-label="Unfinished practice sessions">
-          <p className="eyebrow">In progress</p>
-          {unfinished.map((session) => <button className="resume-practice__row" key={session.id} onClick={() => resume(session)}>
-            <span><strong>{session.routineName}</strong><small>{session.attempts.length} {session.attempts.length === 1 ? "attempt" : "attempts"} · started {formatDate(session.startedAt)}</small></span><span>Resume</span>
-          </button>)}
-        </section>
-      )}
-      <div className="section-heading"><h2>Choose a routine.</h2></div>
-      {routines.length > 0 ? (
-        <section className="practice-routine-list">
-          {routines.map((routine) => <RoutineRow key={routine.id} routine={routine} onStart={() => void begin(routine)} onEdit={unfinished.some((session) => session.routineId === routine.id) && !routine.isSystem ? undefined : () => setEditing(routine)} />)}
-        </section>
-      ) : (
-        <EmptyState title="Your routines are being prepared." />
-      )}
-      <PersonalRecords sessions={completed} />
-      {completed.length > 0 && (
-        <section className="journal-list">
-          <div className="section-heading page-heading--row"><h2>Session History</h2><label className="field"><span>Routine</span><select value={historyId} onChange={(event) => setHistoryId(event.target.value)}><option value="">All routines</option>{routines.map((routine) => <option key={routine.id} value={routine.id}>{routine.name}</option>)}</select></label></div>
-          {completed.filter((session) => !historyId || session.routineId === historyId).map((session) => <details className="practice-history" key={session.id}>
-            <summary><strong>{session.routineName}</strong> · {formatDate(session.startedAt)} · {summarizeSession(session)}</summary>
-            {session.notes && <p>{session.notes}</p>}
-            <ol>{session.attempts.map((attempt) => <li key={attempt.id}>{attempt.target || "Attempt"}{attempt.made === null ? "" : attempt.made ? " · made" : " · missed"}{attempt.value === null ? "" : ` · ${attempt.value} ${attempt.unit}`}{attempt.measurements?.total == null ? "" : ` · ${attempt.measurements.total} yd total`}</li>)}</ol>
-          </details>)}
-        </section>
-      )}
+      <div className="v3-group">
+        {completed.length > 0 && <><ListRow title="Session history" onClick={() => setSheet("Session history")} /><ListRow title="Personal records" onClick={() => setSheet("Personal records")} /></>}
+        <ListRow title="Manage routines" onClick={() => setSheet("Manage routines")} />
+      </div>
+      {sheet && <Dialog title={sheet} className="v3-sheet" onClose={() => { setSheet(""); setSessionDetail(null); }}>
+        {sheet === "Manage routines" ? <div className="v3-group">{routines.filter((routine) => routine.isSystem || !unfinished.some((session) => session.routineId === routine.id)).map((routine) => <ListRow key={routine.id} title={routine.name} detail={routine.isSystem ? "Customize a copy" : "Edit"} onClick={() => { setSheet(""); setEditing(routine); }} />)}</div> : sheet === "Personal records" ? <PersonalRecords sessions={completed} /> : sessionDetail ? <><p>{sessionDetail.notes}</p><ol>{sessionDetail.attempts.map((attempt) => <li key={attempt.id}>{attempt.target || "Attempt"}{attempt.made === null ? "" : attempt.made ? " · made" : " · missed"}{attempt.value === null ? "" : " · " + attempt.value + " " + attempt.unit}{attempt.measurements?.total == null ? "" : " · " + attempt.measurements.total + " yd total"}</li>)}</ol><button className="text-button" onClick={() => setSessionDetail(null)}>Back</button></> : <>
+          <label className="field"><span>Routine</span><select value={historyId} onChange={(event) => setHistoryId(event.target.value)}><option value="">All routines</option>{routines.map((routine) => <option key={routine.id} value={routine.id}>{routine.name}</option>)}</select></label>
+          <div className="v3-group">{completed.filter((session) => !historyId || session.routineId === historyId).map((session) => <ListRow key={session.id} title={session.routineName} detail={formatDate(session.startedAt) + " · " + summarizeSession(session)} onClick={() => setSessionDetail(session)} />)}</div>
+        </>}
+      </Dialog>}
       {editing && <CreateRoutineDialog routine={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
-    </div>
-  );
-}
-
-function RoutineRow({ routine, onStart, onEdit }: { routine: PracticeRoutine; onStart: () => void; onEdit?: () => void }) {
-  return (
-    <div className="routine-row">
-      <div className="routine-row__content"><h3>{routine.name}</h3><p>{routine.description}</p></div>
-      <div className="routine-row__drills">{routine.drills.map((drill) => <span key={drill.id}>{drill.name}</span>)}</div>
-      <div className="button-row">{onEdit && <button className="text-button" type="button" onClick={onEdit}>{routine.isSystem ? "Customize" : "Edit"}</button>}<button className="button button--quiet" type="button" onClick={onStart}>Start</button></div>
     </div>
   );
 }
@@ -205,7 +182,7 @@ function PracticeRunner({
 }: {
   session: PracticeSession;
   routine: PracticeRoutine | null;
-  previous?: PracticeSession;
+  previous: PracticeSession[];
   onSessionChange: (session: PracticeSession) => void;
   onFinish: () => void;
   onExit: () => void;
@@ -224,6 +201,10 @@ function PracticeRunner({
   const [saveError, setSaveError] = useState("");
   const [swing, setSwing] = useState("Half");
   const [notes, setNotes] = useState(session.notes);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [clubOpen, setClubOpen] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   if (!routine || !firstDrill) {
     return <div className="page-content"><EmptyState title="This practice routine is unavailable." action={<button className="button button--secondary" onClick={onExit}>Back to Practice</button>} /></div>;
@@ -234,75 +215,94 @@ function PracticeRunner({
   const repsPerDistance = Math.max(1, Number(drill.settings.reps ?? 5));
   const currentDistance = distances[Math.floor(attempts.length / repsPerDistance) % distances.length] ?? 0;
   const currentAttemptNumber = attempts.length + 1;
+  const clubs = String(drill.settings.clubs ?? "Driver,3W,5W,4i,5i,6i,7i,8i,9i,PW,GW,SW,LW").split(",");
+  const attemptGoal = drill.kind === "putting-ladder" ? distances.length * repsPerDistance : drill.kind === "up-and-down" ? 10 : null;
   const makeRate = attempts.filter((attempt) => attempt.made !== null).length
     ? attempts.filter((attempt) => attempt.made).length / attempts.filter((attempt) => attempt.made !== null).length
     : null;
 
   async function logAttempt(input: Omit<PracticeAttempt, "id" | "createdAt" | "drillId">) {
     setSaveError("");
+    setBusy(true);
     try {
-      onSessionChange(await addPracticeAttempt(session.id, { ...input, drillId: drill.id }));
+      const updated = await addPracticeAttempt(session.id, { ...input, drillId: drill.id });
+      onSessionChange(updated);
+      if (attemptGoal !== null && updated.attempts.length === attemptGoal) setFinished(true);
       if (drill.kind === "approach-random") setRandomTarget(nextTarget());
       setCarry("");
       setTotal("");
     } catch {
-      setSaveError("This attempt could not be saved. Check browser storage and try again.");
-    }
+      setSaveError("This attempt could not be saved.");
+    } finally { setBusy(false); }
   }
 
   function quickResult(label: string, made: boolean, value: number | null, unit: string, target: string) {
-    return <button className={made ? "attempt-button attempt-button--made" : "attempt-button attempt-button--miss"} type="button" onClick={() => void logAttempt({ made, score: null, value, unit, target, measurements: {}, note: "" })}>{label}</button>;
+    return <button className={made ? "attempt-button attempt-button--made" : "attempt-button attempt-button--miss"} type="button" disabled={busy} onClick={() => void logAttempt({ made, score: null, value, unit, target, measurements: {}, note: "" })}>{label}</button>;
+  }
+
+  const dots = drill.kind === "putting-ladder" ? Array.from({ length: Math.min(repsPerDistance, 15) }, (_, i) => attempts.at(attempts.length - attempts.length % repsPerDistance + i)) : attempts.slice(-15);
+  const attemptDots = <div className="v3-attempt-dots" aria-label="Attempt results">{dots.map((attempt, i) => <i key={attempt?.id ?? i} data-result={attempt?.made === true ? "made" : attempt?.made === false ? "missed" : attempt ? "logged" : undefined} aria-label={attempt?.made === true ? "Made" : attempt?.made === false ? "Missed" : attempt ? "Recorded" : "Not recorded"} />)}</div>;
+  function target(value: number, unit: string) {
+    return <div className="practice-target"><strong>{value}<small> {unit}</small></strong>{attemptDots}</div>;
   }
 
   function renderDrill() {
     if (drill.kind === "putting-ladder") {
-      return <div className="practice-focus practice-focus--putting"><p className="eyebrow">Distance {Math.floor(attempts.length / repsPerDistance) % distances.length + 1} of {distances.length}</p><strong>{currentDistance}<small> ft</small></strong><p>Record {repsPerDistance} putts at each distance.</p><div className="attempt-actions">{quickResult("Made", true, currentDistance, "ft", `${currentDistance} ft`)}{quickResult("Missed", false, currentDistance, "ft", `${currentDistance} ft`)}</div></div>;
+      return <div className="practice-focus practice-focus--putting">{target(currentDistance, "ft")}<div className="attempt-actions">{quickResult("Made", true, currentDistance, "ft", `${currentDistance} ft`)}{quickResult("Missed", false, currentDistance, "ft", `${currentDistance} ft`)}</div></div>;
     }
     if (drill.kind === "lag-putting") {
       const distance = distances[attempts.length % distances.length] ?? 20;
-      return <div className="practice-focus practice-focus--putting"><p className="eyebrow">Lag putt · attempt {currentAttemptNumber}</p><strong>{distance}<small> ft</small></strong><p>Leave it within {drill.target ?? 3} feet.</p><div className="attempt-actions">{quickResult("Inside the Circle", true, distance, "ft", `${distance} ft · inside`)}{quickResult("Outside", false, distance, "ft", `${distance} ft · outside`)}</div></div>;
+      return <div className="practice-focus practice-focus--putting">{target(distance, "ft")}<div className="attempt-actions">{quickResult("Made", true, distance, "ft", `${distance} ft · inside`)}{quickResult("Missed", false, distance, "ft", `${distance} ft · outside`)}</div></div>;
     }
     if (drill.kind === "up-and-down") {
-      return <div className="practice-focus practice-focus--shortgame"><p className="eyebrow">Up & down · attempt {currentAttemptNumber}</p><strong>{Math.max(0, 10 - attempts.length)}<small> to go</small></strong><p>Hole out in two from around the green.</p><div className="attempt-actions">{quickResult("Saved", true, null, "", `Attempt ${currentAttemptNumber}`)}{quickResult("Not saved", false, null, "", `Attempt ${currentAttemptNumber}`)}</div></div>;
+      return <div className="practice-focus practice-focus--shortgame">{target(Math.max(0, 10 - attempts.length), "to go")}<div className="attempt-actions">{quickResult("Made", true, null, "", `Attempt ${currentAttemptNumber}`)}{quickResult("Missed", false, null, "", `Attempt ${currentAttemptNumber}`)}</div></div>;
     }
     if (drill.kind === "wedge-matrix") {
       const distance = distances[attempts.length % distances.length] ?? 60;
-      return <div className="practice-focus practice-focus--measure"><p className="eyebrow">Wedge matrix · target</p><strong>{distance}<small> yd</small></strong><div className="form-grid form-grid--two"><label className="field"><span>Swing Length</span><select value={swing} onChange={(event) => setSwing(event.target.value)}><option>Half</option><option>Three-quarter</option><option>Full</option></select></label><label className="field"><span>Measured Carry <small>yd</small></span><input type="number" min="0" max="250" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry || Number(carry) < 0 || Number(carry) > 250} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${distance} yd · ${swing}`, measurements: { target: distance, carry: Number(carry), swing }, note: "" })}>Save Carry</button></div>;
+      return <div className="practice-focus practice-focus--measure">{target(distance, "yd")}<div className="form-grid form-grid--two"><div className="segmented-control" role="group" aria-label="Swing Length">{["Half", "Three-quarter", "Full"].map((length) => <button className="segment" type="button" key={length} aria-pressed={swing === length} onClick={() => setSwing(length)}>{length}</button>)}</div><label className="field"><span>Measured Carry <small>yd</small></span><input type="number" min="0" max="250" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry || Number(carry) < 0 || Number(carry) > 250} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${distance} yd · ${swing}`, measurements: { target: distance, carry: Number(carry), swing }, note: "" })}>Save Carry</button></div>;
     }
     if (drill.kind === "approach-random") {
-      return <div className="practice-focus practice-focus--approach"><p className="eyebrow">Fresh target · attempt {currentAttemptNumber}</p><strong>{randomTarget}<small> yd</small></strong><p>Choose a club, hit the target, then record the result.</p><div className="attempt-actions">{quickResult("On the Green", true, randomTarget, "yd", `${randomTarget} yd`)}{quickResult("Missed", false, randomTarget, "yd", `${randomTarget} yd`)}</div><button className="text-button" type="button" onClick={() => setRandomTarget(nextTarget())}>New Target</button></div>;
+      return <div className="practice-focus practice-focus--approach">{target(randomTarget, "yd")}<div className="attempt-actions">{quickResult("Made", true, randomTarget, "yd", `${randomTarget} yd`)}{quickResult("Missed", false, randomTarget, "yd", `${randomTarget} yd`)}</div><button className="text-button" type="button" onClick={() => setRandomTarget(nextTarget())}>New Target</button></div>;
     }
     if (drill.kind === "club-gapping") {
-      const clubs = String(drill.settings.clubs ?? "Driver,3W,5W,4i,5i,6i,7i,8i,9i,PW,GW,SW,LW").split(",");
-      return <div className="practice-focus practice-focus--measure"><div className="form-grid form-grid--two"><label className="field"><span>Club</span><select value={club} onChange={(event) => setClub(event.target.value)}>{clubs.map((item) => <option key={item}>{item}</option>)}</select></label><label className="field"><span>Carry (yd)</span><input type="number" min="0" max="400" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label><label className="field"><span>Total (yd) <small>optional</small></span><input type="number" min="0" max="450" inputMode="numeric" value={total} onChange={(event) => setTotal(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${club} · carry`, measurements: { club, carry: Number(carry), total: total ? Number(total) : null }, note: "" })}>Save Measurement</button></div>;
+      return <div className="practice-focus practice-focus--measure">{attemptDots}<div className="form-grid form-grid--two"><ListRow title="Club" detail={club} onClick={() => setClubOpen(true)} /><label className="field"><span>Carry (yd)</span><input type="number" min="0" max="400" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label><label className="field"><span>Total (yd) <small>optional</small></span><input type="number" min="0" max="450" inputMode="numeric" value={total} onChange={(event) => setTotal(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${club} · carry`, measurements: { club, carry: Number(carry), total: total ? Number(total) : null }, note: "" })}>Save Measurement</button></div>;
     }
-    return <div className="practice-focus"><p className="eyebrow">{drill.name}</p><label className="field"><span>Result Note</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label><div className="attempt-actions">{quickResult("Complete", true, null, "", `Attempt ${currentAttemptNumber}`)}{quickResult("Try again", false, null, "", `Attempt ${currentAttemptNumber}`)}</div></div>;
+    return <div className="practice-focus">{attemptDots}<label className="field"><span>Result Note</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label><div className="attempt-actions">{quickResult("Complete", true, null, "", `Attempt ${currentAttemptNumber}`)}{quickResult("Try again", false, null, "", `Attempt ${currentAttemptNumber}`)}</div></div>;
   }
 
-  return (
-    <div className="page-content practice-runner">
-      <div className="practice-runner__top"><button type="button" className="text-button" onClick={onExit}>Back to Practice</button><span role="status">Saved on this device</span></div>
-      <div className="page-heading"><h1>{routine.name}</h1></div>
-      <div className="practice-runner__grid">
-        <section className="practice-instrument" aria-label={`${routine.name} controls`}>
-          {renderDrill()}
-          {saveError && <p className="form-error" role="alert">{saveError}</p>}
-          <div className="practice-runner__controls">
-            <button className="button button--quiet" type="button" disabled={attempts.length === 0} onClick={async () => onSessionChange(await undoPracticeAttempt(session.id))}>Undo Last</button>
-            <button className="button button--secondary" type="button" onClick={onFinish}>Finish Session</button>
+  const priorRates = previous.flatMap((entry) => {
+    const outcomes = entry.attempts.filter((attempt) => attempt.made !== null);
+    return outcomes.length ? [outcomes.filter((attempt) => attempt.made).length / outcomes.length] : [];
+  });
+  const best = priorRates.length ? Math.max(...priorRates) : null;
+  const subtitle = drill.kind === "putting-ladder" ? "Distance " + (Math.floor(attempts.length / repsPerDistance) % distances.length + 1) + " of " + distances.length : "Attempt " + currentAttemptNumber;
+  return <>
+    <Fullscreen label={finished ? "Practice complete" : routine.name} className="v3-fullscreen--practice" onClose={finished ? onFinish : onExit}>
+      <div className="v3-drill">
+        <header className="v3-instrument__header">
+          <button type="button" className="icon-button" aria-label="Close practice" onClick={finished ? onFinish : onExit}><Icon name="close" /></button>
+          <div><h1>{routine.name}</h1><p className="v3-hole-label">{finished ? "Session complete" : subtitle}</p></div>
+          <button type="button" className="text-button" onClick={() => setNoteOpen(true)}>Note</button>
+        </header>
+        {finished ? <div className="v3-drill__result">
+          <strong>{makeRate === null ? attempts.length : formatNumber(makeRate * 100, 0) + "%"}</strong>
+          <span>{makeRate === null ? "Attempts" : "Make rate"}</span>
+          {makeRate !== null && best !== null && <small>Previous best {formatNumber(best * 100, 0)}%</small>}
+          <button className="button button--primary" onClick={onFinish}>Done</button>
+        </div> : <>
+          <div className="v3-drill__content">
+            {renderDrill()}
+            {saveError && <p className="form-error" role="alert">{saveError}</p>}
+            <span role="status" className="sr-only">{attempts.length} attempts</span>
           </div>
-        </section>
-        <aside className="practice-runner__log">
-          {previous && <p className="quiet-copy">Last session: {summarizeSession(previous)}</p>}
-          <div className="practice-runner__progress"><span>Attempts</span><strong>{attempts.length}</strong></div>
-          {makeRate !== null && <div className="practice-runner__progress"><span>Make rate</span><strong>{formatNumber(makeRate * 100, 0)}%</strong></div>}
-          <div className="attempt-log">
-            <p className="eyebrow">This session</p>
-            {attempts.length === 0 ? <p className="quiet-copy">Your first result will appear here.</p> : attempts.slice(-12).reverse().map((attempt) => <div className="attempt-log__row" key={attempt.id}><span className={attempt.made === true ? "attempt-log__status is-made" : attempt.made === false ? "attempt-log__status is-missed" : "attempt-log__status"}>{attempt.made === true ? "✓" : attempt.made === false ? "×" : "·"}</span><span>{attempt.target}</span><strong>{attempt.value === null ? "" : `${formatNumber(attempt.value, 0)} ${attempt.unit}`}</strong></div>)}
-          </div>
-          <label className="field practice-notes"><span>Session Note</span><textarea rows={3} maxLength={1000} value={notes} onChange={(event) => { setNotes(event.target.value); void updatePracticeNotes(session.id, event.target.value); }} /></label>
-        </aside>
+          <footer className="v3-drill__footer">
+            <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={async () => onSessionChange(await undoPracticeAttempt(session.id))}>Undo</button>
+            <button className="text-button" type="button" onClick={() => setFinished(true)}>Finish Session</button>
+          </footer>
+        </>}
       </div>
-    </div>
-  );
+    </Fullscreen>
+    {clubOpen && <Dialog title="Club" className="v3-sheet" onClose={() => setClubOpen(false)}><div className="v3-group">{clubs.map((item) => <ListRow key={item} title={item} onClick={() => { setClub(item); setClubOpen(false); }} />)}</div></Dialog>}
+    {noteOpen && <Dialog title="Session Note" className="v3-sheet" onClose={() => setNoteOpen(false)}><label className="field"><span>Session Note</span><textarea rows={4} maxLength={1000} value={notes} onChange={(event) => { setNotes(event.target.value); void updatePracticeNotes(session.id, event.target.value); }} /></label></Dialog>}
+  </>;
 }

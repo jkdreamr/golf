@@ -8,14 +8,13 @@ import type { Round } from "./domain/types";
 import { db } from "./data/database";
 import { DEMO_PRACTICE, DEMO_ROUNDS } from "./data/demo";
 import { seedDefaults } from "./data/templates";
-import { getScoreToPar, summarizePerformance } from "./stats/engine";
+import { applyHoleChanges } from "./data/rounds";
 import { PerformanceExplorer, SampleChart } from "./app/analytics";
-import { Dialog, EmptyState, Icon, PinMark, formatDate } from "./app/common";
+import { Dialog, EmptyState, Icon, PinMark } from "./app/common";
 import { DataPage, PrintableSheet } from "./app/data";
 import { Journal } from "./app/journal";
 import { PracticePage } from "./app/practice";
-import { LivingScorecard, RoundRecorder, RoundSetupDialog } from "./app/round";
-import { hidesUnfinishedTournamentStats } from "./app/round-privacy";
+import { LivingScorecard, RoundInstrument, RoundRecorder, RoundSetupDialog } from "./app/round";
 import "./styles/global.css";
 import "./styles/app.css";
 import "./styles/v3.css";
@@ -41,44 +40,22 @@ function DemoScorecard() {
   </section>;
 }
 
-function SamplePractice() {
-  const [results, setResults] = useState<boolean[]>([]);
-  return <div className="story-instrument sample-practice">
-    <header><strong>Putting Ladder</strong><span>Sample Practice</span></header>
-    <p className="sample-distance">{[3, 6, 9, 12][results.length % 4]} <small>ft</small></p>
-    <div className="button-row"><button className="attempt-button attempt-button--made" onClick={() => setResults((values) => [...values, true])}>Made</button><button className="attempt-button" onClick={() => setResults((values) => [...values, false])}>Missed</button></div>
-    <footer><span role="status">{results.filter(Boolean).length} of {results.length} made</span><button className="text-button" disabled={!results.length} onClick={() => setResults((values) => values.slice(0, -1))}>Undo</button></footer>
-  </div>;
-}
-
-function Landing({ onPrint, onInstall }: { onPrint: () => void; onInstall: () => void }) {
-  const [review, setReview] = useState(false);
-  const sample = DEMO_ROUNDS.at(-1)!;
-  const summary = summarizePerformance([sample]);
-  return <main id="main" className="landing" tabIndex={-1}>
-    <section className="hero">
-      <div className="hero-copy">
-        <h1>Your golf journal.</h1>
-        <p className="hero-description">Record scores and stats offline. Review rounds and log practice in the same place.</p>
-        <div className="button-row hero-actions"><a className="button button--primary" href="#game">Start Tracking</a><a className="button button--secondary" href="#demo">Try the Demo</a></div>
-        <p className="hero-footnote">No account. Your game stays on this device.</p>
-      </div>
-      <div className="hero-product">
-        {review ? <section className="story-instrument sample-summary" aria-label="Sample Round Summary"><header><strong>Round Summary</strong><span>{sample.courseName}</span></header><dl>
-          <div><dt>Strokes</dt><dd>{summary.scoring.total}</dd></div><div><dt>Putts</dt><dd>{summary.putts.total}</dd></div><div><dt>Fairways</dt><dd>{summary.fairways.hits}/{summary.fairways.recorded}</dd></div><div><dt>GIR</dt><dd>{summary.greens.hits}/{summary.greens.recorded}</dd></div>
-        </dl></section> : <DemoScorecard />}
-        <button className="button button--secondary hero-review" onClick={() => setReview((show) => !show)}>{review ? "Back to Scorecard" : "Review This Round"}</button>
-      </div>
+function Landing({ onPrint }: { onPrint: () => void }) {
+  const [round, setRound] = useState(() => ({ ...DEMO_ROUNDS.at(-1)!, holes: DEMO_ROUNDS.at(-1)!.holes.slice(0, 9) }));
+  const [index, setIndex] = useState(0);
+  return <main id="main" className="landing v3-landing" tabIndex={-1}>
+    <section className="v3-landing__hero">
+      <h1>Your golf journal.</h1>
+      <p>Record rounds on the course, build a practice habit, and see how your game changes.</p>
+      <div className="button-row"><a className="button button--primary" href="#game">Open Pin</a><button className="button button--secondary" onClick={onPrint}>Print a stat sheet</button></div>
     </section>
-    <section className="landing-story" aria-label="Review Your Game">
-      <div><h2>Round Trends</h2><p>Scrub the chart to see each round against the moving average.</p></div>
-      <div className="story-instrument"><header><strong>Strokes per Hole</strong><span>Sample Rounds</span></header><SampleChart rounds={DEMO_ROUNDS} /></div>
-    </section>
-    <section className="landing-story" aria-label="Practice">
-      <div><h2>Practice Routines</h2><p>Try recording a rep in the putting ladder.</p></div>
-      <SamplePractice />
-    </section>
-    <section className="landing-tools"><h2>Take Pin to the Course</h2><div className="button-row"><button className="button button--secondary" onClick={onPrint}>Make a Stat Sheet</button><button className="button button--primary" onClick={onInstall}>Install Pin</button></div></section>
+    <div className="v3-landing__previews">
+      <section className="v3-landing__phone" aria-label="Interactive Record preview">
+        <RoundInstrument round={round} index={index} onSelect={setIndex} onNext={() => setIndex((index + 1) % round.holes.length)} onRecord={(change) => setRound((current) => ({ ...current, holes: current.holes.map((hole, i) => i === index ? applyHoleChanges(hole, change) : hole) }))} preview />
+      </section>
+      <section className="v3-landing__chart" aria-label="Interactive Game preview"><h2>Game</h2><SampleChart rounds={DEMO_ROUNDS} /></section>
+    </div>
+    <ul className="v3-landing__facts"><li>Works offline.</li><li>Your data stays on this device.</li><li>Free.</li></ul>
     <footer className="landing-footer"><span><PinMark size={21} /> Pin</span></footer>
   </main>;
 }
@@ -88,7 +65,7 @@ function App() {
   const [theme, setTheme] = useState<"light" | "dark" | null>(() => localStorage.getItem("pin-theme") === "dark" ? "dark" : localStorage.getItem("pin-theme") === "light" ? "light" : null);
   const [round, setRound] = useState<Round | null>(null);
   const [initialMode, setInitialMode] = useState<"hole" | "table">("hole");
-  const [dialog, setDialog] = useState<"record" | "round" | "print" | "install" | null>(null);
+  const [dialog, setDialog] = useState<"record" | "round" | "print" | "install" | "note" | null>(null);
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [storageError, setStorageError] = useState(false);
   const practiceSessions = useLiveQuery(() => page === "game" ? db.practiceSessions.toArray() : [], [page]) ?? [];
@@ -126,8 +103,6 @@ function App() {
   const onPrint = () => setDialog("print");
   const active = rounds.filter((item) => item.status === "in-progress");
   const complete = rounds.filter((item) => item.status === "complete" && item.holes.some((hole) => hole.played));
-  const newest = complete[0];
-  const scoreToPar = newest ? getScoreToPar(newest) : null;
   function openRound(item: Round, mode: "hole" | "table" = "hole") {
     setInitialMode(mode);
     setRound(item);
@@ -147,21 +122,11 @@ function App() {
     {storageError && <p className="page-content form-error" role="alert">Pin could not open local storage. Check your browser settings and reload.</p>}
     {needsRefresh && !round && <aside className="pwa-notice"><span>A new version of Pin is ready.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
     {offlineReady && <div className="sr-only" role="status">Pin is ready to open offline.</div>}
-    {page === "home" ? <Landing onPrint={onPrint} onInstall={() => void install()} /> : <main className="app-main" id="main" tabIndex={-1}>
-      {!round && page !== "data" && <a className="icon-button v3-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
+    {page === "home" ? <Landing onPrint={onPrint} /> : <main className="app-main" id="main" tabIndex={-1}>
+      {(!round || round.status === "complete") && page !== "data" && <a className="icon-button v3-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
       {round ? <RoundRecorder key={round.id} initialRound={round} initialMode={initialMode} onDone={() => setRound(null)} onBack={() => setRound(null)} /> : <>
-        {page === "game" && <>
-          {(active.length > 0 || newest) && <div className="page-content game-rounds">
-            {active.map((item) => <button className="resume-practice__row" key={item.id} onClick={() => openRound(item)}><span><strong>{item.courseName}</strong><small>{hidesUnfinishedTournamentStats(item) ? "In progress" : `${item.holes.filter((hole) => hole.played).length} of ${item.holeCount} holes entered`}</small></span><span>Resume Round</span></button>)}
-            {newest && <button className="resume-practice__row last-round" onClick={() => openRound(newest)}>
-              <span><strong>{newest.courseName}</strong><small>Last round, {formatDate(newest.startedAt)}</small></span>
-              {scoreToPar !== null && <strong className="last-round__score" aria-label={`${scoreToPar} to par on holes with par and score`}>{scoreToPar === 0 ? "E" : scoreToPar > 0 ? `+${scoreToPar}` : scoreToPar}</strong>}
-              <span>Review Scorecard</span>
-            </button>}
-          </div>}
-          <PerformanceExplorer rounds={complete} practiceSessions={practiceSessions} onStartRound={onStartRound} />
-        </>}
-        {page === "journal" && <Journal rounds={rounds} onRound={openRound} />}
+        {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} onStartRound={onStartRound} onRound={openRound} />}
+        {page === "journal" && <Journal rounds={rounds} onRound={openRound} showNote={dialog === "note"} onNoteClose={() => setDialog(null)} />}
         {page === "practice" && <PracticePage />}
         {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={() => void install()} />}
         {page === "demo" && <><div className="page-content demo-workspace">
@@ -170,7 +135,7 @@ function App() {
         </div><PerformanceExplorer rounds={DEMO_ROUNDS} practiceSessions={DEMO_PRACTICE} isDemo onStartRound={onStartRound} /></>}
       </>}
     </main>}
-    {dialog === "record" && <Dialog title="What are you recording?" onClose={() => setDialog(null)}><div className="form-stack"><button className="button button--primary" onClick={onStartRound}>Record a Round</button><a className="button button--secondary" href="#practice" onClick={() => { setDialog(null); setRound(null); }}>Practice Session</a></div></Dialog>}
+    {dialog === "record" && <Dialog title="What are you recording?" onClose={() => setDialog(null)}><div className="form-stack"><button className="button button--primary" onClick={onStartRound}>Record a Round</button><a className="button button--secondary" href="#practice" onClick={() => { setDialog(null); setRound(null); }}>Practice Session</a><a href="#journal" className="button button--secondary" onClick={() => setDialog("note")}>Journal entry</a></div></Dialog>}
     {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item, mode) => { setDialog(null); if (page !== "game") { history.pushState(null, "", "#game"); setPage("game"); } openRound(item, mode); }} />}
     {dialog === "print" && <PrintableSheet onClose={() => setDialog(null)} />}
     {dialog === "install" && <Dialog title="Install Pin" onClose={() => setDialog(null)}><EmptyState title="Add Pin to your device.">In Safari on iPhone, use Share, then Add to Home Screen. On a supported desktop browser, look for Install in the address bar or browser menu. Open Pin once online before taking it offline.</EmptyState></Dialog>}

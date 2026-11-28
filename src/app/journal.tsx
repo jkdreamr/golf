@@ -4,15 +4,15 @@ import type { JournalKind, Round } from "../domain/types";
 import { db } from "../data/database";
 import { createJournalEntry } from "../data/journal";
 import { getScoreToPar } from "../stats/engine";
-import { Dialog, EmptyState, formatDate } from "./common";
+import { Dialog, EmptyState, Icon, SignedScore, formatDate } from "./common";
 import { hidesUnfinishedTournamentStats } from "./round-privacy";
 
-export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round: Round) => void }) {
+export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Round[]; onRound: (round: Round) => void; showNote: boolean; onNoteClose: () => void }) {
   const entries = useLiveQuery(() => db.journalEntries.toArray(), []) ?? [];
   const sessions = useLiveQuery(() => db.practiceSessions.toArray(), []) ?? [];
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
-  const [showNote, setShowNote] = useState(false);
+  const [selected, setSelected] = useState<{ title: string; body: string; detail: string } | null>(null);
   const [error, setError] = useState("");
   const items = [
     ...rounds.map((round) => {
@@ -20,7 +20,7 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
       return {
         id: round.id, kind: "round", title: round.courseName, date: round.startedAt,
         body: privateStats ? "" : [round.teeName, round.notes, ...round.holes.map((hole) => hole.note)].filter(Boolean).join(", "),
-        detail: privateStats ? "In progress" : `${round.holes.filter((hole) => hole.played).length} holes, ${round.classification}`,
+        detail: privateStats ? "In progress" : `${round.holeCount} holes · ${round.classification}`,
         score: privateStats ? null : getScoreToPar(round),
         open: () => onRound(round)
       };
@@ -51,7 +51,7 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
     if (!title) return;
     try {
       await createJournalEntry({ kind: String(form.get("kind")) as JournalKind, date: new Date().toISOString(), title, body: String(form.get("body")) });
-      setShowNote(false);
+      onNoteClose();
       setError("");
     } catch {
       setError("This entry could not be saved.");
@@ -59,25 +59,26 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
   }
 
   return <div className="page-content">
-    <div className="page-heading page-heading--row"><h1>Journal</h1><button className="button button--secondary" onClick={() => setShowNote(true)}>New Entry</button></div>
-    <div className="form-grid form-grid--two journal-filters">
-      <label className="field"><span>Search History</span><input type="search" placeholder="Course, routine, or note" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-      <label className="field"><span>Show</span><select value={kind} onChange={(event) => setKind(event.target.value)}><option value="all">All Activity</option><option value="round">Rounds</option><option value="practice">Practice</option><option value="note">Notes</option><option value="equipment">Equipment</option><option value="lesson">Swing thoughts</option></select></label>
+    <div className="page-heading"><h1>Journal</h1></div>
+    <div className="v3-journal-filters">
+      <label className="v3-search"><Icon name="search" size={17} /><input type="search" aria-label="Search History" placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      <div className="segmented-control" role="group" aria-label="Journal filters">{([["all", "All"], ["round", "Rounds"], ["practice", "Practice"]] as const).map(([id, label]) => <button key={id} className="segment" aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}</div>
     </div>
     {items.length ? <div className="journal-list">{[...months].map(([month, entries]) => <section className="journal-month" key={month}>
       <h2>{month}</h2>
-      {entries.map((item) => <article className="journal-row" key={`${item.kind}:${item.id}`}>
-      {item.score !== null && <strong className="journal-score" aria-label={`${item.score} to par`}>{item.score === 0 ? "E" : item.score > 0 ? `+${item.score}` : item.score}</strong>}
-      <div className="journal-row__body"><h3>{item.title}</h3><small>{formatDate(item.date, { month: "short", day: "numeric" })}, {item.kind === "lesson" ? "swing thought" : item.kind}{item.detail && `, ${item.detail}`}</small>{item.body && <p>{item.body}</p>}</div>
-      {item.open && <button className="button button--quiet" onClick={item.open}>Open Round</button>}
-    </article>)}</section>)}</div> : <EmptyState title={query || kind !== "all" ? "No matching entries." : "No activity yet."} />}
+      <div className="v3-group">{entries.map((item) => <button className="v3-row v3-journal-row" key={`${item.kind}:${item.id}`} onClick={item.open ?? (() => setSelected(item))}>
+        {item.score !== null && <strong className="journal-score" aria-label={`${item.score} to par`}><SignedScore score={item.score} /></strong>}
+        <span className="v3-row__copy"><strong>{item.title}</strong>{item.detail && <small>{item.detail}</small>}</span>
+        <time dateTime={item.date}>{formatDate(item.date, { month: "short", day: "numeric" })}</time><Icon name="chevron" size={16} />
+      </button>)}</div></section>)}</div> : <EmptyState title={query || kind !== "all" ? "No matching entries." : "No activity yet."} />}
     <RoundBests rounds={rounds} onRound={onRound} />
-    {showNote && <Dialog title="New journal entry" onClose={() => setShowNote(false)}><form className="form-stack" onSubmit={(event) => void saveNote(event)}>
+    {selected && <Dialog title={selected.title} className="v3-sheet" onClose={() => setSelected(null)}><p>{selected.detail}</p>{selected.body && <p>{selected.body}</p>}</Dialog>}
+    {showNote && <Dialog title="New journal entry" className="v3-sheet" onClose={onNoteClose}><form className="form-stack" onSubmit={(event) => void saveNote(event)}>
       {error && <p className="form-error" role="alert">{error}</p>}
       <label className="field"><span>Type</span><select name="kind"><option value="note">Note</option><option value="equipment">Equipment change</option><option value="lesson">Swing thought</option></select></label>
       <label className="field"><span>Title</span><input name="title" required maxLength={100} /></label>
       <label className="field"><span>Note</span><textarea name="body" rows={4} maxLength={4000} /></label>
-      <div className="dialog__actions"><button className="button button--quiet" type="button" onClick={() => setShowNote(false)}>Cancel</button><button className="button button--primary" type="submit">Save Entry</button></div>
+      <div className="dialog__actions"><button className="button button--quiet" type="button" onClick={onNoteClose}>Cancel</button><button className="button button--primary" type="submit">Save Entry</button></div>
     </form></Dialog>}
   </div>;
 }
