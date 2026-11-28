@@ -5,7 +5,7 @@ import { DEFAULT_TEMPLATES } from "../data/templates";
 import { db } from "../data/database";
 import { applyHoleChanges, createRound, finishRound as finishRoundRecord, saveHole, updateRoundDetails } from "../data/rounds";
 import { getScoreToPar, summarizePerformance } from "../stats/engine";
-import { Dialog, InlineNotice, formatDate, formatNumber } from "./common";
+import { Dialog, Fullscreen, Icon, InlineNotice, ListRow, SignedScore, formatDate } from "./common";
 
 type CardEdits = Array<number | null | undefined>;
 const tooManyPutts = ({ putts, score }: HoleRecord) => putts !== null && score !== null && putts > score;
@@ -390,7 +390,6 @@ export function LivingScorecard({
           </tbody>
         </table>
       </div>
-      <p className="scorecard__hint">Select a hole to view or edit its details. A dash means the value has not been entered.</p>
     </section>
   );
 }
@@ -474,25 +473,90 @@ function CustomFieldInput({ field, value, onChange }: { field: StatField; value:
   );
 }
 
-export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hole" }: { initialRound: Round; onDone: (round: Round) => void; onBack?: () => void; initialMode?: "hole" | "table" }) {
+export function RoundInstrument({ round, index, onSelect, onRecord, onClose, onMore, onNext, onPutts, status, preview = false, tournament = false }: {
+  round: Round; index: number; onSelect: (index: number) => void;
+  onRecord: (change: Partial<Omit<HoleRecord, "number">>) => void;
+  onClose?: () => void; onMore?: () => void; onNext: () => void; onPutts?: () => void; status?: string;
+  preview?: boolean; tournament?: boolean;
+}) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const previous = useRef(index);
+  const direction = index < previous.current ? "previous" : "next";
+  useEffect(() => { previous.current = index; }, [index]);
+  const hole = round.holes[index];
+  const warning = useId();
+  if (!hole) return null;
+  const par = hole.par;
+  const summary = ["Hole " + hole.number, par === null ? null : "Par " + par, hole.yardage === null ? null : hole.yardage + " yd"].filter(Boolean).join(" · ");
+  const fourPlus = hole.putts !== null && hole.putts >= 4;
+  function move(offset: number) { onSelect(Math.min(round.holes.length - 1, Math.max(0, index + offset))); }
+  return <div className={"v3-instrument" + (preview ? " v3-instrument--preview" : "")}>
+    <header className="v3-instrument__header">
+      {onClose ? <button className="icon-button" aria-label="Close round" onClick={onClose}><Icon name="close" /></button> : <span aria-hidden="true" />}
+      <div><h1>{round.courseName}</h1><p className="v3-hole-label">{summary}</p></div>
+      {!tournament && <strong className="v3-instrument__running" aria-label="Running score to par"><SignedScore score={getScoreToPar(round)} /></strong>}
+    </header>
+    <div className="v3-hole-strip" role="group" aria-label="Holes">
+      {round.holes.map((item, i) => <button key={item.number} type="button" aria-current={i === index ? "step" : undefined} aria-label={"Go to hole " + item.number + (item.played ? ", recorded" : ", not entered")} data-score={tournament ? undefined : scoreRelation(item.score, item.par)} onClick={() => onSelect(i)}><span /></button>)}
+    </div>
+    <div className="v3-instrument__main"
+      onPointerDown={({ clientX, clientY }) => { start.current = { x: clientX, y: clientY }; }}
+      onPointerCancel={() => { start.current = null; }}
+      onPointerUp={({ clientX, clientY }) => {
+        const point = start.current;
+        start.current = null;
+        if (!point) return;
+        const dx = clientX - point.x;
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(clientY - point.y) * 1.4) move(dx < 0 ? 1 : -1);
+      }}>
+      <div className="v3-hole-body" key={index} data-direction={direction}>
+        <div className="v3-score-control">
+          <button type="button" className="segment" aria-label="Decrease strokes" disabled={hole.score === null || hole.score <= 1} onClick={() => onRecord({ score: (hole.score ?? 2) - 1 })}>−</button>
+          <label><span>Strokes</span><input type="number" min={1} max={99} placeholder="–" inputMode="numeric" aria-label="Strokes on this Hole" value={hole.score ?? ""} onChange={(event) => onRecord({ score: event.target.value === "" ? null : Number(event.target.value) })} /></label>
+          <button type="button" className="segment" aria-label="Increase strokes" disabled={hole.score === 99} onClick={() => onRecord({ score: Math.min(99, (hole.score ?? 0) + 1) })}>+</button>
+        </div>
+        {par !== null && <div className="v3-score-tiles" role="group" aria-label="Stroke shortcuts">
+          {([[-2, "Eagle"], [-1, "Birdie"], [0, "Par"], [1, "Bogey"], [2, "Double"]] as const).map(([offset, label]) => <button type="button" className="segment" key={label} aria-pressed={hole.score === par + offset} onClick={() => onRecord({ score: par + offset })}><strong>{par + offset}</strong><small>{label}</small></button>)}
+        </div>}
+        <div className="v3-instrument__field">
+          <span>Putts</span>
+          <div className="v3-score-tiles" role="group" aria-label="Putts" aria-describedby={tooManyPutts(hole) ? warning : undefined}>
+            {[0, 1, 2, 3].map((putts) => <button type="button" className="segment" key={putts} aria-label={"Set " + putts + " putts"} aria-pressed={hole.putts === putts} onClick={() => onRecord({ putts: hole.putts === putts ? null : putts })}>{putts}</button>)}
+            <button type="button" className="segment" aria-pressed={fourPlus} onClick={() => onPutts ? onPutts() : onRecord({ putts: fourPlus ? null : 4 })}>{fourPlus ? hole.putts : "4+"}</button>
+          </div>
+          {tooManyPutts(hole) && <small className="form-error" id={warning}>Putts exceed strokes.</small>}
+        </div>
+        {!tournament && <div className="v3-lie-controls">
+          {(par === 4 || par === 5) && <div className="v3-instrument__field"><span>Fairway</span><div className="v3-score-tiles" role="group" aria-label="Fairway result">
+            {(["left", "hit", "right"] as const).map((fairway) => <button type="button" className="segment" key={fairway} aria-pressed={hole.fairway === fairway} onClick={() => onRecord({ fairway: hole.fairway === fairway ? null : fairway })}>{fairway[0].toUpperCase() + fairway.slice(1)}</button>)}
+          </div></div>}
+          <div className="v3-instrument__field"><span>GIR</span><div className="v3-score-tiles" role="group" aria-label="Green in Regulation">
+            {[true, false].map((gir) => <button type="button" className="segment" key={String(gir)} aria-pressed={hole.greenInRegulation === gir} onClick={() => onRecord({ greenInRegulation: hole.greenInRegulation === gir ? null : gir, ...(hole.greenInRegulation === gir || gir ? { approachMiss: null } : {}) })}>{gir ? "Yes" : "No"}</button>)}
+          </div></div>
+        </div>}
+      </div>
+    </div>
+    {status && <span role="status" className={status.startsWith("Could") ? "form-error" : "sr-only"}>{status}</span>}
+    <footer className="v3-instrument__footer">
+      <button type="button" className="button button--primary" onClick={onNext}>{index < round.holes.length - 1 ? "Next hole" : preview ? "First hole" : round.status === "complete" ? "Done" : "Finish round"}</button>
+      {onMore && <button type="button" className="text-button" onClick={onMore}>More</button>}
+    </footer>
+  </div>;
+}
+
+export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hole" }: { initialRound: Round; onDone: (round: Round) => void; onBack: () => void; initialMode?: "hole" | "table" }) {
   const [round, setRound] = useState(initialRound);
   const [selectedHole, setSelectedHole] = useState(Math.max(0, initialRound.holes.findIndex((hole) => !hole.played)));
   const [metric, setMetric] = useState<ScorecardMetric>("score");
   const [syncState, setSyncState] = useState("Saved on this Device");
   const [undoState, setUndoState] = useState<{ index: number; hole: HoleRecord } | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [entryMode, setEntryMode] = useState(initialMode);
+  const [mode, setMode] = useState<"review" | "hole" | "table" | "finish">(initialRound.status === "complete" ? "review" : initialMode);
+  const [sheet, setSheet] = useState("");
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const savingFailed = useRef(false);
   const hole = round.holes[selectedHole];
   const isTournament = round.tournamentMode && round.status === "in-progress";
-
-  useEffect(() => {
-    setRound(initialRound);
-  }, [initialRound]);
-
-  useEffect(() => {
-    if (!round.tournamentMode) setDetailsOpen(true);
-  }, [round.tournamentMode]);
+  const summary = summarizePerformance([round]);
 
   function save(job: () => Promise<unknown>) {
     setSyncState("Saving…");
@@ -501,21 +565,18 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
         await job();
         setSyncState("Saved on this Device");
       } catch {
-        setSyncState("Could not save · check browser storage");
+        savingFailed.current = true;
+        setSyncState("Could not save");
       }
     });
   }
-
   function record(changes: Partial<Omit<HoleRecord, "number">>, holeIndex = selectedHole) {
     const before = round.holes[holeIndex];
+    if (!before) return;
     setUndoState({ index: holeIndex, hole: before });
-    setRound((current) => ({
-      ...current,
-      holes: current.holes.map((item, index) => index === holeIndex ? applyHoleChanges(item, changes) : item)
-    }));
+    setRound((current) => ({ ...current, holes: current.holes.map((item, index) => index === holeIndex ? applyHoleChanges(item, changes) : item) }));
     save(() => saveHole(round.id, holeIndex, changes));
   }
-
   function undo() {
     if (!undoState) return;
     const { index, hole: previous } = undoState;
@@ -523,68 +584,45 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
     setUndoState(null);
     save(() => saveHole(round.id, index, previous));
   }
-
-  function setClassification(classification: RoundClassification) {
-    setRound((current) => ({ ...current, classification }));
-    save(() => updateRoundDetails(round.id, { classification }));
-  }
-
-  async function finish() {
+  async function close() {
     await queue.current;
+    if (savingFailed.current) {
+      savingFailed.current = false;
+      setSyncState("Could not save");
+      return;
+    }
+    setSheet("");
+    if (round.status === "complete") setMode("review");
+    else onBack();
+  }
+  async function finish() {
+    if (!summary.holesPlayed) { setSyncState("Could not finish an empty round"); return; }
+    await queue.current;
+    if (savingFailed.current) { setSyncState("Could not save"); return; }
     try {
-      const completed = await finishRoundRecord(round.id, "complete");
-      setRound(completed);
-      onDone(completed);
+      setRound(await finishRoundRecord(round.id, "complete"));
+      setSheet("");
+      setMode("finish");
     } catch {
-      setSyncState("Could not finish · check browser storage");
+      setSyncState("Could not finish");
     }
   }
+  if (!hole) return <section className="page-content"><InlineNotice tone="warning">No hole data</InlineNotice><button className="button" onClick={onBack}>Back</button></section>;
 
-  if (!hole) {
-    return <section>
-      <h1>{round.courseName || "Round"}</h1>
-      <InlineNotice tone="warning">This round has no data for the selected hole.</InlineNotice>
-      {onBack && <button type="button" className="text-button" onClick={onBack}>Back to Game</button>}
-    </section>;
-  }
+  const scorecard = <LivingScorecard round={round} selectedHole={selectedHole} onSelectHole={setSelectedHole} onMetricChange={setMetric} metric={metric} compact />;
+  const hero = <div className="v3-review__hero"><strong>{summary.scoring.recorded ? mode === "finish" ? <FinishScore score={summary.scoring.total} /> : summary.scoring.total : "–"}</strong><span><SignedScore score={getScoreToPar(round)} /></span></div>;
+  const outcomes = [["Putts", summary.putts.recorded ? summary.putts.total : "–"], ["GIR", summary.greens.recorded ? summary.greens.hits + "/" + summary.greens.recorded : "–"], ["Fairways", summary.fairways.recorded ? summary.fairways.hits + "/" + summary.fairways.recorded : "–"], ["Scrambling", summary.scrambling.recorded ? summary.scrambling.hits + "/" + summary.scrambling.recorded : "–"], ["Penalties", summary.penalties.recorded ? summary.penalties.total : "–"]] as const;
+  const birdies = round.holes.filter((item) => item.played && scoreRelation(item.score, item.par) === "birdie").length;
+  const eagles = round.holes.filter((item) => item.played && scoreRelation(item.score, item.par) === "eagle").length;
+  const front = scorecardTotal(round.holes.slice(0, 9), "score");
+  const back = round.holeCount === 18 ? scorecardTotal(round.holes.slice(9), "score") : null;
 
-  const par = hole.par;
-  const scoreRelationValue = scoreRelation(hole.score, par);
-  const startedLabel = formatDate(round.startedAt, { weekday: "short", month: "short", day: "numeric" });
-  const totalScore = round.holes.reduce((sum, item) => sum + (item.played && item.score !== null ? item.score : 0), 0);
-  const playedHoles = round.holes.filter((item) => item.played).length;
-  const scoreToPar = getScoreToPar(round);
-  const scoring = summarizePerformance([round]).scoring;
-  const scorecard = <LivingScorecard round={round} selectedHole={selectedHole} onSelectHole={setSelectedHole} onMetricChange={setMetric} metric={metric} />;
-
-  return (
-    <div className={`round-recorder ${isTournament ? "round-recorder--tournament" : ""}${round.status === "complete" ? " round-recorder--review" : ""}`}>
-      <div className="round-recorder__top">
-        <div className="round-recorder__back-row">
-          {onBack && <button type="button" className="text-button" onClick={onBack}>Back to Game</button>}
-          <div className="round-recorder__sync" role="status" aria-live="polite">{syncState}</div>
-        </div>
-        <div className="round-recorder__heading">
-          <div>
-            <h1>{round.courseName}</h1>
-            <p className="quiet-copy">{isTournament ? "Tournament mode" : [round.teeName, startedLabel].filter(Boolean).join(", ")}</p>
-            {isTournament && <p className="round-recorder__mode-note">No analysis is shown while recording. Pin does not determine event approval.</p>}
-          </div>
-          {!isTournament && (
-            <div className="round-recorder__summary" aria-label="Current round summary">
-              <span><strong>{totalScore || "—"}</strong><small>strokes</small></span>
-              <span><strong>{scoreToPar === null ? "—" : scoreToPar > 0 ? `+${scoreToPar}` : scoreToPar === 0 ? "E" : scoreToPar}</strong><small>to par</small></span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {round.status === "complete" && scorecard}
-      {!isTournament && <div className="segmented-control" aria-label="Round entry mode">
-        <button className={`segment ${entryMode === "hole" ? "is-selected" : ""}`} aria-pressed={entryMode === "hole"} onClick={() => setEntryMode("hole")}>Hole by Hole</button>
-        <button className={`segment ${entryMode === "table" ? "is-selected" : ""}`} aria-pressed={entryMode === "table"} onClick={() => setEntryMode("table")}>Spreadsheet</button>
-      </div>}
-      {entryMode === "table" && !isTournament ? <section className="hole-entry">
+  return <>
+    {mode === "hole" && <Fullscreen label="Record round" className="v3-fullscreen--record" onClose={() => void close()}>
+      <RoundInstrument round={round} index={selectedHole} onSelect={setSelectedHole} onRecord={record} onClose={() => void close()} onMore={() => setSheet("More")} onPutts={() => setSheet("Putts")} status={syncState} tournament={isTournament}
+        onNext={() => selectedHole < round.holes.length - 1 ? setSelectedHole(selectedHole + 1) : round.status === "complete" ? void close() : void finish()} />
+    </Fullscreen>}
+    {mode === "table" && <Dialog title="Spreadsheet" className="v3-sheet spreadsheet-dialog" onClose={() => void close()}>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Spreadsheet round entry">
           <table className="bulk-table"><thead><tr><th>Hole</th><th>Par</th><th>Strokes</th><th>Putts</th><th>GIR</th><th>Fairway</th><th>Penalties</th></tr></thead>
             <tbody>{round.holes.map((item, index) => <tr key={item.number}>
@@ -597,144 +635,59 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
           </table>
         </div>
         <button type="button" className="button button--quiet" onClick={undo} disabled={!undoState}>Undo Last Change</button>
-      </section> : <section className="hole-entry" aria-labelledby="hole-entry-title">
-        <div className="hole-entry__nav">
-          <button type="button" className="icon-button hole-nav-button" aria-label="Previous Hole" disabled={selectedHole === 0} onClick={() => setSelectedHole((current) => Math.max(0, current - 1))}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m12 5-5 5 5 5" /></svg></button>
-          <div className="hole-entry__number">
-            <span>Hole {hole.number}</span>
-            <strong id="hole-entry-title">{hole.par === null ? "Par not set" : `Par ${hole.par}`}</strong>
-            {hole.yardage !== null && <small>{hole.yardage} yd</small>}
-          </div>
-          <button type="button" className="icon-button hole-nav-button" aria-label="Next Hole" disabled={selectedHole === round.holes.length - 1} onClick={() => setSelectedHole((current) => Math.min(round.holes.length - 1, current + 1))}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m8 5 5 5-5 5" /></svg></button>
-        </div>
-        <div className="hole-entry__progress" aria-label={`${playedHoles} of ${round.holeCount} holes recorded`}>
-          {round.holes.map((item, index) => (
-            <button key={item.number} type="button" className={`${item.played ? "is-played" : ""} ${index === selectedHole ? "is-current" : ""}`} data-score={isTournament ? undefined : scoreRelation(item.score, item.par)} aria-current={index === selectedHole ? "step" : undefined} aria-label={`Go to hole ${item.number}${item.played ? ", recorded" : ", not entered"}`} onClick={() => setSelectedHole(index)} />
-          ))}
-        </div>
+      {round.status === "in-progress" && <button className="button button--primary" onClick={() => void finish()}>Finish round</button>}
+    </Dialog>}
+    {mode === "finish" && <Fullscreen label="Round complete" onClose={() => onDone(round)}>
+      <div className="page-content v3-review v3-finish">
+        <h1>Round complete</h1><p>{round.courseName}</p>{hero}
+        <p>Front {front}{back !== null && "  ·  Back " + back}</p>{scorecard}
+        {(birdies > 0 || eagles > 0) && <ul className="v3-highlights">{birdies > 0 && <li>{birdies} {birdies === 1 ? "birdie" : "birdies"}</li>}{eagles > 0 && <li>{eagles} {eagles === 1 ? "eagle" : "eagles"}</li>}</ul>}
+        <button className="button button--primary" onClick={() => onDone(round)}>Done</button>
+      </div>
+    </Fullscreen>}
+    {mode === "review" && <div className="page-content v3-review">
+      <div className="page-heading"><button type="button" className="text-button" onClick={onBack}>Back</button><h1>{round.courseName}</h1><time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time></div>
+      {hero}{scorecard}
+      <dl className="v3-group v3-review__stats">{outcomes.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <div className="v3-group">
+        <ListRow title="Classification" detail={round.classification} onClick={() => setSheet("Classification")} />
+        <ListRow title="Round notes" onClick={() => setSheet("Round notes")} />
+        <ListRow title="Edit holes" onClick={() => setSheet("Edit holes")} />
+      </div>
+    </div>}
+    {sheet && <Dialog title={sheet} className="v3-sheet" onClose={() => setSheet("")}>
+      {sheet === "Edit holes" && <div className="v3-group"><ListRow title="Hole by hole" onClick={() => { setSheet(""); setMode("hole"); }} /><ListRow title="Spreadsheet" onClick={() => { setSheet(""); setMode("table"); }} /></div>}
+      {sheet === "Classification" && <div className="segmented-control" role="group" aria-label="Classification">{(["casual", "competitive", "tournament"] as const).map((classification) => <button className="segment" key={classification} aria-pressed={round.classification === classification} onClick={() => { setRound((current) => ({ ...current, classification })); save(() => updateRoundDetails(round.id, { classification })); setSheet(""); }}>{classification[0].toUpperCase() + classification.slice(1)}</button>)}</div>}
+      {sheet === "Round notes" && <label className="field"><span>Round notes</span><textarea value={round.notes} rows={4} maxLength={2000} onChange={(event) => { const notes = event.target.value; setRound((current) => ({ ...current, notes })); save(() => updateRoundDetails(round.id, { notes })); }} /></label>}
+      {sheet === "Putts" && <div className="form-stack"><NumberEntry label="Putts" value={hole.putts} min={0} max={99} onChange={(putts) => record({ putts })} /><button className="button button--primary" onClick={() => { if (hole.putts === null || hole.putts < 4) record({ putts: 4 }); setSheet(""); }}>{hole.putts !== null && hole.putts >= 4 ? "Done" : "Set 4 putts"}</button></div>}
+      {sheet === "More" && <div className="form-stack">
+        {!isTournament && <>
+          <NumberEntry label="Penalties" value={hole.penalties} min={0} max={99} onChange={(penalties) => record({ penalties })} />
+          {(hole.par === 4 || hole.par === 5) && <label className="field"><span>Fairway direction</span><select aria-label="Fairway miss direction" value={hole.fairway ?? ""} onChange={(event) => record({ fairway: (event.target.value || null) as FairwayResult })}><option value="">Not entered</option><option value="hit">Hit</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option><option value="other">Other</option></select></label>}
+          {hole.greenInRegulation === false && <label className="field"><span>Approach miss</span><select aria-label="Approach miss direction" value={hole.approachMiss ?? ""} onChange={(event) => record({ approachMiss: (event.target.value || null) as MissDirection })}><option value="">Not entered</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option><option value="other">Other</option></select></label>}
+          {round.templateFields.map((field) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]} onChange={(value) => record({ customValues: { ...hole.customValues, [field.id]: value } })} />)}
+          <label className="field"><span>Hole note</span><textarea rows={3} maxLength={180} value={hole.note} onChange={(event) => record({ note: event.target.value })} /></label>
+        </>}
+        <button className="button button--secondary" disabled={!undoState} onClick={() => { undo(); setSheet(""); }}>Undo Last Change</button>
+        {round.status !== "complete" && <button className="button button--quiet" disabled={!summary.holesPlayed} onClick={() => void finish()}>Finish round</button>}
+      </div>}
+    </Dialog>}
+  </>;
+}
 
-        <div className="hole-entry__main">
-          <div className={`score-input score-input--${scoreRelationValue}`}>
-            <span className="field__label">Strokes</span>
-            <div className="number-entry number-entry--score">
-              <button type="button" className="stepper-button" aria-label="Decrease strokes" disabled={hole.score === null || hole.score <= 1} onClick={() => record({ score: hole.score === null ? null : Math.max(1, hole.score - 1) })}>−</button>
-              <input type="number" min="1" max="20" inputMode="numeric" aria-label="Strokes on this Hole" value={hole.score ?? ""} onChange={(event) => record({ score: event.target.value === "" ? null : Number(event.target.value) })} />
-              <button type="button" className="stepper-button" aria-label="Increase strokes" disabled={hole.score === null || hole.score >= 20} onClick={() => record({ score: hole.score === null ? null : Math.min(20, hole.score + 1) })}>+</button>
-            </div>
-            {par !== null && <div className="stroke-shortcuts" role="group" aria-label="Set strokes relative to par">
-              {([[-2, "Eagle"], [-1, "Birdie"], [0, "Par"], [1, "Bogey"], [2, "Double"]] as const).map(([offset, label]) =>
-                <button key={label} type="button" className="segment" aria-pressed={hole.score === par + offset} onClick={() => record({ score: par + offset })}><strong>{par + offset}</strong><span>{label}</span></button>)}
-            </div>}
-          </div>
-          <div className="hole-entry__secondary">
-            <div className="putt-entry">
-              <NumberEntry label="Putts" value={hole.putts} min={0} max={8} error={tooManyPutts(hole) ? "Putts exceed strokes." : undefined} onChange={(value) => record({ putts: value })} />
-              <div className="putt-shortcuts" role="group" aria-label="Set putt count">
-                {[0, 1, 2, 3].map((count) => <button key={count} type="button" className="segment" aria-label={`Set ${count} putts`} aria-pressed={hole.putts === count} onClick={() => record({ putts: count })}>{count}</button>)}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {!isTournament && (
-          <>
-            <div className="hole-entry__details">
-              {(hole.par === 4 || hole.par === 5) && (
-                <div className="entry-field">
-                  <span className="field__label">Fairway</span>
-                  <div className="segmented-control" role="group" aria-label="Fairway result">
-                    <button type="button" aria-pressed={hole.fairway === "hit"} className={hole.fairway === "hit" ? "segment is-selected" : "segment"} onClick={() => record({ fairway: "hit" })}>Hit</button>
-                    <button type="button" aria-pressed={hole.fairway !== null && hole.fairway !== "hit"} className={hole.fairway !== null && hole.fairway !== "hit" ? "segment is-selected" : "segment"} onClick={() => record({ fairway: "other" })}>Missed</button>
-                    <button type="button" aria-pressed={hole.fairway === null} className={hole.fairway === null ? "segment segment--quiet is-selected" : "segment segment--quiet"} onClick={() => record({ fairway: null })}>Unset</button>
-                  </div>
-                  {hole.fairway !== null && hole.fairway !== "hit" && (
-                    <select aria-label="Fairway miss direction" value={hole.fairway === "other" ? "other" : hole.fairway} onChange={(event) => record({ fairway: event.target.value as FairwayResult })}>
-                      <option value="other">Direction not entered</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option>
-                    </select>
-                  )}
-                </div>
-              )}
-              <div className="entry-field">
-                <span className="field__label">Green in Regulation</span>
-                <div className="segmented-control" role="group" aria-label="Green in Regulation">
-                  <button type="button" aria-pressed={hole.greenInRegulation === true} className={hole.greenInRegulation === true ? "segment is-selected" : "segment"} onClick={() => record({ greenInRegulation: true })}>Yes</button>
-                  <button type="button" aria-pressed={hole.greenInRegulation === false} className={hole.greenInRegulation === false ? "segment is-selected" : "segment"} onClick={() => record({ greenInRegulation: false })}>No</button>
-                  <button type="button" aria-pressed={hole.greenInRegulation === null} className={hole.greenInRegulation === null ? "segment segment--quiet is-selected" : "segment segment--quiet"} onClick={() => record({ greenInRegulation: null, approachMiss: null })}>Unset</button>
-                </div>
-              </div>
-              {hole.greenInRegulation === false && (
-                <label className="field">
-                  <span>Approach miss</span>
-                  <select aria-label="Approach miss direction" value={hole.approachMiss ?? ""} onChange={(event) => record({ approachMiss: (event.target.value || null) as MissDirection })}>
-                    <option value="">Not entered</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option><option value="other">Other</option>
-                  </select>
-                </label>
-              )}
-            </div>
-            {round.templateFields.length > 0 && (
-              <details className="custom-stats" open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
-                <summary>Custom stats <span>{round.templateName}</span></summary>
-                <div className="custom-stats__grid">
-                  {round.templateFields.map((field) => (
-                    <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]} onChange={(value) => record({ customValues: { ...hole.customValues, [field.id]: value } })} />
-                  ))}
-                </div>
-              </details>
-            )}
-            <details className="hole-more">
-              <summary>Penalties and Note</summary>
-              <NumberEntry label="Penalties" value={hole.penalties} min={0} max={9} onChange={(value) => record({ penalties: value })} />
-              <label className="field hole-note-field">
-                <span>Hole Note</span>
-                <input type="text" maxLength={180} value={hole.note} onChange={(event) => record({ note: event.target.value })} />
-              </label>
-            </details>
-          </>
-        )}
-
-        <div className="hole-entry__actions">
-          <button type="button" className="button button--quiet" onClick={undo} disabled={!undoState}>Undo Last Change</button>
-          <button type="button" className="button button--secondary" onClick={() => setSelectedHole((current) => Math.min(round.holes.length - 1, current + 1))} disabled={selectedHole === round.holes.length - 1}>Next Hole</button>
-        </div>
-      </section>}
-
-      {round.status !== "complete" && scorecard}
-
-      <section className="round-review">
-        <div className="round-review__meta">
-          <div>
-            <h2>Round Details</h2>
-          </div>
-          <label className="field round-review__classification">
-            <span>Classification</span>
-            <select value={round.classification} onChange={(event) => void setClassification(event.target.value as RoundClassification)}>
-              <option value="casual">Casual</option><option value="competitive">Competitive</option><option value="tournament">Tournament</option>
-            </select>
-          </label>
-        </div>
-        <p className="round-review__saved">{playedHoles} of {round.holeCount} holes recorded</p>
-        {round.status === "in-progress" ? (
-          <div className="round-review__actions">
-            <button type="button" className="button button--primary" onClick={() => void finish()} disabled={playedHoles === 0}>Finish Round</button>
-          </div>
-        ) : (
-          <p className="round-review__saved">Finished {round.completedAt ? formatDate(round.completedAt) : ""}</p>
-        )}
-        <label className="field round-notes">
-          <span>Round Notes</span>
-          <textarea
-            rows={3}
-            maxLength={2000}
-            value={round.notes}
-            onChange={(event) => {
-              const notes = event.target.value;
-              setRound((current) => ({ ...current, notes }));
-              save(() => updateRoundDetails(round.id, { notes }));
-            }}
-          />
-        </label>
-        {!isTournament && <div className="round-review__summary-row"><span>Total entered strokes</span><strong>{totalScore || "—"}</strong><span>Average per scored hole</span><strong>{formatNumber(scoring.average)}</strong></div>}
-      </section>
-    </div>
-  );
+function FinishScore({ score }: { score: number }) {
+  const [value, setValue] = useState(score);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / 360);
+      setValue(Math.round(score - Math.min(12, score) * (1 - progress) ** 2));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [score]);
+  return <span aria-label={String(score)}>{value}</span>;
 }
