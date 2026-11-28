@@ -46,7 +46,6 @@
 .play-recorder__hole { display: flex; align-items: center; justify-content: space-between; padding-block: var(--space-2) var(--space-3); gap: var(--space-2); }
 .play-recorder__hole h2 { font-size: clamp(2rem, 7vw, 3rem); line-height: 1.05; color: var(--ink); font-weight: 650; letter-spacing: -.05em; }
 .play-recorder__hole p { margin-top: var(--space-1); }
-.play-recorder__hole-nav { display: flex; gap: var(--space-1); }
 .play-recorder__previous svg, .play-sheet__mobile-nav button:first-child svg { transform: scaleX(-1); }
 .play-recorder__fields { display: grid; gap: var(--space-5); padding-bottom: var(--space-3); }
 .play-recorder__stroke { display: grid; grid-template-columns: minmax(94px, .93fr) minmax(0, 2.07fr); gap: var(--space-3); min-width: 0; }
@@ -85,12 +84,8 @@
 .play-recorder__putt-other input { width: 100%; min-height: 44px; min-width: 0; padding: 0; text-align: center; font-size: 1rem; }
 .play-recorder__putt-other input::placeholder { color: var(--ink-secondary); opacity: 1; }
 .play-recorder__field-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1); }
-.play-recorder :is(.play-recorder__field-heading, .play-recorder__field) > strong { font-size: var(--text-label); font-weight: 650; }
-.play-recorder__putts, .play-recorder__field { display: grid; gap: var(--space-1); }
-.play-recorder__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); padding-block-start: var(--space-2); border-top: 1px solid var(--line); }
-.play-recorder__choices { display: flex; gap: var(--space-1); }
-.play-recorder__choices .segment { flex: 1; min-height: 44px; padding-inline: var(--space-1); }
-.play-recorder__stats :is(input, select) { font-size: 1rem; min-height: 44px; min-width: 0; }
+.play-recorder__field-heading > strong { font-size: var(--text-label); font-weight: 650; }
+.play-recorder__putts { display: grid; gap: var(--space-1); }
 .play-recorder__inspector { grid-area: holes; min-width: 0; }
 .play-recorder__inspector-header { display: none; }
 .play-recorder__live-card { display: none; }
@@ -256,12 +251,11 @@
 .play-review__overview .viz-signature__control { width: min(100%, 234px); margin-inline: auto; }
 .play-card { min-width: 0; }
 .play-review__body { padding-block: var(--space-3); }
-.play-card__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.play-card__bar h2, .play-review__inspector h2 { font-size: 1.125rem; font-weight: 650; }
-.play-card__bar select { min-height: 44px; font-size: 1rem; max-width: min(48vw, 220px); }
+.play-card__heading, .play-review__inspector h2 { font-size: 1.125rem; font-weight: 650; }
 .play-card__nines:not(:empty) { margin-top: var(--space-2); }
 .play-card__nines .segmented-control { display: grid; grid-template-columns: 1fr 1fr; }
 .play-card__nines .segment { min-height: 44px; padding-inline: var(--space-2); }
+.play-review .play-card__nines .segment[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 650; }
 .play-card__nine { margin-block-start: var(--space-2); }
 .play-card__nine[data-visible="false"] { display: none; }
 .play-card__nine h3 { font-size: var(--text-label); color: var(--ink-secondary); font-weight: 550; padding-block: var(--space-1) var(--space-2); }
@@ -290,10 +284,15 @@
 .play-review__inspector dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
 .play-review__inspector dt { flex-shrink: 0; max-width: 60%; color: var(--ink-secondary); font-size: var(--text-label); overflow-wrap: anywhere; }
 .play-review__inspector dd { min-width: 0; text-align: right; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
-.play-review__footer { display: flex; gap: var(--space-2); border-top: 1px solid var(--line); }
+.play-review__more { border: 1px solid var(--line); }
+.play-review__more > :is(summary, label) { justify-content: space-between; }
+.play-review__more summary { cursor: pointer; }
+.play-review__more[open] > summary svg { transform: rotate(90deg); }
+.play-review__more select { min-height: 44px; font-size: 1rem; max-width: min(42vw, 220px); }
 @media (min-width: 720px) {
   .play-review { padding-inline: var(--space-6); }
-  .play-review__overview { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); padding: 0 var(--space-3) 0 0; gap: var(--space-5); }
+  .play-review__overview { padding: 0 var(--space-3) 0 0; gap: var(--space-5); }
+  .play-review--completion .play-review__overview { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); }
   .play-review__overview .viz-signature { justify-self: end; }
   .play-review__overview .viz-signature__control { width: 100%; }
   .play-review__result > div { padding-left: var(--space-2); }

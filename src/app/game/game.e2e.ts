@@ -89,7 +89,7 @@ test("filters rounds, scrubs to a source, and connects an annotation to the char
   await page.getByRole("dialog", { name: "Entry type" }).getByRole("button", { name: "Notes" }).click();
   await expect(page.getByRole("button", { name: /Practice the low flight/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Commit to the landing spot/ })).not.toBeVisible();
-  await page.getByRole("link", { name: "Trends", exact: true }).click();
+  await page.getByRole("link", { name: /^Scoring trend\b/ }).click();
   await chart.press("Home");
   await page.getByRole("link", { name: "Practice the low flight" }).click();
   const note = page.getByRole("dialog", { name: "Practice the low flight" });
@@ -112,7 +112,7 @@ test("exposes measured breakdowns and opens a practice result from its source", 
   await expect(source).toContainText("Quiet hands on the longer putts.");
   await expect(source).toContainText("Success · 6 ft");
   await source.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("link", { name: "Trends", exact: true }).click();
+  await page.getByRole("link", { name: /^Scoring trend\b/ }).click();
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByText("Detailed breakdowns", { exact: true }).click();
   await page.getByRole("button", { name: "Train this focus" }).click();

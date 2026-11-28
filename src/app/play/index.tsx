@@ -553,13 +553,7 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
           if (next !== undefined) selectHole(next);
           else if (round.status === "complete") void close();
           else void finish();
-        }}>
-        {sheet !== "More" && <>
-          {round.templateId !== "essential" && <NumberEntry label="Penalties" value={hole.penalties} min={0} max={99} onChange={(penalties) => record({ penalties })} />}
-          {round.templateFields.map((field) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]}
-            onChange={(value) => record({ customValues: { ...latest.current.holes[selectedHole].customValues, [field.id]: value } })} />)}
-        </>}
-      </HoleEntry>
+        }} />
     </Fullscreen>}
     {mode === "table" && <Spreadsheet round={round} order={order} selected={selectedHole} tournament={isTournament} status={syncState} canUndo={!!undoState} blocked={blocked}
       onRecord={record} onSelect={selectHole} onBatch={apply} onRetry={() => void drain()} onClose={() => void close()} onHoleMode={() => switchEntryMode("hole")}
@@ -577,6 +571,9 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
         {!isTournament && <>
           <NumberEntry label="Penalties" value={hole.penalties} min={0} max={99} onChange={(penalties) => record({ penalties })} />
           {(hole.par === 4 || hole.par === 5) && <label className="field"><span>Fairway direction</span><select aria-label="Fairway miss direction" value={hole.fairway ?? ""} onChange={(event) => record({ fairway: (event.target.value || null) as FairwayResult })}><option value="">Not entered</option><option value="hit">Hit</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option><option value="other">Other</option></select></label>}
+          <div className="field"><span>Green in regulation</span><div className="segmented-control" role="group" aria-label="Green in Regulation">
+            {[true, false].map((value) => <Tile key={String(value)} selected={hole.greenInRegulation === value} onClick={() => record({ greenInRegulation: hole.greenInRegulation === value ? null : value, approachMiss: null })}>{value ? "Yes" : "No"}</Tile>)}
+          </div></div>
           {hole.greenInRegulation === false && <label className="field"><span>Approach miss</span><select aria-label="Approach miss direction" value={hole.approachMiss ?? ""} onChange={(event) => record({ approachMiss: (event.target.value || null) as MissDirection })}><option value="">Not entered</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option><option value="other">Other</option></select></label>}
           {round.templateFields.map((field) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]} onChange={(value) => record({ customValues: { ...hole.customValues, [field.id]: value } })} />)}
           <label className="field"><span>Hole note</span><textarea rows={3} maxLength={180} value={hole.note} onChange={(event) => record({ note: event.target.value })} /></label>

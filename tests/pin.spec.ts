@@ -39,6 +39,8 @@ test("records a partial round, keeps zero and false, and shows it in History", a
   await page.getByRole("link", { name: "History", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search History" }).fill("pine");
   await button(page, /Pine Ridge/).click();
+  await expect(button(page, "Edit holes")).toBeHidden();
+  await page.locator("summary").filter({ hasText: /^More$/ }).click();
   await button(page, "Edit holes").click();
   await button(page, "Spreadsheet").click();
   await expect(page.getByRole("spinbutton", { name: "Hole 1 putts", exact: true })).toHaveValue("0");
@@ -135,6 +137,7 @@ test("spreadsheet keeps distraction-free tournament controls hidden after switch
   await spreadsheet.getByRole("button", { name: "Finish round" }).click();
   await button(page, "Done").click();
   await expect(page.getByRole("heading", { name: "Distraction-Free Links", exact: true })).toBeVisible();
+  await page.locator("summary").filter({ hasText: /^More$/ }).click();
   await button(page, "Edit holes").click();
   await page.getByRole("dialog", { name: "Edit holes" }).getByRole("button", { name: "Spreadsheet" }).click();
   await expect(extraColumns).toHaveCount(3);
@@ -176,7 +179,9 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await focus.getByRole("button", { name: "Reset demo" }).click();
   await expect(focus.getByRole("button", { name: "Generate practice session" })).toBeVisible();
   await page.getByRole("link", { name: "Try the demo" }).click();
-  await page.getByRole("link", { name: "Sample trends" }).click();
+  const sampleTrend = page.getByRole("link", { name: /^Scoring trend\b/ });
+  await expect(sampleTrend.getByRole("img", { name: "Recent scoring history" })).toBeVisible();
+  await sampleTrend.click();
   await button(page, "All").click();
   await expect(page.getByText(new RegExp(`^Avg\\. (to par|strokes) per 18 · ${DEMO_ROUNDS.length} rounds$`))).toBeVisible();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(DEMO_ROUNDS.length);
@@ -212,7 +217,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(page.locator(".instrument-footer")).toContainText("Hole 10");
   await button(page, "Putts").click();
   await expect(button(page, /Hole 10, Putts/)).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Sample trends", exact: true }).click();
+  await page.getByRole("link", { name: /^Scoring trend\b/ }).click();
   await expect(page.getByRole("combobox", { name: "Chart Metric", exact: true })).toHaveCount(0);
   await openMetrics(page);
   await button(page, "Putts / hole").click();
@@ -308,7 +313,10 @@ test("Game compares equivalent scoring windows and does not render stat tiles", 
   await button(page, "Import Rounds").click();
   await expect(page.getByText("Imported 10 rounds; skipped 0 duplicates.")).toBeVisible();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "History", exact: true }).click();
-  await page.getByRole("link", { name: "Trends", exact: true }).click();
+  const trend = page.getByRole("link", { name: /^Scoring trend\b/ });
+  await expect(trend).toContainText("To par per 18");
+  await expect(trend.getByRole("img", { name: "Recent scoring history" })).toBeVisible();
+  await trend.click();
   await expect(page.getByText("Avg. to par per 18 · 10 rounds")).toBeVisible();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(10);
   const smoothedPath = await page.locator(".chart-line").getAttribute("d");
@@ -337,7 +345,10 @@ test("keeps Game filters when returning from a source scorecard", async ({ page 
   await page.getByRole("button", { name: "Import Rounds" }).click();
   await expect(page.getByText("Imported 1 rounds; skipped 0 duplicates.")).toBeVisible();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "History", exact: true }).click();
-  await page.getByRole("link", { name: "Trends", exact: true }).click();
+  const trend = page.getByRole("link", { name: /^Scoring trend\b/ });
+  await expect(trend).toContainText("1 scored");
+  await expect(trend.getByRole("img")).toHaveCount(0);
+  await trend.click();
   const metric = page.getByRole("heading", { name: "Putts / hole" });
   const range = page.getByRole("button", { name: "5 rounds", exact: true });
   await page.getByRole("button", { name: "Filters", exact: true }).click();
@@ -443,14 +454,16 @@ test("round completion distinguishes an albatross from an eagle", async ({ page 
 test("short landscape Record scrolls its controls without covering Next hole", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await startRound(page, "Landscape Links");
-  const main = page.locator(".pin-instrument__main");
   const next = button(page, "Next hole");
   const footerTop = (await next.boundingBox())!.y;
-  expect(await main.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-  const gir = page.getByRole("group", { name: "Green in Regulation" });
+  await expect(page.getByRole("group", { name: "Green in Regulation" })).toBeHidden();
+  await button(page, "More").click();
+  const more = page.getByRole("dialog", { name: "More" });
+  const gir = more.getByRole("group", { name: "Green in Regulation" });
   await gir.scrollIntoViewIfNeeded();
-  const bounds = (await gir.boundingBox())!;
-  expect(bounds.y + bounds.height).toBeLessThanOrEqual(footerTop);
+  await gir.getByRole("button", { name: "No" }).click();
+  await expect(more.getByRole("combobox", { name: "Approach miss direction" })).toBeVisible();
+  await more.getByRole("button", { name: "Close dialog" }).click();
   expect((await next.boundingBox())!.y).toBe(footerTop);
   await next.click();
   await expect(page.locator(".pin-hole-label")).toContainText("Hole 2");
@@ -576,6 +589,7 @@ test("template changes do not rename historical statistics", async ({ page }) =>
   await page.getByRole("dialog", { name: "Templates", exact: true }).getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("link", { name: "History", exact: true }).click();
   await button(page, /Historical Course/).click();
+  await page.locator("summary").filter({ hasText: /^More$/ }).click();
   await button(page, "Edit holes").click();
   await button(page, "Hole by hole").click();
   await button(page, "Go to hole 1, recorded").click();

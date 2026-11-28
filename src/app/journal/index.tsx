@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { ListFilter } from "lucide-react";
 import type { JournalEntry, JournalKind, PracticeSession, Round } from "../../domain/types";
 import { useJournalEntries, usePracticeSessions } from "../../data/hooks";
 import { createJournalEntry } from "../../data/journal";
@@ -9,7 +10,7 @@ import { Dialog, EmptyState, Icon, SignedScore, formatDate } from "../common";
 import { hidesUnfinishedTournamentStats } from "../../domain/round-privacy";
 import { GolfYear, PerformanceTimeline, RoundSignature } from "../viz";
 import { Skeleton } from "../ui/primitives";
-import { SampleChart } from "../game";
+import { ScoringTrendCard } from "../game";
 import { routeHref, useRoute } from "../shell/router";
 import "./journal.css";
 
@@ -93,19 +94,10 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
     } finally { setSaving(false); }
   }
 
-  const recent = rounds.filter((round) => round.status === "complete" && summarizePerformance([round]).scoring.recorded > 0)
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 5);
-  const firstScore = recent.length === 1 ? summarizePerformance(recent).scoring : undefined;
   return <div className="page-content journal-workspace">
     <div className="page-heading journal-heading"><h1>History</h1></div>
-    <section className="history-headline" aria-label="Scoring trend">
-      {recent.length > 1 ? <SampleChart rounds={recent} /> : <div className="history-headline__reading">
-        <h2>Scoring trend</h2>
-        {firstScore && <span><strong>{firstScore.total}</strong> strokes · {firstScore.recorded} scored</span>}
-      </div>}
-      <a className="pin-row" href={routeHref("history", { view: "trends" })}>Trends <Icon name="chevron" size={16} /></a>
-    </section>
-    <div className="history-timeline-heading"><h2>{view === "year" ? "Golf year" : "Timeline"}</h2><button className="button button--secondary" onClick={() => setLocalComposer(true)}><Icon name="plus" size={17} /> Add note</button></div>
+    <ScoringTrendCard rounds={rounds} href={routeHref("history", { view: "trends" })} />
+    <div className="history-timeline-heading"><h2>{view === "year" ? "Golf year" : "Timeline"}</h2><button type="button" className="icon-button" aria-label="Add note" onClick={() => setLocalComposer(true)}><Icon name="plus" size={19} /></button></div>
     {view === "timeline" && <PerformanceTimeline events={timeline.map((item) => ({
       key: `${item.kind}:${item.id}`, kind: item.kind, title: item.title, date: item.date,
       open: () => item.round ? onRound(item.round) : setSelected(item)
@@ -113,7 +105,7 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
     {view === "year" && <GolfYear rounds={rounds} sessions={sessions ?? []} />}
     {view === "entries" && <><div className="pin-journal-filters">
       <label className="pin-search"><Icon name="search" size={17} /><input name="journal-search" autoComplete="off" type="search" aria-label="Search History" placeholder="Search history…" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(8); }} /></label>
-      <button className="button button--secondary journal-kind" aria-label={`Entry type: ${kind === "all" ? "All entries" : kinds[kind as JournalKind]}`} onClick={() => setFilterMenu(true)}>{kind === "all" ? "All entries" : kinds[kind as JournalKind]}</button>
+      <button type="button" className="icon-button journal-kind" data-filtered={kind !== "all"} aria-label={`Entry type: ${kind === "all" ? "All entries" : kinds[kind as JournalKind]}`} onClick={() => setFilterMenu(true)}><ListFilter size={19} aria-hidden="true" /></button>
     </div>
     {items.length ? <div className="journal-list">{[...months].map(([month, monthEntries]) => <section className="journal-month" key={month}>
       <h2>{month}</h2>
@@ -122,8 +114,8 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
       !entries || !sessions ? <Skeleton label="Loading journal" /> :
       <EmptyState title={query || kind !== "all" ? "No matching entries" : "No entries yet"} />}
     </>}
-    <details className="pin-group">
-      <summary className="pin-row">More</summary>
+    <details className="pin-group journal-more">
+      <summary className="pin-row"><span>More</span><Icon name="chevron" size={16} /></summary>
       <div className="button-row" role="group" aria-label="History views">
         {([["entries", "Entries"], ["timeline", "Activity chart"], ["year", "Golf year"]] as const).map(([id, label]) =>
           <button className="button button--secondary" key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}

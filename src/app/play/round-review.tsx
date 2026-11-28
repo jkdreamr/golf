@@ -90,7 +90,7 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
         {complete && <p className="play-review__course">{round.courseName}</p>}
         <p>{round.teeName && `${round.teeName} · `}<time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time></p>
       </div>
-      <Button tone={complete ? "primary" : "secondary"} onClick={complete ? onBack : onEdit}>{complete ? "Done" : "Edit holes"}</Button>
+      {complete && <Button onClick={onBack}>Done</Button>}
     </header>
     <div className="play-review__overview">
       <section className="play-review__score" aria-label="Round summary">
@@ -105,11 +105,7 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
     </div>
     <div className="play-review__body">
       <section className="play-card" aria-label="Living scorecard">
-        <div className="play-card__bar"><h2>Scorecard</h2>
-          <label><span className="sr-only">Scorecard metric</span><select value={metricId} onChange={(event) => setMetric(event.target.value)}>
-            {allMetrics.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
-          </select></label>
-        </div>
+        <h2 className="play-card__heading">Scorecard</h2>
         <div className="play-card__nines">
           {sections.length > 1 && <Segmented label="Choose nine" options={sections.map(({ id, label }) => ({ id, label }))} value={currentNine} onChange={selectNine} />}
         </div>
@@ -147,16 +143,23 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
         <div><h2>Hole {hole.number}</h2><p>{[hole.par === null ? "Par unknown" : `Par ${hole.par}`, hole.yardage === null ? null : `${hole.yardage} yd`].filter(Boolean).join(" · ")}</p></div>
         {facts.length > 0 ? <dl>{facts.map(({ label, value }, index) => <div key={index}><dt>{label}</dt><dd>{typeof value === "boolean" ? value ? "Yes" : "No" : value}</dd></div>)}</dl>
           : <p>{hole.played ? "No measurements entered" : "Not entered"}</p>}
-        {hole.note && <p>{hole.note}</p>}
       </aside>
     </div>
-    {!complete && <footer className="play-review__footer">
-      <Button tone="quiet" onClick={onClassify}>{round.classification[0].toUpperCase() + round.classification.slice(1)}</Button>
-      <Button tone="quiet" onClick={onNotes}>Round notes</Button>
-    </footer>}
-    {!complete && <details className="play-review__signature">
-      <summary className="pin-row">Round signature</summary>
-      <RoundSignature round={round} selected={selected} onSelect={onSelect} />
-    </details>}
+    <details className="pin-group play-review__more">
+      <summary className="pin-row"><span>More</span><Icon name="chevron" size={16} /></summary>
+      <label className="pin-row"><span>Scorecard metric</span><select value={metricId} onChange={(event) => setMetric(event.target.value)}>
+        {allMetrics.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
+      </select></label>
+      {hole.note && <p className="pin-row">{hole.note}</p>}
+      {!complete && <>
+        <button type="button" className="pin-row" onClick={onEdit}>Edit holes</button>
+        <button type="button" className="pin-row" onClick={onNotes}>Round notes</button>
+        <button type="button" className="pin-row" onClick={onClassify}>{round.classification[0].toUpperCase() + round.classification.slice(1)}</button>
+        <details>
+          <summary className="pin-row">Round signature</summary>
+          <RoundSignature round={round} selected={selected} onSelect={onSelect} />
+        </details>
+      </>}
+    </details>
   </article>;
 }

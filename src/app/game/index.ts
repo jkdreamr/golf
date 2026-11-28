@@ -1,1 +1,1 @@
-export { SampleChart } from "./sample-chart";
+export { ScoringTrendCard } from "./sample-chart";

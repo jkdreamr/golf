@@ -76,6 +76,18 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   expect(png.suggestedFilename()).toBe("pin-cypress-point-signature.png");
   expect(await png.failure()).toBeNull();
   await button(page, "Done").click();
+  if (page.viewportSize()!.width < 760) {
+    const nines = page.getByRole("group", { name: "Choose nine" });
+    const front = nines.getByRole("button", { name: "Front nine" });
+    const back = nines.getByRole("button", { name: "Back nine" });
+    await expect(front).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: "Front nine", exact: true })).toBeVisible();
+    await back.click();
+    await expect(back).toHaveAttribute("aria-pressed", "true");
+    await expect(front).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("group", { name: "Back nine", exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Front nine", exact: true })).toBeHidden();
+  }
   await page.goto("/#record");
   await expect(roundButton(page)).toBeVisible();
   started = performance.now();
@@ -126,7 +138,11 @@ test("starts a back nine at the chosen hole and navigates the actual course labe
   await expect(recorded(page).getByRole("button", { name: /^Go to hole 1,/ })).toHaveCount(0);
   await button(page, "Set 4 strokes").click();
   await button(page, "Set 1 putts").click();
-  await recorded(page).getByRole("combobox", { name: "Approach club" }).selectOption("8i");
+  await expect(recorded(page).getByRole("combobox", { name: "Approach club" })).toBeHidden();
+  await button(page, "More").click();
+  const more = page.getByRole("dialog", { name: "More" });
+  await more.getByRole("combobox", { name: "Approach club" }).selectOption("8i");
+  await more.getByRole("button", { name: "Close dialog" }).click();
   const main = recorded(page).locator(".play-recorder__main");
   await main.dispatchEvent("pointerdown", { pointerType: "touch", clientX: 270, clientY: 170, bubbles: true });
   await main.dispatchEvent("pointerup", { pointerType: "touch", clientX: 110, clientY: 175, bubbles: true });
@@ -137,6 +153,7 @@ test("starts a back nine at the chosen hole and navigates the actual course labe
   await button(page, "More").click();
   await button(page, "Finish round").click();
   const complete = page.getByRole("dialog", { name: "Round complete" });
+  await complete.locator("summary").filter({ hasText: /^More$/ }).click();
   await complete.getByRole("combobox", { name: "Scorecard metric" }).selectOption({ label: "Approach club" });
   await expect(complete.getByRole("button", { name: "Hole 14, Approach club: 8i" })).toHaveAttribute("aria-pressed", "true");
   await expect(complete.getByRole("complementary", { name: "Selected hole" })).toContainText("8i");

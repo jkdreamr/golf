@@ -7,6 +7,7 @@ import type { Round } from "./domain/types";
 import { usePracticeSessions, useRounds } from "./data/hooks";
 import { seedDefaults } from "./data/templates";
 import { defaultGameFilters } from "./app/game/filters";
+import { ScoringTrendCard } from "./app/game";
 import { Dialog, EmptyState, Icon, ListRow } from "./app/common";
 import { Journal } from "./app/journal";
 import { RoundRecorder, RoundSetupDialog } from "./app/play";
@@ -144,8 +145,8 @@ function App() {
         <PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo filters={demoFilters} onFiltersChange={setDemoFilters} onStartRound={onStartRound} onInspectRound={setInspected} /> :
         <div className="page-content demo-workspace">
           <div className="page-heading"><h1>Demo</h1></div>
+          <ScoringTrendCard rounds={demoRounds} href={routeHref("demo", { view: "trends" })} />
           <div className="pin-group">
-            <a href={routeHref("demo", { view: "trends" })} className="pin-row">Sample trends</a>
             <a href="#play" className="pin-row">Play a round</a>
           </div>
           {demoRound && <details open={round ? true : undefined}><summary className="pin-row">Sample scorecard</summary><DemoScorecard key={demoRound.id} round={demoRound} /></details>}
