@@ -35,14 +35,14 @@ test.describe("Pin landing", () => {
     }
     const signature = page.locator(".yardage-signature path").first();
     const original = await signature.getAttribute("d");
-    await recorder.getByRole("button", { name: /^Go to hole 3,/ }).click();
-    await recorder.getByRole("button", { name: "Increase strokes" }).click();
+    await recorder.getByRole("button", { name: /^Go to hole 3,/ }).press("Enter");
+    await recorder.getByRole("button", { name: "Increase strokes" }).press("Enter");
     await expect(recorder.locator(".pin-hole-label")).toContainText("Hole 3");
     await expect(signature).not.toHaveAttribute("d", original!);
 
     const edited = await signature.getAttribute("d");
     await scrollStory(page, .18);
-    await page.getByRole("button", { name: "Add one stroke" }).click();
+    await page.getByRole("button", { name: "Add one stroke" }).press("Enter");
     await expect(signature).not.toHaveAttribute("d", edited!);
     await page.reload();
     await expect(signature).toHaveAttribute("d", original!);
@@ -135,6 +135,27 @@ test.describe("Pin landing", () => {
     await expect(page.getByRole("heading", { name: "Play the long game." })).toBeFocused();
     await page.getByRole("link", { name: "Open app" }).click();
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  });
+
+  test("keeps practice focus when the preview is used during a chapter jump", async ({ page }) => {
+    await page.locator("#chapter-practice").evaluate((practice: HTMLElement) => {
+      const generate = practice.querySelector<HTMLButtonElement>(".yardage-focus .yardage-primary")!;
+      const observer = new MutationObserver(() => {
+        if (practice.inert) return;
+        observer.disconnect();
+        generate.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        generate.click();
+      });
+      observer.observe(practice, { attributeFilter: ["inert"] });
+    });
+    const practiceLink = page.getByRole("link", { name: "Practice" });
+    await practiceLink.press("Enter");
+    const practice = page.getByRole("region", { name: "Interactive Focus preview" });
+    await expect(practice.getByRole("status")).toContainText("Attempt 1 of 10");
+    await page.evaluate(async () => {
+      for (let frame = 0; frame < 30; frame++) await new Promise(requestAnimationFrame);
+    });
+    await expect(practice.getByRole("heading", { name: "Up & down challenge" })).toBeFocused();
   });
 
   test("honors reduced motion and opens Install Pin with the keyboard", async ({ page }) => {

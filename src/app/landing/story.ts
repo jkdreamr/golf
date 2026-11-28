@@ -154,6 +154,10 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
       if (inView || pendingFocus >= 0) schedule();
     }
 
+    function cancelChapterFocus() {
+      pendingFocus = -1;
+    }
+
     const intersection = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
       schedule();
@@ -162,6 +166,7 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
     intersection.observe(track);
     [track, stage, ...faces].forEach((element) => resize.observe(element));
     window.addEventListener("scroll", onScroll, { passive: true });
+    stage.addEventListener("pointerdown", cancelChapterFocus, { capture: true, passive: true });
     staticMode.addEventListener("change", setMode);
 
     function go(index: number, instant = false) {
@@ -189,6 +194,7 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
       intersection.disconnect();
       resize.disconnect();
       window.removeEventListener("scroll", onScroll);
+      stage.removeEventListener("pointerdown", cancelChapterFocus, true);
       staticMode.removeEventListener("change", setMode);
     };
   }, [trackRef, stageRef]);
