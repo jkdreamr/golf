@@ -1,0 +1,47 @@
+course_id,canonical_name,lat,lon,country_code,admin1,city,holes,par,course_type,status
+08403cf2-fad0-4008-b73f-69ab1feaa842,Kingston Heath Golf Club,-37.9556468,145.0856913,AU,,,,,unknown,active
+bc7a3729-c6f3-4849-bdd8-ab0c0f4f7f1c,Moore Park Golf,-33.9001516,151.2187979,AU,,,,,unknown,active
+b98fe08f-f7c2-4774-87b9-afe561c0c085,Royal Melbourne Golf Club,-37.9695000,145.0310000,AU,,,,,unknown,active
+f4d019af-79d5-43b4-bfe5-61dfb4825d42,Olympic Golf Course,-23.0064611,-43.4057722,BR,,,,,unknown,active
+b0f27813-2206-45c0-ab31-4d06a34e6e5f,Cabot Links Golf Resort,46.2368220,-61.3047810,CA,,,,,resort,active
+965dbe4c-e3cf-4c31-bcd9-b9ba8cd39a2e,Glen Abbey,43.4522000,-79.7176000,CA,,,,,unknown,active
+9cb1503d-cd3e-4610-9e74-7abda164a500,St George's Golf & Country Club,43.6750000,-79.5310000,CA,,Etobicoke,,,unknown,active
+bff9a7df-70d8-4242-92fc-590cbd6144af,Hamburger Golfclub e. V. Falkenstein,53.5735523,9.7678385,DE,,,,,unknown,active
+4418f557-40e4-4188-8a7a-0af11d8abd00,Club de Golf Valderrama,36.2858333,-5.3338889,ES,,San Roque,,,unknown,active
+b642e200-7a46-4423-b26d-90317f33b4cd,Golf National,48.7505336,2.0867862,FR,,,,,unknown,active
+b42c3ff9-466d-41b9-9416-41fd4e4ef838,Ballybunion Golf Club,52.4961373,-9.6787076,GB,,,,,unknown,active
+704c7dbd-f0a4-4b47-8e40-73bad7b50e00,Dunluce Links,55.2027537,-6.6252608,GB,,Portrush,,,unknown,active
+423aefd5-10a8-42b6-a652-78f9a347b8e2,Old Course,52.9402163,-9.3516331,GB,,Lahinch,,,unknown,active
+09d1a1a2-6aa6-4b63-a7a9-a1bb56beaafe,Old Course,56.3514840,-2.8161470,GB,,St Andrews,,,unknown,active
+c33e6b64-099b-4aa1-b12c-59d8c449f7f3,Royal Birkdale Golf Club,53.6220000,-3.0330000,GB,,Southport,,,unknown,active
+c03250aa-4f95-4771-a0f4-b8a5183ae3b0,Royal County Down Golf Course,54.2188890,-5.8827780,GB,,,,,municipal,active
+1a3ad4ae-3049-4efb-9942-af88d12663e6,The Carnoustie Championship Course,56.4935515,-2.7271971,GB,,Carnoustie,,,unknown,active
+0ec56879-906a-4aee-8da5-0566cf1f31c5,Hirono Golf Club,34.7704190,135.0217640,JP,,,,,unknown,active
+bcda1b3e-635e-4996-b684-59ea969ec1cf,Jack Nicklaus Golf Club,37.3798460,126.6243903,JP,,인천광역시,,,unknown,active
+7d19a8be-60d9-45d0-92ed-fbc0b3ab8b38,Kasumigaseki Country Club,35.9013889,139.4044444,JP,,,,,unknown,active
+aab765e4-caa3-4a17-adf9-4c5801cbbcf1,Nine Bridges CC,33.3396590,126.4011075,JP,,,,,unknown,active
+486fa396-b32c-49bb-b4ab-004bfe1aa729,Cape Kidnappers Golf Course,-39.6538889,177.0419444,NZ,,,,,unknown,active
+81b14060-9db8-4ad0-b755-cd6a87a024e8,Falsterbo golfklubb,55.3855208,12.8189272,SE,,,,,unknown,active
+8eaeb8cb-1620-40d3-af5f-5cf87ec2d9b5,Augusta National Golf Club,33.5025000,-82.0200000,US,GA,Augusta,,,unknown,active
+09b99ba1-07bd-4a91-8f25-24b4c22ed9bf,Baylands Golf Links,37.4574075,-122.1189138,US,CA,Palo Alto,,,unknown,active
+3922eebb-10a3-416d-8f78-d25af420ccfb,Bethpage State Park Golf Courses,40.7463019,-73.4536230,US,,,,,unknown,active
+d8e23104-44e4-4bed-846f-70d748f31d8b,Capilano Golf & Country Club,49.3501255,-123.1251784,US,,,,,unknown,active
+010df13a-ae59-4273-9837-723a82518afe,Encanto Golf Course,33.4765844,-112.0921617,US,AZ,Phoenix,,,unknown,active
+10fa9379-ac1f-4765-81b6-a6c9a841e139,Jackson Park Golf Course,41.7766131,-87.5765540,US,IL,Chicago,,,unknown,active
+f684a65b-8c7d-4d72-b561-2d8dfbc97b32,Pebble Beach Golf Course,36.5646250,-121.9374080,US,CA,Pebble Beach,,,unknown,active
+698c6711-6032-4faf-8c29-1346cc39139b,Pinehurst No. 2,35.1917072,-79.4607309,US,,,,,unknown,active
+d91b07d1-8420-4c03-b2d3-1fcaea205fc3,Rancho Park Golf Course,34.0431000,-118.4120000,US,,,,,unknown,active
+75bd8c36-ddab-4bd6-a42e-52b455ea47e5,Sharp Park Golf Course,37.6255150,-122.4860093,US,CA,San Francisco,,,unknown,active
+be480e87-3b5d-40e7-8242-346eea791814,Swope Memorial Golf Course,38.9988071,-94.5131265,US,,Kansas City,,,unknown,active
+a132900e-d1bf-4172-8bab-1686ab7fac72,TPC Harding Park,37.7240000,-122.4930000,US,CA,San Francisco,,,unknown,active
+7959582d-bbc1-46af-952e-aebca71722dd,TPC Sawgrass,30.1967000,-81.3936000,US,,Ponte Vedra Beach,,,unknown,active
+951e5c6c-489d-4a9a-a110-7e08d89c3503,Torrey Pines South Course,32.8971363,-117.2476470,US,CA,La Jolla,,,unknown,active
+a2007eb4-bf6d-4638-b6b0-917b91b3b65c,Van Cortlandt Golf Course,40.8981936,-73.8875500,US,,,,,unknown,active
+838917ce-f701-47ec-b17e-a2777bb838fd,Whistling Straits,43.8510000,-87.7350000,US,WI,Sheboygan,,,unknown,active
+92598f8c-2361-45f3-b65c-e7e02a440714,Casa De Campo - Teeth of the Dog,18.4087984,-68.9349859,XX,,,,,unknown,active
+1dd86732-857b-419b-8a8c-6e526e6b1218,Club de Golf Chapultepec,19.4347593,-99.2383626,XX,,Naucalpan de Juárez,,,unknown,active
+1825fffb-d9d1-4aff-919d-f5b66a3ef44d,Jockey Club Argentino,-34.4880197,-58.5300258,XX,,,,,unknown,active
+32385d16-85d0-47bb-91b9-7803c5cce8c1,Kennemer Golf & Country Club,52.3728912,4.5575437,XX,,,,,unknown,active
+397a2014-d63a-440b-bd06-dc2b45150223,Championship Course,-25.4443406,31.5362025,ZA,,,,,unknown,active
+a1d5887c-2aa5-4647-bd69-952cd416870c,Durban Country Club Golf Course,-29.8202778,31.0344444,ZA,,,,,unknown,active
+a9515e5b-0f3c-4250-a981-b925c6906e9e,The Links at Fancourt,-33.9660350,22.4208485,ZA,,,,,unknown,active

@@ -1,0 +1,2096 @@
+[
+  {
+    "width": 390,
+    "webkit": "27.2",
+    "tasks": {
+      "01-start-round": {
+        "start": "Home with saved course and recorded history",
+        "end": "Maple Brook live recorder, untouched hole 1, White tee, par 4 / 365 yd",
+        "elapsedMs": 483,
+        "fromFirstInputMs": 447,
+        "pointerActions": 2,
+        "pointerTypes": [
+          "touch"
+        ],
+        "clickEvents": 2,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 36,
+            "pointerType": "touch",
+            "target": "Record a round"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 37,
+            "pointerType": "touch",
+            "target": "Record a round"
+          },
+          {
+            "type": "click",
+            "atMs": 38,
+            "pointerType": "mouse",
+            "target": "Record a round"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 357,
+            "pointerType": "touch",
+            "target": "Quick start Maple Brook Golf Club"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 358,
+            "pointerType": "touch",
+            "target": "Quick start Maple Brook Golf Club"
+          },
+          {
+            "type": "click",
+            "atMs": 358,
+            "pointerType": "mouse",
+            "target": "Quick start Maple Brook Golf Club"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Home → Record a round",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 36,
+                "pointerType": "touch",
+                "target": "Record a round"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 37,
+                "pointerType": "touch",
+                "target": "Record a round"
+              },
+              {
+                "type": "click",
+                "atMs": 38,
+                "pointerType": "mouse",
+                "target": "Record a round"
+              }
+            ]
+          },
+          {
+            "action": "Quick start Maple Brook Golf Club",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 357,
+                "pointerType": "touch",
+                "target": "Quick start Maple Brook Golf Club"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 358,
+                "pointerType": "touch",
+                "target": "Quick start Maple Brook Golf Club"
+              },
+              {
+                "type": "click",
+                "atMs": 358,
+                "pointerType": "mouse",
+                "target": "Quick start Maple Brook Golf Club"
+              }
+            ]
+          }
+        ]
+      },
+      "02-essential-hole": {
+        "start": "Untouched par-4 Hole 1, Essential template",
+        "end": "Hole 2 displayed, Hole 1 score and putts recorded and save queue drained",
+        "elapsedMs": 177,
+        "fromFirstInputMs": 141,
+        "pointerActions": 3,
+        "pointerTypes": [
+          "touch"
+        ],
+        "clickEvents": 3,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 36,
+            "pointerType": "touch",
+            "target": "Set 5 strokes"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 37,
+            "pointerType": "touch",
+            "target": "Set 5 strokes"
+          },
+          {
+            "type": "click",
+            "atMs": 38,
+            "pointerType": "mouse",
+            "target": "Set 5 strokes"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 86,
+            "pointerType": "touch",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 87,
+            "pointerType": "touch",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "click",
+            "atMs": 88,
+            "pointerType": "mouse",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 135,
+            "pointerType": "touch",
+            "target": "Next hole"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 136,
+            "pointerType": "touch",
+            "target": "Next hole"
+          },
+          {
+            "type": "click",
+            "atMs": 137,
+            "pointerType": "mouse",
+            "target": "Next hole"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Set 5 strokes",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 36,
+                "pointerType": "touch",
+                "target": "Set 5 strokes"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 37,
+                "pointerType": "touch",
+                "target": "Set 5 strokes"
+              },
+              {
+                "type": "click",
+                "atMs": 38,
+                "pointerType": "mouse",
+                "target": "Set 5 strokes"
+              }
+            ]
+          },
+          {
+            "action": "Set 2 putts",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 86,
+                "pointerType": "touch",
+                "target": "Set 2 putts"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 87,
+                "pointerType": "touch",
+                "target": "Set 2 putts"
+              },
+              {
+                "type": "click",
+                "atMs": 88,
+                "pointerType": "mouse",
+                "target": "Set 2 putts"
+              }
+            ]
+          },
+          {
+            "action": "Next hole",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 135,
+                "pointerType": "touch",
+                "target": "Next hole"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 136,
+                "pointerType": "touch",
+                "target": "Next hole"
+              },
+              {
+                "type": "click",
+                "atMs": 137,
+                "pointerType": "mouse",
+                "target": "Next hole"
+              }
+            ]
+          }
+        ]
+      },
+      "02b-essential-plus-extras": {
+        "start": "Untouched par-4 Hole 2, Essential template",
+        "end": "Hole 3 displayed; Hole 2 with score, putts, FIR and GIR; save queue drained",
+        "elapsedMs": 273,
+        "fromFirstInputMs": 235,
+        "pointerActions": 5,
+        "pointerTypes": [
+          "touch"
+        ],
+        "clickEvents": 5,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 38,
+            "pointerType": "touch",
+            "target": "Set 4 strokes"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 39,
+            "pointerType": "touch",
+            "target": "Set 4 strokes"
+          },
+          {
+            "type": "click",
+            "atMs": 40,
+            "pointerType": "mouse",
+            "target": "Set 4 strokes"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 87,
+            "pointerType": "touch",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 88,
+            "pointerType": "touch",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "click",
+            "atMs": 89,
+            "pointerType": "mouse",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 135,
+            "pointerType": "touch",
+            "target": "Hit"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 136,
+            "pointerType": "touch",
+            "target": "Hit"
+          },
+          {
+            "type": "click",
+            "atMs": 136,
+            "pointerType": "mouse",
+            "target": "Hit"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 185,
+            "pointerType": "touch",
+            "target": "Yes"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 185,
+            "pointerType": "touch",
+            "target": "Yes"
+          },
+          {
+            "type": "click",
+            "atMs": 186,
+            "pointerType": "mouse",
+            "target": "Yes"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 230,
+            "pointerType": "touch",
+            "target": "Next hole"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 231,
+            "pointerType": "touch",
+            "target": "Next hole"
+          },
+          {
+            "type": "click",
+            "atMs": 231,
+            "pointerType": "mouse",
+            "target": "Next hole"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Set 4 strokes",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 38,
+                "pointerType": "touch",
+                "target": "Set 4 strokes"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 39,
+                "pointerType": "touch",
+                "target": "Set 4 strokes"
+              },
+              {
+                "type": "click",
+                "atMs": 40,
+                "pointerType": "mouse",
+                "target": "Set 4 strokes"
+              }
+            ]
+          },
+          {
+            "action": "Set 2 putts",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 87,
+                "pointerType": "touch",
+                "target": "Set 2 putts"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 88,
+                "pointerType": "touch",
+                "target": "Set 2 putts"
+              },
+              {
+                "type": "click",
+                "atMs": 89,
+                "pointerType": "mouse",
+                "target": "Set 2 putts"
+              }
+            ]
+          },
+          {
+            "action": "Fairway Hit",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 135,
+                "pointerType": "touch",
+                "target": "Hit"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 136,
+                "pointerType": "touch",
+                "target": "Hit"
+              },
+              {
+                "type": "click",
+                "atMs": 136,
+                "pointerType": "mouse",
+                "target": "Hit"
+              }
+            ]
+          },
+          {
+            "action": "GIR Yes",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 185,
+                "pointerType": "touch",
+                "target": "Yes"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 185,
+                "pointerType": "touch",
+                "target": "Yes"
+              },
+              {
+                "type": "click",
+                "atMs": 186,
+                "pointerType": "mouse",
+                "target": "Yes"
+              }
+            ]
+          },
+          {
+            "action": "Next hole",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 230,
+                "pointerType": "touch",
+                "target": "Next hole"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 231,
+                "pointerType": "touch",
+                "target": "Next hole"
+              },
+              {
+                "type": "click",
+                "atMs": 231,
+                "pointerType": "mouse",
+                "target": "Next hole"
+              }
+            ]
+          }
+        ]
+      },
+      "03-finish-round": {
+        "start": "Hole 9 recorded; all nine holes recorded; Finish round enabled",
+        "end": "Round complete with the intended course, nine holes and 38 strokes",
+        "elapsedMs": 97,
+        "fromFirstInputMs": 59,
+        "pointerActions": 1,
+        "pointerTypes": [
+          "touch"
+        ],
+        "clickEvents": 1,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 38,
+            "pointerType": "touch",
+            "target": "Finish round"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 38,
+            "pointerType": "touch",
+            "target": "Finish round"
+          },
+          {
+            "type": "click",
+            "atMs": 39,
+            "pointerType": "mouse",
+            "target": "Finish round"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Finish round",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 38,
+                "pointerType": "touch",
+                "target": "Finish round"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 38,
+                "pointerType": "touch",
+                "target": "Finish round"
+              },
+              {
+                "type": "click",
+                "atMs": 39,
+                "pointerType": "mouse",
+                "target": "Finish round"
+              }
+            ]
+          }
+        ]
+      },
+      "04-start-practice": {
+        "start": "Practice routine library (Putting ladder ready)",
+        "end": "Putting ladder runner with Made/Missed actions, attempt zero",
+        "elapsedMs": 142,
+        "fromFirstInputMs": 107,
+        "pointerActions": 2,
+        "pointerTypes": [
+          "touch"
+        ],
+        "clickEvents": 2,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 35,
+            "pointerType": "touch",
+            "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 36,
+            "pointerType": "touch",
+            "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+          },
+          {
+            "type": "click",
+            "atMs": 37,
+            "pointerType": "mouse",
+            "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 85,
+            "pointerType": "touch",
+            "target": "Start"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 85,
+            "pointerType": "touch",
+            "target": "Start"
+          },
+          {
+            "type": "click",
+            "atMs": 86,
+            "pointerType": "mouse",
+            "target": "Start"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Putting ladder routine",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 35,
+                "pointerType": "touch",
+                "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 36,
+                "pointerType": "touch",
+                "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+              },
+              {
+                "type": "click",
+                "atMs": 37,
+                "pointerType": "mouse",
+                "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+              }
+            ]
+          },
+          {
+            "action": "Start",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 85,
+                "pointerType": "touch",
+                "target": "Start"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 85,
+                "pointerType": "touch",
+                "target": "Start"
+              },
+              {
+                "type": "click",
+                "atMs": 86,
+                "pointerType": "mouse",
+                "target": "Start"
+              }
+            ]
+          }
+        ]
+      },
+      "05-find-past-round": {
+        "start": "Journal with three rounds, empty query",
+        "end": "Cedar Hollow Links April 12, 2025 scorecard, nine holes",
+        "elapsedMs": 145,
+        "fromFirstInputMs": 105,
+        "pointerActions": 2,
+        "pointerTypes": [
+          "touch"
+        ],
+        "clickEvents": 2,
+        "keys": [
+          "C",
+          "e",
+          "d",
+          "a",
+          "r"
+        ],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 40,
+            "pointerType": "touch",
+            "target": "Search History"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 41,
+            "pointerType": "touch",
+            "target": "Search History"
+          },
+          {
+            "type": "click",
+            "atMs": 43,
+            "pointerType": "mouse",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 51,
+            "key": "C",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 52,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 55,
+            "key": "C",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 56,
+            "key": "e",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 57,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 59,
+            "key": "e",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 60,
+            "key": "d",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 61,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 63,
+            "key": "d",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 64,
+            "key": "a",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 65,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 67,
+            "key": "a",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 68,
+            "key": "r",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 69,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 70,
+            "key": "r",
+            "target": "Search History"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 102,
+            "pointerType": "touch",
+            "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 103,
+            "pointerType": "touch",
+            "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+          },
+          {
+            "type": "click",
+            "atMs": 105,
+            "pointerType": "mouse",
+            "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Activate Search History",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 40,
+                "pointerType": "touch",
+                "target": "Search History"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 41,
+                "pointerType": "touch",
+                "target": "Search History"
+              },
+              {
+                "type": "click",
+                "atMs": 43,
+                "pointerType": "mouse",
+                "target": "Search History"
+              }
+            ]
+          },
+          {
+            "action": "Type Cedar (five keydowns)",
+            "events": [
+              {
+                "type": "keydown",
+                "atMs": 51,
+                "key": "C",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 52,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 55,
+                "key": "C",
+                "target": "Search History"
+              },
+              {
+                "type": "keydown",
+                "atMs": 56,
+                "key": "e",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 57,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 59,
+                "key": "e",
+                "target": "Search History"
+              },
+              {
+                "type": "keydown",
+                "atMs": 60,
+                "key": "d",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 61,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 63,
+                "key": "d",
+                "target": "Search History"
+              },
+              {
+                "type": "keydown",
+                "atMs": 64,
+                "key": "a",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 65,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 67,
+                "key": "a",
+                "target": "Search History"
+              },
+              {
+                "type": "keydown",
+                "atMs": 68,
+                "key": "r",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 69,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 70,
+                "key": "r",
+                "target": "Search History"
+              }
+            ]
+          },
+          {
+            "action": "Open Cedar Hollow Links result",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 102,
+                "pointerType": "touch",
+                "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 103,
+                "pointerType": "touch",
+                "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+              },
+              {
+                "type": "click",
+                "atMs": 105,
+                "pointerType": "mouse",
+                "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+              }
+            ]
+          }
+        ]
+      },
+      "06-change-setting": {
+        "start": "Settings with Appearance System (light system preference)",
+        "end": "Appearance Dark, DOM theme and local persisted preference match",
+        "elapsedMs": 370,
+        "fromFirstInputMs": 330,
+        "pointerActions": 2,
+        "pointerTypes": [
+          "touch"
+        ],
+        "clickEvents": 2,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 40,
+            "pointerType": "touch",
+            "target": "AppearanceSystem"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 41,
+            "pointerType": "touch",
+            "target": "AppearanceSystem"
+          },
+          {
+            "type": "click",
+            "atMs": 41,
+            "pointerType": "mouse",
+            "target": "AppearanceSystem"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 325,
+            "pointerType": "touch",
+            "target": "Dark"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 326,
+            "pointerType": "touch",
+            "target": "Dark"
+          },
+          {
+            "type": "click",
+            "atMs": 327,
+            "pointerType": "mouse",
+            "target": "Dark"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Appearance System",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 40,
+                "pointerType": "touch",
+                "target": "AppearanceSystem"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 41,
+                "pointerType": "touch",
+                "target": "AppearanceSystem"
+              },
+              {
+                "type": "click",
+                "atMs": 41,
+                "pointerType": "mouse",
+                "target": "AppearanceSystem"
+              }
+            ]
+          },
+          {
+            "action": "Dark",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 325,
+                "pointerType": "touch",
+                "target": "Dark"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 326,
+                "pointerType": "touch",
+                "target": "Dark"
+              },
+              {
+                "type": "click",
+                "atMs": 327,
+                "pointerType": "mouse",
+                "target": "Dark"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "exploration": [
+      {
+        "name": "Record menu → Practice; resume; batch entry; edit/delete attempt; finish; History",
+        "result": "passed"
+      },
+      {
+        "name": "Journal record picker → compose, filter and open note",
+        "result": "passed"
+      },
+      {
+        "name": "Record review: metric, signature download, classification, round notes, More and spreadsheet paste/undo",
+        "result": "passed"
+      },
+      {
+        "name": "Game filters, metric target and source scorecard",
+        "result": "passed"
+      },
+      {
+        "name": "Home Focus discovery, goal, rationale, recap and local Quick note draft",
+        "result": "passed"
+      },
+      {
+        "name": "Settings: Favorite persistence, Intelligence off, custom template, PDF, Storage, Install",
+        "result": "passed"
+      },
+      {
+        "name": "Data: CSV and XLSX exports; JSON backup download; CSV preview/import/dedup; restore removes import",
+        "result": "passed"
+      },
+      {
+        "name": "Tournament recorder hides stats and Focus pauses",
+        "result": "passed"
+      },
+      {
+        "name": "Global search routes to a matching scorecard",
+        "result": "passed"
+      },
+      {
+        "name": "Practice routine authoring: add two drills, edit, duplicate and delete",
+        "result": "passed"
+      },
+      {
+        "name": "Landing demo opens and does not enter personal Journal",
+        "result": "passed"
+      },
+      {
+        "name": "Manual saved-course setup, partial order and custom stat field",
+        "result": "passed"
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "width": 1440,
+    "webkit": "27.2",
+    "tasks": {
+      "01-start-round": {
+        "start": "Home with saved course and recorded history",
+        "end": "Maple Brook live recorder, untouched hole 1, White tee, par 4 / 365 yd",
+        "elapsedMs": 486,
+        "fromFirstInputMs": 449,
+        "pointerActions": 2,
+        "pointerTypes": [
+          "mouse"
+        ],
+        "clickEvents": 2,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 37,
+            "pointerType": "mouse",
+            "target": "Record a round"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 38,
+            "pointerType": "mouse",
+            "target": "Record a round"
+          },
+          {
+            "type": "click",
+            "atMs": 38,
+            "pointerType": "mouse",
+            "target": "Record a round"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 379,
+            "pointerType": "mouse",
+            "target": "Quick start Maple Brook Golf Club"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 380,
+            "pointerType": "mouse",
+            "target": "Quick start Maple Brook Golf Club"
+          },
+          {
+            "type": "click",
+            "atMs": 380,
+            "pointerType": "mouse",
+            "target": "Quick start Maple Brook Golf Club"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Home → Record a round",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 37,
+                "pointerType": "mouse",
+                "target": "Record a round"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 38,
+                "pointerType": "mouse",
+                "target": "Record a round"
+              },
+              {
+                "type": "click",
+                "atMs": 38,
+                "pointerType": "mouse",
+                "target": "Record a round"
+              }
+            ]
+          },
+          {
+            "action": "Quick start Maple Brook Golf Club",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 379,
+                "pointerType": "mouse",
+                "target": "Quick start Maple Brook Golf Club"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 380,
+                "pointerType": "mouse",
+                "target": "Quick start Maple Brook Golf Club"
+              },
+              {
+                "type": "click",
+                "atMs": 380,
+                "pointerType": "mouse",
+                "target": "Quick start Maple Brook Golf Club"
+              }
+            ]
+          }
+        ]
+      },
+      "02-essential-hole": {
+        "start": "Untouched par-4 Hole 1, Essential template",
+        "end": "Hole 2 displayed, Hole 1 score and putts recorded and save queue drained",
+        "elapsedMs": 161,
+        "fromFirstInputMs": 120,
+        "pointerActions": 3,
+        "pointerTypes": [
+          "mouse"
+        ],
+        "clickEvents": 3,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 41,
+            "pointerType": "mouse",
+            "target": "Set 5 strokes"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 42,
+            "pointerType": "mouse",
+            "target": "Set 5 strokes"
+          },
+          {
+            "type": "click",
+            "atMs": 42,
+            "pointerType": "mouse",
+            "target": "Set 5 strokes"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 84,
+            "pointerType": "mouse",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 86,
+            "pointerType": "mouse",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "click",
+            "atMs": 86,
+            "pointerType": "mouse",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 120,
+            "pointerType": "mouse",
+            "target": "Next hole"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 121,
+            "pointerType": "mouse",
+            "target": "Next hole"
+          },
+          {
+            "type": "click",
+            "atMs": 121,
+            "pointerType": "mouse",
+            "target": "Next hole"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Set 5 strokes",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 41,
+                "pointerType": "mouse",
+                "target": "Set 5 strokes"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 42,
+                "pointerType": "mouse",
+                "target": "Set 5 strokes"
+              },
+              {
+                "type": "click",
+                "atMs": 42,
+                "pointerType": "mouse",
+                "target": "Set 5 strokes"
+              }
+            ]
+          },
+          {
+            "action": "Set 2 putts",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 84,
+                "pointerType": "mouse",
+                "target": "Set 2 putts"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 86,
+                "pointerType": "mouse",
+                "target": "Set 2 putts"
+              },
+              {
+                "type": "click",
+                "atMs": 86,
+                "pointerType": "mouse",
+                "target": "Set 2 putts"
+              }
+            ]
+          },
+          {
+            "action": "Next hole",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 120,
+                "pointerType": "mouse",
+                "target": "Next hole"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 121,
+                "pointerType": "mouse",
+                "target": "Next hole"
+              },
+              {
+                "type": "click",
+                "atMs": 121,
+                "pointerType": "mouse",
+                "target": "Next hole"
+              }
+            ]
+          }
+        ]
+      },
+      "02b-essential-plus-extras": {
+        "start": "Untouched par-4 Hole 2, Essential template",
+        "end": "Hole 3 displayed; Hole 2 with score, putts, FIR and GIR; save queue drained",
+        "elapsedMs": 274,
+        "fromFirstInputMs": 235,
+        "pointerActions": 5,
+        "pointerTypes": [
+          "mouse"
+        ],
+        "clickEvents": 5,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 39,
+            "pointerType": "mouse",
+            "target": "Set 4 strokes"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 40,
+            "pointerType": "mouse",
+            "target": "Set 4 strokes"
+          },
+          {
+            "type": "click",
+            "atMs": 40,
+            "pointerType": "mouse",
+            "target": "Set 4 strokes"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 87,
+            "pointerType": "mouse",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 88,
+            "pointerType": "mouse",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "click",
+            "atMs": 88,
+            "pointerType": "mouse",
+            "target": "Set 2 putts"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 135,
+            "pointerType": "mouse",
+            "target": "Hit"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 136,
+            "pointerType": "mouse",
+            "target": "Hit"
+          },
+          {
+            "type": "click",
+            "atMs": 136,
+            "pointerType": "mouse",
+            "target": "Hit"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 181,
+            "pointerType": "mouse",
+            "target": "Yes"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 182,
+            "pointerType": "mouse",
+            "target": "Yes"
+          },
+          {
+            "type": "click",
+            "atMs": 182,
+            "pointerType": "mouse",
+            "target": "Yes"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 230,
+            "pointerType": "mouse",
+            "target": "Next hole"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 231,
+            "pointerType": "mouse",
+            "target": "Next hole"
+          },
+          {
+            "type": "click",
+            "atMs": 231,
+            "pointerType": "mouse",
+            "target": "Next hole"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Set 4 strokes",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 39,
+                "pointerType": "mouse",
+                "target": "Set 4 strokes"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 40,
+                "pointerType": "mouse",
+                "target": "Set 4 strokes"
+              },
+              {
+                "type": "click",
+                "atMs": 40,
+                "pointerType": "mouse",
+                "target": "Set 4 strokes"
+              }
+            ]
+          },
+          {
+            "action": "Set 2 putts",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 87,
+                "pointerType": "mouse",
+                "target": "Set 2 putts"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 88,
+                "pointerType": "mouse",
+                "target": "Set 2 putts"
+              },
+              {
+                "type": "click",
+                "atMs": 88,
+                "pointerType": "mouse",
+                "target": "Set 2 putts"
+              }
+            ]
+          },
+          {
+            "action": "Fairway Hit",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 135,
+                "pointerType": "mouse",
+                "target": "Hit"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 136,
+                "pointerType": "mouse",
+                "target": "Hit"
+              },
+              {
+                "type": "click",
+                "atMs": 136,
+                "pointerType": "mouse",
+                "target": "Hit"
+              }
+            ]
+          },
+          {
+            "action": "GIR Yes",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 181,
+                "pointerType": "mouse",
+                "target": "Yes"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 182,
+                "pointerType": "mouse",
+                "target": "Yes"
+              },
+              {
+                "type": "click",
+                "atMs": 182,
+                "pointerType": "mouse",
+                "target": "Yes"
+              }
+            ]
+          },
+          {
+            "action": "Next hole",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 230,
+                "pointerType": "mouse",
+                "target": "Next hole"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 231,
+                "pointerType": "mouse",
+                "target": "Next hole"
+              },
+              {
+                "type": "click",
+                "atMs": 231,
+                "pointerType": "mouse",
+                "target": "Next hole"
+              }
+            ]
+          }
+        ]
+      },
+      "03-finish-round": {
+        "start": "Hole 9 recorded; all nine holes recorded; Finish round enabled",
+        "end": "Round complete with the intended course, nine holes and 38 strokes",
+        "elapsedMs": 113,
+        "fromFirstInputMs": 75,
+        "pointerActions": 1,
+        "pointerTypes": [
+          "mouse"
+        ],
+        "clickEvents": 1,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 38,
+            "pointerType": "mouse",
+            "target": "Finish round"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 43,
+            "pointerType": "mouse",
+            "target": "Finish round"
+          },
+          {
+            "type": "click",
+            "atMs": 43,
+            "pointerType": "mouse",
+            "target": "Finish round"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Finish round",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 38,
+                "pointerType": "mouse",
+                "target": "Finish round"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 43,
+                "pointerType": "mouse",
+                "target": "Finish round"
+              },
+              {
+                "type": "click",
+                "atMs": 43,
+                "pointerType": "mouse",
+                "target": "Finish round"
+              }
+            ]
+          }
+        ]
+      },
+      "04-start-practice": {
+        "start": "Practice routine library (Putting ladder ready)",
+        "end": "Putting ladder runner with Made/Missed actions, attempt zero",
+        "elapsedMs": 145,
+        "fromFirstInputMs": 106,
+        "pointerActions": 2,
+        "pointerTypes": [
+          "mouse"
+        ],
+        "clickEvents": 2,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 39,
+            "pointerType": "mouse",
+            "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 41,
+            "pointerType": "mouse",
+            "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+          },
+          {
+            "type": "click",
+            "atMs": 41,
+            "pointerType": "mouse",
+            "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 86,
+            "pointerType": "mouse",
+            "target": "Start"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 86,
+            "pointerType": "mouse",
+            "target": "Start"
+          },
+          {
+            "type": "click",
+            "atMs": 86,
+            "pointerType": "mouse",
+            "target": "Start"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Putting ladder routine",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 39,
+                "pointerType": "mouse",
+                "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 41,
+                "pointerType": "mouse",
+                "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+              },
+              {
+                "type": "click",
+                "atMs": 41,
+                "pointerType": "mouse",
+                "target": "Putting ladder3, 6, 9, 12 ft · 5 each"
+              }
+            ]
+          },
+          {
+            "action": "Start",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 86,
+                "pointerType": "mouse",
+                "target": "Start"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 86,
+                "pointerType": "mouse",
+                "target": "Start"
+              },
+              {
+                "type": "click",
+                "atMs": 86,
+                "pointerType": "mouse",
+                "target": "Start"
+              }
+            ]
+          }
+        ]
+      },
+      "05-find-past-round": {
+        "start": "Journal with three rounds, empty query",
+        "end": "Cedar Hollow Links April 12, 2025 scorecard, nine holes",
+        "elapsedMs": 141,
+        "fromFirstInputMs": 105,
+        "pointerActions": 2,
+        "pointerTypes": [
+          "mouse"
+        ],
+        "clickEvents": 2,
+        "keys": [
+          "C",
+          "e",
+          "d",
+          "a",
+          "r"
+        ],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 36,
+            "pointerType": "mouse",
+            "target": "Search History"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 38,
+            "pointerType": "mouse",
+            "target": "Search History"
+          },
+          {
+            "type": "click",
+            "atMs": 38,
+            "pointerType": "mouse",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 43,
+            "key": "C",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 45,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 48,
+            "key": "C",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 49,
+            "key": "e",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 50,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 52,
+            "key": "e",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 53,
+            "key": "d",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 54,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 55,
+            "key": "d",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 55,
+            "key": "a",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 56,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 57,
+            "key": "a",
+            "target": "Search History"
+          },
+          {
+            "type": "keydown",
+            "atMs": 59,
+            "key": "r",
+            "target": "Search History"
+          },
+          {
+            "type": "input",
+            "atMs": 60,
+            "target": "Search History"
+          },
+          {
+            "type": "keyup",
+            "atMs": 61,
+            "key": "r",
+            "target": "Search History"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 97,
+            "pointerType": "mouse",
+            "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 98,
+            "pointerType": "mouse",
+            "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+          },
+          {
+            "type": "click",
+            "atMs": 98,
+            "pointerType": "mouse",
+            "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Activate Search History",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 36,
+                "pointerType": "mouse",
+                "target": "Search History"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 38,
+                "pointerType": "mouse",
+                "target": "Search History"
+              },
+              {
+                "type": "click",
+                "atMs": 38,
+                "pointerType": "mouse",
+                "target": "Search History"
+              }
+            ]
+          },
+          {
+            "action": "Type Cedar (five keydowns)",
+            "events": [
+              {
+                "type": "keydown",
+                "atMs": 43,
+                "key": "C",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 45,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 48,
+                "key": "C",
+                "target": "Search History"
+              },
+              {
+                "type": "keydown",
+                "atMs": 49,
+                "key": "e",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 50,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 52,
+                "key": "e",
+                "target": "Search History"
+              },
+              {
+                "type": "keydown",
+                "atMs": 53,
+                "key": "d",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 54,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 55,
+                "key": "d",
+                "target": "Search History"
+              },
+              {
+                "type": "keydown",
+                "atMs": 55,
+                "key": "a",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 56,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 57,
+                "key": "a",
+                "target": "Search History"
+              },
+              {
+                "type": "keydown",
+                "atMs": 59,
+                "key": "r",
+                "target": "Search History"
+              },
+              {
+                "type": "input",
+                "atMs": 60,
+                "target": "Search History"
+              },
+              {
+                "type": "keyup",
+                "atMs": 61,
+                "key": "r",
+                "target": "Search History"
+              }
+            ]
+          },
+          {
+            "action": "Open Cedar Hollow Links result",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 97,
+                "pointerType": "mouse",
+                "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 98,
+                "pointerType": "mouse",
+                "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+              },
+              {
+                "type": "click",
+                "atMs": 98,
+                "pointerType": "mouse",
+                "target": "12SatCedar Hollow Links9 holes · casual38strokes"
+              }
+            ]
+          }
+        ]
+      },
+      "06-change-setting": {
+        "start": "Settings with Appearance System (light system preference)",
+        "end": "Appearance Dark, DOM theme and local persisted preference match",
+        "elapsedMs": 467,
+        "fromFirstInputMs": 428,
+        "pointerActions": 2,
+        "pointerTypes": [
+          "mouse"
+        ],
+        "clickEvents": 2,
+        "keys": [],
+        "events": [
+          {
+            "type": "pointerdown",
+            "atMs": 39,
+            "pointerType": "mouse",
+            "target": "AppearanceSystem"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 41,
+            "pointerType": "mouse",
+            "target": "AppearanceSystem"
+          },
+          {
+            "type": "click",
+            "atMs": 41,
+            "pointerType": "mouse",
+            "target": "AppearanceSystem"
+          },
+          {
+            "type": "pointerdown",
+            "atMs": 427,
+            "pointerType": "mouse",
+            "target": "Dark"
+          },
+          {
+            "type": "pointerup",
+            "atMs": 429,
+            "pointerType": "mouse",
+            "target": "Dark"
+          },
+          {
+            "type": "click",
+            "atMs": 429,
+            "pointerType": "mouse",
+            "target": "Dark"
+          }
+        ],
+        "trace": [
+          {
+            "action": "Appearance System",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 39,
+                "pointerType": "mouse",
+                "target": "AppearanceSystem"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 41,
+                "pointerType": "mouse",
+                "target": "AppearanceSystem"
+              },
+              {
+                "type": "click",
+                "atMs": 41,
+                "pointerType": "mouse",
+                "target": "AppearanceSystem"
+              }
+            ]
+          },
+          {
+            "action": "Dark",
+            "events": [
+              {
+                "type": "pointerdown",
+                "atMs": 427,
+                "pointerType": "mouse",
+                "target": "Dark"
+              },
+              {
+                "type": "pointerup",
+                "atMs": 429,
+                "pointerType": "mouse",
+                "target": "Dark"
+              },
+              {
+                "type": "click",
+                "atMs": 429,
+                "pointerType": "mouse",
+                "target": "Dark"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "exploration": [
+      {
+        "name": "Record menu → Practice; resume; batch entry; edit/delete attempt; finish; History",
+        "result": "passed"
+      },
+      {
+        "name": "Journal record picker → compose, filter and open note",
+        "result": "passed"
+      },
+      {
+        "name": "Record review: metric, signature download, classification, round notes, More and spreadsheet paste/undo",
+        "result": "passed"
+      },
+      {
+        "name": "Game filters, metric target and source scorecard",
+        "result": "passed"
+      },
+      {
+        "name": "Home Focus discovery, goal, rationale, recap and local Quick note draft",
+        "result": "passed"
+      },
+      {
+        "name": "Settings: Favorite persistence, Intelligence off, custom template, PDF, Storage, Install",
+        "result": "passed"
+      },
+      {
+        "name": "Data: CSV and XLSX exports; JSON backup download; CSV preview/import/dedup; restore removes import",
+        "result": "passed"
+      },
+      {
+        "name": "Tournament recorder hides stats and Focus pauses",
+        "result": "passed"
+      },
+      {
+        "name": "Global search routes to a matching scorecard",
+        "result": "passed"
+      },
+      {
+        "name": "Practice routine authoring: add two drills, edit, duplicate and delete",
+        "result": "passed"
+      },
+      {
+        "name": "Landing demo opens and does not enter personal Journal",
+        "result": "passed"
+      },
+      {
+        "name": "Manual saved-course setup, partial order and custom stat field",
+        "result": "passed"
+      }
+    ],
+    "pageErrors": []
+  }
+]

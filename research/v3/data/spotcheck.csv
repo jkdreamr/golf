@@ -1,0 +1,9 @@
+course_id,source,par_holes_given,par_matches,yards_holes_given,yards_within_5,official,note
+us-rancho,openstreetmap,18,18,,,https://golf.lacity.gov/wp-content/uploads/sites/9120/2023/08/scorecard_insidechart_9x6_rancho-FINAL1.pdf,
+us-rancho,opengc,18,18,18,18,https://golf.lacity.gov/wp-content/uploads/sites/9120/2023/08/scorecard_insidechart_9x6_rancho-FINAL1.pdf,tee=Black
+us-rancho,yardage-hub,18,18,18,18,https://golf.lacity.gov/wp-content/uploads/sites/9120/2023/08/scorecard_insidechart_9x6_rancho-FINAL1.pdf,tee=black
+us-rancho,opengolfapi,13,13,,,https://golf.lacity.gov/wp-content/uploads/sites/9120/2023/08/scorecard_insidechart_9x6_rancho-FINAL1.pdf,
+us-torrey-south,openstreetmap,18,18,,,https://www.torreypines.com/wp-content/uploads/2020/11/TPS_11-24-20.pdf,
+us-torrey-south,opengc,18,18,18,18,https://www.torreypines.com/wp-content/uploads/2020/11/TPS_11-24-20.pdf,tee=Black
+us-torrey-south,yardage-hub,18,18,18,18,https://www.torreypines.com/wp-content/uploads/2020/11/TPS_11-24-20.pdf,tee=black
+us-torrey-south,opengolfapi,16,16,,,https://www.torreypines.com/wp-content/uploads/2020/11/TPS_11-24-20.pdf,
