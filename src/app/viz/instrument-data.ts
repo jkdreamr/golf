@@ -35,6 +35,15 @@ export function sessionRuns(session: PracticeSession, drillId: string) {
   return { attempts, best, made, recorded };
 }
 
+export function runningOutcomes(values: readonly (boolean | null)[]) {
+  let made = 0, recorded = 0;
+  return values.map((success) => {
+    if (typeof success === "boolean") recorded++;
+    if (success === true) made++;
+    return { made, recorded, rate: recorded ? made / recorded : null };
+  });
+}
+
 export function localYear(date: string) {
   // Imported calendar dates have no timezone.
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? Number(date.slice(0, 4)) : new Date(date).getFullYear();

@@ -4,7 +4,47 @@ import { firstPuttResults, practiceResults } from "../../stats/explorer";
 import { formatDate, formatPercent } from "../common";
 import { routeHref } from "../shell/router";
 import { DataTable, Instrument, Selector } from "./instrument";
-import { sessionRuns } from "./instrument-data";
+import { runningOutcomes, sessionRuns, wilson } from "./instrument-data";
+import { RollingNumber } from "./motion";
+import { svgPoint, useScrub } from "./scrub";
+
+const plotX = (rate: number) => 4 + 92 * rate;
+const integer = (value: number) => String(Math.round(value));
+
+function PracticeTrace({ rates, index, select, label, valueText, beats }: {
+  rates: (number | null)[]; index: number; select: (index: number) => void;
+  label: string; valueText: string; beats?: (boolean | null)[];
+}) {
+  const scrub = useScrub(rates.length, index, select);
+  const x = (i: number) => rates.length < 2 ? 50 : plotX(i / (rates.length - 1));
+  const y = (rate: number) => 8 + (1 - rate) * 60;
+  let path = "", next = "M";
+  rates.forEach((rate, i) => {
+    if (rate === null) { next = "M"; return; }
+    path += `${next}${x(i)},${y(rate)}`;
+    next = "L";
+  });
+  const width = Math.min(2.6, 60 / rates.length);
+  const value = rates[index];
+  return <div className="viz-practice-trace" role="slider" tabIndex={0} aria-label={label} aria-valuemin={0}
+    aria-valuemax={rates.length - 1} aria-valuenow={index} aria-valuetext={valueText} onKeyDown={scrub.key}>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" {...scrub.surface((event) => {
+      const point = svgPoint(event);
+      return point ? Math.round(Math.max(0, Math.min(1, (point.x - 4) / 92)) * (rates.length - 1)) : null;
+    })}>
+      <path className="viz-practice-grid" d="M4 8H96M4 38H96M4 68H96" />
+      <path className="viz-practice-line" d={path} />
+      <path className="viz-practice-cursor" d={`M${x(index)} 4V92`} />
+      {beats ? beats.map((made, i) => <g key={i}>
+        {made === true && beats[i - 1] === true && <path className="viz-practice-streak" d={`M${x(i - 1)} 86H${x(i)}`} />}
+        <rect className="viz-practice-beat" data-outcome={made === true ? "made" : made === false ? "missed" : "unknown"}
+          x={x(i) - width / 2} y="83.5" width={width} height="5" rx={width / 2} />
+      </g>) : rates.map((rate, i) => <path key={i} className={rate === null ? "viz-practice-grid" : "viz-practice-dot"}
+        d={rate === null ? `M${x(i) - 1} 78h2` : `M${x(i)} ${y(rate)}h.001`} />)}
+      {value !== null && <path className="viz-practice-dot" data-current="true" d={`M${x(index)} ${y(value)}h.001`} />}
+    </svg>
+  </div>;
+}
 
 export function PracticeToCourse({ rounds, sessions }: { rounds: Round[]; sessions: PracticeSession[] }) {
   const [selection, setSelection] = useState("");
@@ -22,17 +62,40 @@ export function PracticeToCourse({ rounds, sessions }: { rounds: Round[]; sessio
   const current = rows.find(({ label }) => label === selection) ?? rows.find(({ course, ladder }) => course.recorded && ladder.recorded) ?? rows[0];
   const rate = (row: { hits: number; recorded: number }) => row.recorded ? row.hits / row.recorded : null;
   const reading = (row: { hits: number; recorded: number }) => row.recorded ? `${row.hits}/${row.recorded} · ${formatPercent(rate(row))}` : "Not recorded";
-  return <Instrument title="Practice to course" takeaway={current?.course.recorded && current.ladder.recorded
-    ? `${formatPercent(rate(current.ladder))} made in practice, ${formatPercent(rate(current.course))} holed in one on course · ${current.label.toLowerCase()}`
-    : "Compare practice makes and course one-putts when both are recorded at similar distances."}>
+  return <Instrument title="Practice to course" takeaway={current ? "Makes by distance" : "No comparable outcomes recorded"}>
+    <span className="sr-only">No causal comparison</span>
     {current && <>
-      <Selector label="Distance range" value={current.label} onChange={setSelection} options={rows.map(({ label }) => [label, label])} />
-      <div className="viz-pair">
-        {([["Practice", current.ladder], ["On course", current.course]] as const).map(([label, row]) => <div key={label}>
-          <span>{label}</span><div>{row.recorded ? <meter aria-label={label} min={0} max={1} value={rate(row)!} /> : "—"}</div><strong>{reading(row)}</strong>
-        </div>)}
+      <div className="viz-practice-pairs">
+        <div className="viz-practice-key"><span>● Practice</span><span>○ On course</span></div>
+        {rows.map((row) => {
+          const sources = [row.ladder, row.course];
+          const [practice, course] = sources.map(rate);
+          return <button type="button" key={row.label} aria-pressed={row === current} onClick={() => setSelection(row.label)}
+            aria-label={`${row.label}: Practice ${reading(row.ladder)}; On course ${reading(row.course)}`}>
+            <span>{row.label}</span>
+            <span className="viz-practice-pair-track" aria-hidden="true">
+              <svg viewBox="0 0 100 50" preserveAspectRatio="none">
+                {[0, .25, .5, .75, 1].map((tick) => <path className="viz-practice-grid" key={tick} d={`M${plotX(tick)} 0V50`} />)}
+                {practice !== null && course !== null && <path className="viz-pair-link" d={`M${plotX(practice)} 13L${plotX(course)} 35`} />}
+                {sources.map(({ hits, recorded }, i) => {
+                  const interval = wilson(hits, recorded);
+                  const y = i === 0 ? 13 : 35;
+                  return interval && <g key={i}>
+                    <path className="viz-pair-interval" d={`M${plotX(interval[0])} ${y}H${plotX(interval[1])}`} />
+                    <path className="viz-practice-dot" data-course={i === 1} d={`M${plotX(hits / recorded)} ${y}h.001`} />
+                    {i === 1 && <path className="viz-pair-hole" d={`M${plotX(hits / recorded)} ${y}h.001`} />}
+                  </g>;
+                })}
+              </svg>
+              {sources.map(({ hits, recorded }, i) => recorded > 0 && <small key={i} data-course={i === 1}
+                style={{ left: `${plotX(hits / recorded)}%` }}>n {recorded}</small>)}
+            </span>
+          </button>;
+        })}
+        <div className="viz-practice-pair-axis" aria-hidden="true"><div>{[0, .25, .5, .75, 1].map((tick) =>
+          <span key={tick} style={{ left: `${plotX(tick)}%` }}>{formatPercent(tick)}</span>)}</div></div>
       </div>
-      <p className="viz-legend">Conditions vary. No causal comparison.</p>
+      <p className="viz-legend">{current.label} · Practice {reading(current.ladder)} · On course {reading(current.course)} · 95% Wilson intervals</p>
       <DataTable title="Practice and course data" columns={["Distance", "Practice makes", "Practice recorded / eligible", "Course one-putts", "Course recorded / eligible"]}
         rows={rows.map(({ label, ladder, course }) => ({ key: label, cells: [label, ladder.hits, `${ladder.recorded}/${ladder.eligible}`, course.hits, `${course.recorded}/${course.eligible}`] }))} />
     </>}
@@ -48,23 +111,29 @@ export function PracticePulse({ session }: { session: PracticeSession }) {
   const { attempts, made, recorded, best } = sessionRuns(session, drillId);
   const index = Math.min(attemptIndex ?? attempts.length - 1, attempts.length - 1);
   const current = attempts[index];
-  const offset = Math.max(0, Math.min(index - 5, attempts.length - 10));
+  const beats = attempts.map(({ made }) => made);
+  const running = runningOutcomes(beats);
+  const reading = running[index];
   const outcome = (value: boolean | null) => value === true ? "Success" : value === false ? "Miss" : "Outcome not recorded";
   return <Instrument title="Practice pulse" takeaway={recorded
-    ? `${made} of ${recorded} recorded outcomes were successes · longest run: ${best}`
+    ? <span className="sr-only">{made} of {recorded} recorded outcomes were successes</span>
     : attempts.length ? `${attempts.length} attempts logged without success or miss outcomes` : "No attempts logged yet."}>
     {drills.length > 1 && <Selector label="Drill" value={drillId} onChange={(id) => { setSelection(id); setAttemptIndex(null); }}
       options={drills.map((id, i) => [id, drillName(id) ?? `Drill ${i + 1}`])} />}
     {current && <>
-      <div className="viz-pulse" aria-hidden="true">{attempts.slice(offset, offset + 10).map(({ id, made }, i) =>
-        <span key={id} data-outcome={made === true ? "success" : made === false ? "miss" : "unknown"} data-current={i + offset === index}>
-          {made === true ? "✓" : made === false ? "×" : "·"}
-        </span>)}</div>
-      {attempts.length > 1 && <label className="viz-range"><span>Attempt {index + 1} of {attempts.length}</span>
-        <input type="range" min="0" max={attempts.length - 1} value={index} onChange={(event) => setAttemptIndex(Number(event.target.value))}
-          aria-label="Select attempt" aria-valuetext={`Attempt ${index + 1} of ${attempts.length}: ${outcome(current.made)}`} />
-      </label>}
-      <p className="viz-legend">{outcome(current.made)}{current.target ? ` · ${current.target}` : ""} · {recorded}/{attempts.length} outcomes recorded</p>
+      <div className="viz-instrument-split viz-practice-layout">
+        <div>
+          <span className="viz-practice-caption">Running make rate</span>
+          <PracticeTrace rates={running.map(({ rate }) => rate)} beats={beats} index={index} select={setAttemptIndex}
+            label="Select attempt" valueText={`Attempt ${index + 1} of ${attempts.length}: ${outcome(current.made)}`} />
+        </div>
+        <div className="viz-practice-reading">
+          {reading.recorded > 0 ? <><strong><RollingNumber value={reading.made} format={integer} /></strong>
+            <span> of {reading.recorded} made</span></> : <span>No recorded outcomes yet</span>}
+          <p className="viz-legend">Attempt {index + 1} of {attempts.length} · {outcome(current.made)}{current.target ? ` · ${current.target}` : ""}</p>
+          <p className="viz-legend">{recorded}/{attempts.length} outcomes recorded · Best run {best}</p>
+        </div>
+      </div>
       <DataTable title="Attempt data" columns={["Attempt", "Target", "Outcome"]}
         rows={attempts.map((attempt, i) => ({ key: attempt.id, cells: [i + 1, attempt.target || "—", outcome(attempt.made)] }))} />
     </>}
@@ -81,22 +150,14 @@ export function PracticeConsistency({ sessions, demo }: { sessions: PracticeSess
   const rows = current?.rows ?? [];
   const index = Math.min(active ?? rows.length - 1, rows.length - 1);
   const row = rows[index];
-  const start = Math.max(0, Math.min(index - 5, rows.length - 12));
   return <Instrument title="Practice consistency" takeaway={row?.recorded
     ? `${row.hits} of ${row.recorded} recorded outcomes were successes on ${formatDate(row.session.startedAt)}`
     : row ? `No outcome recorded on ${formatDate(row.session.startedAt)}` : "Finish a drill with a recorded setup to compare repeat sessions."}>
     {current && <>
-      <Selector label="Drill and target" value={current.key} onChange={(key) => { setSelection(key); setActive(null); }}
-        options={protocols.map(({ key, label }) => [key, label])} />
-      <div className="viz-session-bars" aria-hidden="true">
-        {rows.slice(start, start + 12).map(({ session, recorded, hits }, i) => <div key={session.id} data-current={i + start === index}>
-          {recorded ? <span style={{ height: `${100 * hits / recorded}%` }} /> : <span className="viz-unrecorded">—</span>}
-        </div>)}
-      </div>
-      {rows.length > 1 && <label className="viz-range"><span>Session {index + 1} of {rows.length}</span>
-        <input aria-label="Select practice session" type="range" min="0" max={rows.length - 1} value={index}
-          aria-valuetext={formatDate(row.session.startedAt)} onChange={(event) => setActive(Number(event.target.value))} />
-      </label>}
+      {protocols.length > 1 ? <Selector label="Drill and target" value={current.key} onChange={(key) => { setSelection(key); setActive(null); }}
+        options={protocols.map(({ key, label }) => [key, label])} /> : <p className="viz-legend">{current.label}</p>}
+      <PracticeTrace rates={rows.map(({ hits, recorded }) => recorded ? hits / recorded : null)} index={index} select={setActive}
+        label="Select practice session" valueText={formatDate(row.session.startedAt)} />
       <p className="viz-legend">{row.recorded}/{row.eligible} outcomes recorded · {rows.length} {rows.length === 1 ? "session" : "sessions"} at this drill and target</p>
       {!demo && <a className="viz-source" href={routeHref("journal", { session: row.session.id })}>Open source session</a>}
       <DataTable title="Consistency data" columns={["Session", "Successes", "Recorded", "Eligible"]}
