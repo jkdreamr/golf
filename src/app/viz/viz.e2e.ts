@@ -18,6 +18,10 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await expect(chart).toHaveAttribute("aria-valuenow", "0");
   await chart.press("ArrowRight");
   await expect(chart).toHaveAttribute("aria-valuenow", "1");
+  const terrain = page.getByRole("complementary", { name: "Terrain detail" });
+  await expect(terrain).toContainText(DEMO_ROUNDS[1].courseName);
+  await expect(terrain.getByText("Season average")).toBeVisible();
+  await expect(terrain.getByText(String(DEMO_ROUNDS.length), { exact: true })).toBeVisible();
   const plot = chart.locator("svg");
   if (hasTouch) await plot.tap({ position: { x: 24, y: 85 } });
   else await plot.click({ position: { x: 24, y: 85 } });

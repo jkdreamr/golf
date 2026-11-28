@@ -43,19 +43,38 @@
   color: var(--ink);
   background: var(--surface);
 }
-.viz-gallery .viz-terrain .chart__reading { display: grid; gap: var(--space-1); }
-.viz-gallery .viz-terrain .chart__reading strong { font-size: clamp(3rem, 7vw, 5rem); line-height: 1; }
-.viz-gallery .viz-terrain .performance-chart { height: clamp(220px, 30vw, 345px); }
-
-.viz-terrain-surface { fill: color-mix(in srgb, var(--chart-ink) 15%, transparent); }
-.viz-terrain-level, .viz-terrain-scale {
+.viz-terrain { container: viz-terrain / inline-size; display: grid; gap: var(--space-3); }
+.viz-terrain-layout { display: grid; gap: var(--space-3); align-items: start; }
+.viz-terrain :is(.chart-wrap, .chart-wrap[data-direction]) { --chart-ink: var(--ink); margin: 0; }
+.viz-terrain-plot { min-width: 0; }
+.viz-terrain .chart__reading { display: none; }
+.viz-terrain .performance-chart { height: 290px; max-height: none; }
+.viz-terrain .chart-wrap--single .performance-chart { height: 160px; }
+.viz-terrain .chart-line { stroke-width: 1.5px; animation: chart-reveal 600ms cubic-bezier(.23, 1, .32, 1) both; }
+.viz-terrain-dates { display: flex; justify-content: space-between; padding-inline: 2.75%; color: var(--ink-secondary); font-size: var(--text-label); }
+.viz-terrain-panel { border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
+.viz-terrain-panel :is(h2, p, dl, dd) { margin: 0; }
+.viz-terrain-panel h2 { font-size: var(--text-body); letter-spacing: 0; }
+.viz-terrain-reading strong { font-size: clamp(2.5rem, 5cqi, 4.25rem); line-height: 1.15; letter-spacing: -.06em; }
+.viz-terrain-reading p, .viz-terrain-panel dt { color: var(--ink-secondary); font-size: var(--text-label); }
+.viz-terrain-panel dl { margin-block-start: var(--space-3); display: grid; gap: var(--space-1); }
+.viz-terrain-panel dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.viz-terrain-panel dd { font-weight: 600; }
+.viz-terrain-surface { fill: var(--chart-ink); fill-opacity: .08; }
+.viz-terrain-level {
   fill: none;
-  stroke: var(--chart-ink);
-  stroke-opacity: .23;
+  stroke: var(--line);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
-.viz-terrain-level--major, .viz-terrain-scale { stroke-opacity: .32; }
+@container viz-terrain (min-width: 720px) {
+  .viz-terrain-layout { grid-template-columns: minmax(0, 13fr) minmax(0, 7fr); gap: var(--space-5); }
+  .viz-terrain .performance-chart { height: 480px; }
+  .viz-terrain-panel { border-block-start: 0; border-inline-start: 1px solid var(--line); padding: var(--space-3) 0 0 var(--space-5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .viz-terrain .chart-line { animation: none; }
+}
 
 .viz-legend {
   margin: 0;

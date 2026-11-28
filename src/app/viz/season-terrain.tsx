@@ -1,35 +1,64 @@
-import { useId, useMemo } from "react";
 import type { ComponentProps } from "react";
-import { formatNumber, formatPercent } from "../common";
-import { Chart } from "../ui/chart";
+import { formatDate, formatNumber, formatPercent } from "../common";
+import { Chart, weightedAverage } from "../ui/chart";
 import type { ChartLandscape } from "../ui/chart";
+import { RollingNumber } from "./motion";
 import { VizData } from "./viz-data";
 import "./viz.css";
 
 export type SeasonTerrainProps = Omit<ComponentProps<typeof Chart>, "landscape">;
 
+function terrain({ path, left, right, bottom, y, low, high }: ChartLandscape) {
+  return <g aria-hidden="true">
+    {[.25, .5, .75].map((fraction) => {
+      const level = y(low + (high - low) * fraction);
+      return <path key={fraction} className="viz-terrain-level" d={`M${left} ${level}H${right}`} />;
+    })}
+    <path d={path + `L${right},${bottom}H${left}Z`} className="viz-terrain-surface" />
+  </g>;
+}
+
 export function SeasonTerrain(props: SeasonTerrainProps) {
-  const id = useId();
-  const { points, unit, displayScale = 1, toPar = false } = props;
-  const label = (value: number) => unit === "percent" ? formatPercent(value)
-    : (toPar && value > 0 ? "+" : "") + formatNumber(value * displayScale, 2);
-  const landscape = useMemo(() => ({ path, left, right, top, bottom, y, low, high }: ChartLandscape) => {
-    if (points.length < 2) return null;
-    const base = path + `L${right},${bottom}H${left}Z`;
-    const levels = Array.from({ length: 11 }, (_, i) => y(low + (high - low) * (i + 1) / 12));
-    return <g aria-hidden="true">
-      <defs><clipPath id={id}><path d={base} /></clipPath></defs>
-      <path d={base} className="viz-terrain-surface" />
-      <g clipPath={`url(#${id})`}>
-        {levels.map((line, i) => <path key={line} d={`M${left} ${line}H${right}`}
-          className={i % 3 === 1 ? "viz-terrain-level viz-terrain-level--major" : "viz-terrain-level"} />)}
-      </g>
-      <path className="viz-terrain-scale" d={`M${left} ${top}V${bottom}H${right}`} />
-    </g>;
-  }, [id, points.length]);
+  const { points, unit, displayScale = 1, toPar = false, activeIndex, aggregate, onOpenPoint,
+    heading = "Scoring", basis, averageBasis, comparison, precision } = props;
+  const active = points[activeIndex];
+  const average = weightedAverage(points);
+  const value = aggregate === undefined ? active?.value : aggregate;
+  const readingBasis = aggregate === undefined ? basis : averageBasis ?? basis;
+  const label = (value: number, digits = 2) => {
+    const scaled = value * displayScale;
+    const formatted = unit === "percent" ? formatPercent(scaled) : formatNumber(scaled, digits);
+    return (toPar && scaled > 0 ? "+" : "") + formatted;
+  };
   if (!points.length) return <p>No recorded rounds.</p>;
   return <div className="viz-terrain">
-    <Chart {...props} landscape={landscape} />
+    <div className="viz-terrain-layout">
+      <div className="viz-terrain-plot">
+        <Chart {...props} onOpenPoint={undefined} comparison={undefined} landscape={points.length > 1 ? terrain : undefined} />
+        {points.length > 1 && <div className="viz-terrain-dates">
+          {[points[0], points.at(-1)!].map(({ id, timestamp, label }) => {
+            const date = new Date(timestamp);
+            return <span key={id}>{Number.isNaN(date.getTime()) ? label : formatDate(date.toISOString(), { month: "short", year: "numeric" })}</span>;
+          })}
+        </div>}
+      </div>
+      <aside className="viz-terrain-panel" aria-label="Terrain detail">
+        <h2>{heading}</h2>
+        <div aria-live="polite" className="viz-terrain-reading">
+          <strong>{value == null ? "—" : <RollingNumber value={value} format={(value) =>
+            toPar && value === 0 ? "E" : label(value, aggregate === undefined ? 2 : precision)} />}</strong>
+          {readingBasis && <p>{readingBasis}</p>}
+          {active && <p>{active.detail} · {active.label}</p>}
+        </div>
+        <dl>
+          <div><dt>Season average</dt><dd>{average === null ? "—" : label(average)}</dd></div>
+          <div><dt>Recorded rounds</dt><dd>{points.length}</dd></div>
+        </dl>
+        {aggregate !== undefined && comparison}
+        {aggregate === undefined && active && onOpenPoint && <button className="text-button" type="button"
+          onClick={() => onOpenPoint(active.id)}>Open source round</button>}
+      </aside>
+    </div>
     <VizData label="Round data">
       <table><caption>{props.basis ?? props.heading ?? "Scoring"}</caption>
         <thead><tr><th scope="col">Date</th><th scope="col">Course</th><th scope="col">Value</th><th scope="col">Recorded</th></tr></thead>
