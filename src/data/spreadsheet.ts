@@ -113,8 +113,9 @@ export async function exportSheet(rounds: Round[], format: "csv" | "xlsx") {
     round.courseName, round.startedAt, round.teeName, round.holeCount, hole.number, hole.par, hole.score, hole.putts, hole.greenInRegulation, hole.fairway, hole.penalties, hole.note,
     ...[...fields.keys()].map((id) => hole.customValues[id] ?? null)
   ]));
-  const safeRows = format === "csv" ? rows.map((row) => row.map((value) => typeof value === "string" && /^[\t\r\n\s]*[=+@-]/.test(value) ? `'${value}` : value)) : rows;
+  const cells = [[...columnNames, ...fields.values()], ...rows];
+  const safeRows = format === "csv" ? cells.map((row) => row.map((value) => typeof value === "string" && /^[\t\r\n\s]*[=+@-]/.test(value) ? `'${value}` : value)) : cells;
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[...columnNames, ...fields.values()], ...safeRows]), "Rounds");
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(safeRows), "Rounds");
   XLSX.writeFile(workbook, `pin-rounds.${format}`);
 }
