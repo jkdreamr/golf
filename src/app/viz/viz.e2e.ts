@@ -145,6 +145,12 @@ test("practice completion shows the outcomes that were actually logged", async (
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   const pulse = page.getByRole("dialog", { name: "Practice complete" }).getByRole("region", { name: "Practice pulse" });
   await expect(pulse).toContainText("2 of 3 recorded outcomes were successes");
+  await expect(pulse.locator(".viz-practice-beat[data-outcome='made']")).toHaveCount(2);
+  await expect(pulse.locator(".viz-practice-beat[data-outcome='missed']")).toHaveCount(1);
+  const attempt = pulse.getByRole("slider", { name: "Select attempt" });
+  await attempt.press("Home");
+  await expect(attempt).toHaveAttribute("aria-valuetext", "Attempt 1 of 3: Success");
+  await attempt.press("End");
   if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath("practice-pulse.png"), animations: "disabled", scale: "css" });
   await pulse.getByRole("button", { name: "Attempt data" }).click();
   await expect(pulse.getByRole("table").getByRole("row")).toHaveCount(4);

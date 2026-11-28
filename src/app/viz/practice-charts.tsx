@@ -129,7 +129,7 @@ export function PracticePulse({ session }: { session: PracticeSession }) {
         </div>
         <div className="viz-practice-reading">
           {reading.recorded > 0 ? <><strong><RollingNumber value={reading.made} format={integer} /></strong>
-            <span> of {reading.recorded} made</span></> : <span>No recorded outcomes yet</span>}
+            <span> of <RollingNumber value={reading.recorded} format={integer} /> made</span></> : <span>No recorded outcomes yet</span>}
           <p className="viz-legend">Attempt {index + 1} of {attempts.length} · {outcome(current.made)}{current.target ? ` · ${current.target}` : ""}</p>
           <p className="viz-legend">{recorded}/{attempts.length} outcomes recorded · Best run {best}</p>
         </div>
