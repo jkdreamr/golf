@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f5f7">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101111" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Pin Stack is a tactile concept for recording and reviewing a golf round.">
   <title>Pin Stack</title>
   <link rel="stylesheet" href="stack.css">
@@ -50,11 +51,6 @@
   </defs>
 </svg>
 <a class="skip" href="#main">Skip to Play</a>
-<header class="mast">
-  <button type="button" class="brand" id="play" aria-label="Pin Play"><svg aria-hidden="true"><use href="#pin"/></svg>Pin</button>
-  <span class="mast-page">Play</span>
-  <button type="button" id="round-link" class="icon-text" hidden><svg aria-hidden="true"><use href="#layers"/></svg><span>Scorecard</span></button>
-</header>
 <main class="layout" id="main" tabindex="-1">
   <aside class="field-note" aria-hidden="true">
     <div class="field-meta"><span>Juniper Ridge Golf Club</span><span>Par 72</span></div>
@@ -66,20 +62,27 @@
     <section id="home" class="screen home" aria-labelledby="home-title">
       <div class="cover-deck">
         <div class="cover">
-          <div class="cover-meta"><span>Golf Club</span><span>Par 72</span></div>
+          <div class="cover-meta"><span class="brand"><svg aria-hidden="true"><use href="#pin"/></svg>Pin</span><span>Par 72</span></div>
           <h1 id="home-title" tabindex="-1">Juniper<br>Ridge</h1>
           <svg class="cover-art" viewBox="0 0 550 390" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><use href="#land"/></svg>
           <div class="cover-foot"><span>18 Holes</span><span id="home-status">Round 01</span></div>
         </div>
       </div>
-      <button type="button" class="primary" id="start">Start Round</button>
-      <button type="button" class="text-button" id="sample">View Sample Round</button>
+      <div class="home-actions">
+        <button type="button" class="primary" id="start">Start Round</button>
+        <button type="button" class="round-button" id="sample" aria-label="Open Scorecard"><svg aria-hidden="true"><use href="#layers"/></svg></button>
+      </div>
     </section>
     <section id="record" class="screen record" aria-labelledby="hole-title" hidden>
-      <div class="stage-line"><span>Juniper Ridge</span><span id="hole-progress">01 / 18</span></div>
+      <div class="stage-line">
+        <button type="button" class="route-button" data-home aria-label="Back to Play"><svg aria-hidden="true"><use href="#pin"/></svg></button>
+        <span class="course-label">Juniper Ridge</span><span id="hole-progress">01 / 18</span>
+        <button type="button" id="round-link" class="route-button" aria-label="Open Scorecard" hidden><svg aria-hidden="true"><use href="#layers"/></svg></button>
+      </div>
       <div class="ticket-deck">
         <div class="card-edge" aria-hidden="true"></div>
         <article class="ticket" id="active-card">
+          <div class="tint-film" id="tint-film" aria-hidden="true"></div>
           <header class="ticket-head">
             <div><h1 id="hole-title" tabindex="-1">Hole 1</h1><span id="hole-distance">392 Yards</span></div>
             <span class="par" id="hole-par">Par 4</span>
@@ -91,11 +94,10 @@
               <span class="dial-label">Strokes</span>
               <span id="score-type" class="score-type"></span>
             </div>
-            <div class="steppers" role="group" aria-label="Strokes" aria-describedby="score-help">
+            <div class="steppers" role="group" aria-label="Strokes">
               <button type="button" id="stroke-less" aria-label="Remove Stroke">−</button>
               <button type="button" id="stroke-more" aria-label="Add Stroke">+</button>
             </div>
-            <span class="scrub-label" id="score-help">Drag to Score</span>
           </div>
           <div class="ticket-stats">
             <div class="stat">
@@ -124,24 +126,28 @@
           </div>
           <div class="throw-zone" id="throw-zone">
             <span class="grip" aria-hidden="true"></span>
-            <span>Swipe Up to Finish</span>
           </div>
         </article>
       </div>
-      <div class="actions">
+      <div class="actions compact-actions">
         <button type="button" class="secondary" id="undo" disabled><svg aria-hidden="true"><use href="#undo-icon"/></svg>Undo</button>
-        <button type="button" class="primary" id="finish" disabled>Finish Hole</button>
+        <button type="button" class="primary" id="finish" aria-label="Save Hole" disabled>Save</button>
       </div>
     </section>
     <section id="complete" class="screen complete" aria-labelledby="complete-title" hidden>
-      <div class="stage-line"><span>Juniper Ridge</span><span id="complete-progress">01 / 18</span></div>
+      <div class="stage-line">
+        <button type="button" class="route-button" data-home aria-label="Back to Play"><svg aria-hidden="true"><use href="#pin"/></svg></button>
+        <span class="course-label">Juniper Ridge</span><span id="complete-progress">01 / 18</span>
+      </div>
       <div class="receipt-stage">
-        <h1 id="complete-title" tabindex="-1">Hole 1<br>Complete</h1>
+        <h1 id="complete-title" tabindex="-1">Hole 1 Complete</h1>
         <div class="receipt-deck" id="receipt-deck">
           <div class="receipt-back" aria-hidden="true"></div>
           <div class="receipt-back" aria-hidden="true"></div>
           <div id="receipt-leaves" aria-hidden="true"></div>
+          <div id="sparks" aria-hidden="true"></div>
           <article class="receipt" id="saved-card">
+            <div class="receipt-shine" id="receipt-shine" aria-hidden="true"></div>
             <div class="receipt-top"><span id="receipt-hole">Hole 01</span><svg aria-hidden="true"><use href="#check"/></svg></div>
             <strong id="receipt-score">3</strong>
             <div class="receipt-type" id="receipt-type">Birdie</div>
@@ -160,7 +166,10 @@
       <div class="stage-line"><span>Juniper Ridge</span><span id="summary-mode">Round 01</span></div>
       <div class="summary-title">
         <h1 id="summary-title" tabindex="-1">Scorecard</h1>
-        <div><strong id="round-total">74</strong><span id="round-result">+2</span></div>
+        <div class="running-score">
+          <div class="total-window"><strong id="running-total">20</strong></div>
+          <span id="running-label">Through 05</span>
+        </div>
       </div>
       <div class="fan-space" id="fan-space">
         <div class="fan" id="fan" aria-hidden="true"></div>
@@ -176,6 +185,7 @@
       </div>
       <div class="summary-bottom">
         <dl class="summary-stats">
+          <div><dt>Round Total</dt><dd><span id="round-total">74</span> <span id="round-result">+2</span></dd></div>
           <div><dt>Putts</dt><dd id="total-putts">33</dd></div>
           <div><dt>Fairways</dt><dd id="total-fairways">9 / 14</dd></div>
           <div><dt>GIR</dt><dd id="total-green">10 / 18</dd></div>

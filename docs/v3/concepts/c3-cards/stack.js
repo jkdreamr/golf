@@ -18,7 +18,7 @@ const number = (n) => String(n).padStart(2, '0');
 const announce = (text) => { $('announcement').textContent = text; };
 const scoreName = (diff) => ({'-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double Bogey'})[diff]
   ?? (diff < 0 ? `−${Math.abs(diff)}` : `+${diff}`);
-const tone = (diff) => diff < 0 ? 'under' : diff > 0 ? 'over' : 'even';
+const tone = (diff) => diff < -1 ? 'eagle' : diff === -1 ? 'birdie' : diff === 1 ? 'bogey' : diff > 1 ? 'double' : 'even';
 const signed = (diff) => diff < 0 ? `−${Math.abs(diff)}` : diff > 0 ? `+${diff}` : 'Even';
 const screens = ['home', 'record', 'complete', 'summary'];
 const running = new WeakMap();
@@ -27,6 +27,8 @@ let round = fresh();
 let screen = 'home';
 let reviewingSample = false;
 let shown = [];
+let cumulative = [];
+let fanIndex = -1;
 let fanCards = [];
 let fanPosition = 0;
 let fanTarget = 0;
@@ -36,10 +38,13 @@ let gesture;
 let cardFrame;
 let cardOffset = 0;
 let sourceRect;
+let lesson = [];
+let taught = false;
 
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved && Array.isArray(saved.holes) && Array.isArray(saved.undo) && saved.draft) round = saved;
+  taught = localStorage.getItem('pin-stack-gesture-peek') === 'seen';
 } catch {}
 
 function persist() {
@@ -58,11 +63,61 @@ function started() {
   return !!(round.holes.length || round.undo.length || Object.values(round.draft).some(v => v !== null));
 }
 
-function show(name) {
+function stopLesson() {
+  for (const animation of lesson) animation?.cancel();
+  lesson = [];
+}
+
+function peekGestures() {
+  if (taught || motion.matches) return;
+  taught = true;
+  try { localStorage.setItem('pin-stack-gesture-peek', 'seen'); } catch {}
+  lesson = [
+    animate($('score-number'), [
+      {transform: 'none'},
+      {transform: 'translateY(-34%)', offset: .43},
+      {transform: 'translateY(5%)', offset: .77},
+      {transform: 'none'},
+    ], {duration: 510, delay: 330}),
+    animate($('active-card'), [
+      {transform: 'none'},
+      {transform: 'translateY(-24px) rotateX(6deg)', offset: .42},
+      {transform: 'translateY(2px)', offset: .76},
+      {transform: 'none'},
+    ], {duration: 540, delay: 670}),
+  ];
+}
+
+function celebrate() {
+  if (motion.matches) return;
+  const shine = $('receipt-shine');
+  animate(shine, [
+    {transform: 'translateX(-68%)', opacity: 0},
+    {transform: 'translateX(-15%)', opacity: .68, offset: .42},
+    {transform: 'translateX(64%)', opacity: 0},
+  ], {duration: 610, delay: 220});
+  const sparks = $('sparks');
+  for (let i = 0; i < 15; i++) {
+    const spark = document.createElement('i');
+    spark.className = 'spark';
+    sparks.append(spark);
+    const angle = (Math.PI * 2 * i) / 15;
+    const x = Math.cos(angle) * (104 + (i % 4) * 16);
+    const y = Math.sin(angle) * (94 + (i % 3) * 25);
+    const s = i % 2 === 0 ? 1 : -1;
+    animate(spark, [
+      {transform: 'translate(0, 0) scale(.45)', opacity: 0},
+      {transform: `translate(${x * .68}px, ${y * .68}px) rotate(${s * 28}deg)`, opacity: .88, offset: .32},
+      {transform: `translate(${x}px, ${y + 32}px) rotate(${s * 120}deg)`, opacity: 0},
+    ], {duration: 650 + (i % 4) * 26, delay: 190 + (i % 5) * 11}).finished.then(() => spark.remove(), () => spark.remove());
+  }
+}
+
+function show(name, focusHeading = true) {
+  stopLesson();
   screen = name;
   for (const section of screens) $(section).hidden = section !== name;
   $('round-link').hidden = name !== 'record' || !round.holes.length;
-  document.querySelector('.mast-page').textContent = name === 'summary' ? 'Round' : 'Play';
   const title = $('folio-title');
   const status = $('folio-status');
   if (name === 'home') {
@@ -73,6 +128,7 @@ function show(name) {
     status.textContent = 'Play';
   } else if (name === 'record') {
     paintHole();
+    peekGestures();
     title.innerHTML = `Hole<br>${number(round.index + 1)}`;
     status.textContent = `Par ${pars[round.index]}`;
   } else if (name === 'complete') {
@@ -83,20 +139,21 @@ function show(name) {
     title.textContent = 'Scorecard';
     status.textContent = `${shown.length} of 18 Holes`;
   }
-  $(name).querySelector('h1').focus({preventScroll: true});
+  if (focusHeading) $(name).querySelector('h1').focus({preventScroll: true});
   if (name === 'complete' && sourceRect) {
     const to = $('saved-card').getBoundingClientRect();
     const dx = sourceRect.left + sourceRect.width / 2 - to.left - to.width / 2;
     const dy = sourceRect.top + sourceRect.height / 2 - to.top - to.height / 2;
     animate($('saved-card'), [
-      {transform: `translate(${dx}px,${dy}px) scale(${sourceRect.width / to.width}) rotateX(0deg)`, opacity: .94},
-      {transform: 'translateY(-95px) rotateX(24deg) rotate(8deg) scale(.92)', opacity: 1, offset: .49},
-      {transform: 'translateY(5px) rotate(-5deg) scale(1.015)'},
-      {transform: 'rotate(-4deg)'},
-    ], {duration: 570, easing: 'cubic-bezier(.25, .6, .28, 1)'});
+      {transform: `translate3d(${dx}px,${dy}px,0) scale(${sourceRect.width / to.width}, ${sourceRect.height / to.height}) rotateX(0deg)`, opacity: .97},
+      {transform: 'translate3d(21px,-104px,54px) rotateX(42deg) rotateZ(23deg) scale(.86)', opacity: 1, offset: .34},
+      {transform: 'translate3d(-11px,12px,0) rotateX(-6deg) rotateZ(-10deg) scale(1.035)', offset: .73},
+      {transform: 'rotate(-7deg)'},
+    ], {duration: 690, easing: 'cubic-bezier(.25,.72,.27,1)'});
     for (const leaf of document.querySelectorAll('.receipt-back')) animate(leaf, [
       {opacity: 0}, {opacity: 1},
     ], {duration: 270, delay: 135});
+    if (round.draft.strokes < pars[round.index]) celebrate();
     sourceRect = null;
   } else {
     const lead = {home: '.cover-deck', record: '.ticket-deck', complete: '.receipt-deck', summary: '.summary-title'}[name];
@@ -112,11 +169,13 @@ function roll(id, value, direction, tracking) {
   if (el.textContent === String(text)) return;
   const sign = direction < 0 ? -1 : 1;
   const duration = tracking ? 115 : 235;
-  if (id === 'score-number' && !motion.matches) {
+  if (id === 'score-number') el.parentElement.toggleAttribute('data-wide', String(text).length > 1);
+  if ((id === 'score-number' || id === 'running-total') && !motion.matches) {
     el.parentElement.querySelector('.outgoing')?.remove();
-    const previous = document.createElement('span');
+    const previous = document.createElement(el.localName);
     previous.className = 'outgoing';
     previous.textContent = el.textContent;
+    previous.setAttribute('aria-hidden', 'true');
     el.before(previous);
     animate(previous, [
       {transform: 'none', opacity: .75},
@@ -125,8 +184,8 @@ function roll(id, value, direction, tracking) {
   }
   el.textContent = text;
   animate(el, [
-    {transform: `translateY(${sign * 82}%)`, opacity: .24},
-    {transform: 'none', opacity: 1},
+    {transform: `translateY(${sign * 82}%)`},
+    {transform: 'none'},
   ], {duration});
 }
 
@@ -139,7 +198,17 @@ function paintHole(previous, tracking) {
   $('hole-progress').textContent = `${number(index + 1)} / 18`;
   roll('score-number', draft.strokes, (draft.strokes ?? 0) - (previous?.strokes ?? 0), tracking);
   roll('putt-number', draft.putts, (draft.putts ?? 0) - (previous?.putts ?? 0), tracking);
-  $('active-card').dataset.tone = draft.strokes === null ? '' : tone(draft.strokes - par);
+  const card = $('active-card');
+  const nextTone = draft.strokes === null ? '' : tone(draft.strokes - par);
+  if ((card.dataset.tone ?? '') !== nextTone && previous) {
+    const film = $('tint-film');
+    film.dataset.tone = card.dataset.tone ?? '';
+    animate(film, [
+      {opacity: .94, transform: 'scale(1)'},
+      {opacity: 0, transform: 'scale(.97)'},
+    ], {duration: tracking ? 170 : 260});
+  }
+  card.dataset.tone = nextTone;
   $('score-type').textContent = draft.strokes === null ? '' : scoreName(draft.strokes - par);
   $('stroke-less').disabled = draft.strokes === null || draft.strokes <= 1;
   $('stroke-more').disabled = draft.strokes === 20;
@@ -147,12 +216,19 @@ function paintHole(previous, tracking) {
   $('putt-more').disabled = draft.putts !== null && draft.putts >= (draft.strokes ?? 20);
   $('stroke-more').parentElement.setAttribute('aria-label', `Strokes: ${draft.strokes ?? 'Not Entered'}`);
   $('putt-more').parentElement.setAttribute('aria-label', `Putts: ${draft.putts ?? 'Not Entered'}`);
+  $('putt-more').parentElement.toggleAttribute('data-selected', draft.putts !== null);
   $('fairway').previousElementSibling.textContent = par === 3 ? 'Fairway N/A' : 'Fairway';
   $('fairway').hidden = par === 3;
   for (const field of ['fairway', 'green']) {
-    for (const button of $(field).querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button.dataset.value === draft[field]));
+    const track = $(field);
+    let selection = -1;
+    for (const [i, button] of Array.from(track.querySelectorAll('button')).entries()) {
+      const picked = button.dataset.value === draft[field];
+      if (picked) selection = i;
+      button.setAttribute('aria-pressed', String(picked));
     }
+    track.toggleAttribute('data-selected', selection !== -1);
+    if (selection !== -1) track.style.setProperty('--segment', selection);
   }
   $('undo').disabled = !undo.length;
   $('finish').disabled = draft.strokes === null;
@@ -195,7 +271,7 @@ function paintReceipt() {
   const {index, holes} = round;
   const {strokes, putts} = holes[index];
   const par = pars[index];
-  $('complete-title').innerHTML = `Hole ${index + 1}<br>Complete`;
+  $('complete-title').textContent = `Hole ${index + 1} Complete`;
   $('complete-progress').textContent = `${number(index + 1)} / 18`;
   $('receipt-hole').textContent = `Hole ${number(index + 1)}`;
   $('receipt-score').textContent = strokes;
@@ -203,6 +279,7 @@ function paintReceipt() {
   $('receipt-par').textContent = `Par ${par}`;
   $('receipt-putts').textContent = putts === null ? 'Putts –' : `${putts} ${putts === 1 ? 'Putt' : 'Putts'}`;
   $('saved-card').dataset.tone = tone(strokes - par);
+  $('sparks').replaceChildren();
   const leaves = holes.slice(Math.max(0, index - 4), index).map((hole, i, visible) => {
     const leaf = document.createElement('div');
     const depth = visible.length - i;
@@ -269,6 +346,8 @@ $('active-card').addEventListener('pointerdown', (event) => {
     time: performance.now(), velocity: 0, mode: handle ? 'throw' : 'scrub', offset: cardOffset, before: round.draft};
   event.currentTarget.setPointerCapture(event.pointerId);
 });
+$('record').addEventListener('pointerdown', stopLesson, {capture: true});
+$('record').addEventListener('keydown', stopLesson, {capture: true});
 $('active-card').addEventListener('pointermove', (event) => {
   if (event.pointerId !== gesture?.id) return;
   const g = gesture;
@@ -338,12 +417,20 @@ function drawFan(position) {
     const card = fanCards[i];
     const delta = i - position;
     const d = Math.abs(delta);
-    const offset = Math.sign(delta) * (Math.min(d, 1) * 34 + Math.max(d - 1, 0) * 13);
-    const height = Math.min(5, d) * 8;
-    card.style.transform = `translate(-50%, -50%) translate(${offset}%, ${height}px) rotate(${clamp(delta, -5, 5) * 9}deg) scale(${1 - Math.min(5, d) * .059})`;
-    card.style.opacity = d > 4.1 ? '0' : '1';
-    card.style.zIndex = 100 - Math.round(d * 10);
+    card.style.opacity = d > 4.5 ? '0' : String(clamp((4.5 - d) * 2, 0, 1));
+    if (d > 4.5) continue;
+    const offset = Math.sign(delta) * (Math.min(d, 1) * 41 + Math.max(d - 1, 0) * 19);
+    const height = d * 15;
+    card.style.transform = `translate(-50%, -50%) translate3d(${offset}%, ${height}px, ${34 - d * 60}px) rotateY(${clamp(delta, -3, 3) * -16}deg) rotateX(${d * 2.5}deg) rotateZ(${delta * 11}deg)`;
+    card.style.setProperty('--dim', String(Math.min(.36, d * .11)));
+    card.style.zIndex = 100 - Math.round(d * 14);
   }
+  if (nearest === fanIndex) return;
+  const direction = nearest - fanIndex;
+  if (fanIndex === -1) $('running-total').textContent = cumulative[nearest];
+  else roll('running-total', cumulative[nearest], direction, true);
+  fanIndex = nearest;
+  $('running-label').textContent = `Through ${number(nearest + 1)}`;
   $('fan-label').textContent = `Hole ${number(nearest + 1)} / ${number(fanCards.length)}`;
   $('scrubber').value = nearest + 1;
   $('scrubber').setAttribute('aria-valuetext', `Hole ${nearest + 1}, ${shown[nearest].strokes} Strokes, ${scoreName(shown[nearest].strokes - pars[nearest])}`);
@@ -359,16 +446,17 @@ function selectCard(index, velocity = 0) {
   announce(`Hole ${fanTarget + 1}, ${hole.strokes} ${hole.strokes === 1 ? 'Stroke' : 'Strokes'}`);
 }
 
-function summary(useSample) {
+function summary(useSample, focusHeading = true) {
   reviewingSample = useSample;
   shown = useSample ? sample : round.holes;
   if (!shown.length) return;
   $('summary-mode').textContent = useSample ? 'Sample Round' : `${shown.length} of 18 Holes`;
-  const strokes = shown.reduce((sum, hole) => sum + hole.strokes, 0);
+  let strokes = 0;
+  cumulative = shown.map(hole => (strokes += hole.strokes));
   const toPar = strokes - pars.slice(0, shown.length).reduce((sum, par) => sum + par, 0);
   $('round-total').textContent = strokes;
   $('round-result').textContent = signed(toPar);
-  $('round-result').dataset.tone = tone(toPar);
+  $('round-result').dataset.result = toPar < 0 ? 'under' : toPar > 0 ? 'over' : 'even';
   const rate = (field, hit) => {
     const recorded = shown.filter(hole => hole[field] !== null);
     return recorded.length ? `${recorded.filter(hole => hole[field] === hit).length} / ${recorded.length}` : '–';
@@ -381,10 +469,11 @@ function summary(useSample) {
   fanCards = [...$('fan').children];
   $('scrubber').max = shown.length;
   $('scrubber').disabled = shown.length < 2;
+  fanIndex = -1;
   fanTarget = useSample ? 4 : shown.length - 1;
   drawFan(fanTarget);
   $('back').textContent = useSample || (!round.pending && round.holes.length === pars.length) ? 'Back to Play' : 'Resume Round';
-  show('summary');
+  show('summary', focusHeading);
 }
 
 $('fan-space').addEventListener('pointerdown', (event) => {
@@ -426,8 +515,8 @@ $('start').addEventListener('click', () => {
   else if (round.holes.length === pars.length) summary(false);
   else show('record');
 });
-$('sample').addEventListener('click', () => summary(true));
-$('play').addEventListener('click', () => { if (screen !== 'home') show('home'); });
+$('sample').addEventListener('click', () => summary(!round.holes.length));
+for (const button of document.querySelectorAll('[data-home]')) button.addEventListener('click', () => show('home'));
 $('round-link').addEventListener('click', () => summary(false));
 $('back').addEventListener('click', () => show(reviewingSample || (!round.pending && round.holes.length === pars.length) ? 'home' : round.pending ? 'complete' : 'record'));
 $('stroke-less').addEventListener('click', () => setStrokes(-1));
@@ -465,5 +554,5 @@ $('next').addEventListener('click', () => {
   show('record');
 });
 
-if (live) summary(true);
+if (live) summary(true, false);
 else if (started()) show('home');
