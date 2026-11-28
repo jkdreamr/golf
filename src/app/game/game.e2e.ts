@@ -26,7 +26,7 @@ async function seed(page: Page, includeDistances = false) {
   ] }];
   if (includeDistances) sessions.push(...chartSamples.filter(({ id }) => id === "carry" || id === "wedges"));
   await page.goto("/#game");
-  await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Trends", exact: true })).toBeVisible();
   await page.evaluate(async ({ rounds, totals, entries, sessions }) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("pin-local", 30);
@@ -67,15 +67,15 @@ test("filters rounds, scrubs to a source, and connects an annotation to the char
   }
   await chart.press("Home");
   await expect(chart).toHaveAttribute("aria-valuenow", "0");
-  await expect(page.getByRole("link", { name: "Open source round", exact: true })).toHaveAttribute("href", "#game?round=fixture-0");
+  await expect(page.getByRole("link", { name: "Open source round", exact: true })).toHaveAttribute("href", "#history?round=fixture-0&view=trends");
   if (isMobile) {
     const svg = chart.locator("svg");
     const plot = (await svg.boundingBox())!;
     await svg.dispatchEvent("click", { clientX: plot.x + plot.width * .75, clientY: plot.y + 48 });
-    await expect(page.getByRole("link", { name: "Annotate round" })).toHaveAttribute("href", "#journal?annotate=fixture-0");
+    await expect(page.getByRole("link", { name: "Annotate round" })).toHaveAttribute("href", "#history?annotate=fixture-0");
   }
   if ((page.viewportSize()?.width ?? 0) >= 1120) {
-    await expect(page.getByRole("complementary", { name: "Source record inspector" })).toContainText("Laurel Ridge");
+    await expect(page.getByRole("link", { name: "Open source round" })).toBeVisible();
     if (screenshotProject) await page.screenshot({ path: info.outputPath(`source-${imageName}.png`), animations: "disabled", scale: "css" });
   }
   await page.getByRole("link", { name: "Annotate round" }).click();
@@ -89,16 +89,17 @@ test("filters rounds, scrubs to a source, and connects an annotation to the char
   await page.getByRole("dialog", { name: "Entry type" }).getByRole("button", { name: "Notes" }).click();
   await expect(page.getByRole("button", { name: /Practice the low flight/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Commit to the landing spot/ })).not.toBeVisible();
-  await page.getByRole("link", { name: "Game", exact: true }).click();
+  await page.getByRole("link", { name: "Trends", exact: true }).click();
   await chart.press("Home");
   await page.getByRole("link", { name: "Practice the low flight" }).click();
   const note = page.getByRole("dialog", { name: "Practice the low flight" });
   await expect(note).toContainText("Start the ball at the center of the green.");
-  await expect(note.getByRole("link", { name: "Open source round" })).toHaveAttribute("href", "#journal?round=fixture-0");
+  await expect(note.getByRole("link", { name: "Open source round" })).toHaveAttribute("href", "#history?round=fixture-0");
 });
 
 test("exposes measured breakdowns and opens a practice result from its source", async ({ page }) => {
   await seed(page);
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByText("Detailed breakdowns", { exact: true }).click();
   await expect(page.getByRole("heading", { name: /recorded approach misses finished short/ })).toBeVisible();
   await page.getByRole("button", { name: "Set as practice focus" }).click();
@@ -111,7 +112,8 @@ test("exposes measured breakdowns and opens a practice result from its source", 
   await expect(source).toContainText("Quiet hands on the longer putts.");
   await expect(source).toContainText("Success · 6 ft");
   await source.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("link", { name: "Game", exact: true }).click();
+  await page.getByRole("link", { name: "Trends", exact: true }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByText("Detailed breakdowns", { exact: true }).click();
   await page.getByRole("button", { name: "Train this focus" }).click();
   await expect(page).toHaveURL(/#practice\?session=.+/);
@@ -127,6 +129,7 @@ test("opens dedicated analysis sections and jumps from the timeline to a lesson"
   const capture = async (name: string) => {
     if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled", scale: "css" });
   };
+  await page.getByRole("button", { name: "More", exact: true }).click();
   const terrain = page.getByRole("button", { name: "Season terrain" });
   await expect(terrain).toHaveAttribute("aria-expanded", "false");
   await terrain.click();
@@ -152,11 +155,13 @@ test("opens dedicated analysis sections and jumps from the timeline to a lesson"
   await expect(page.getByRole("region", { name: "Practice to course" })).toContainText("No causal comparison");
   await capture("game-practice");
   await page.goto("/#courses");
+  await page.getByText("Course memory", { exact: true }).click();
   await expect(page.getByLabel("Course layout")).toContainText("Laurel Ridge");
   await capture("courses-memory");
   await page.goto("/#journal");
-  const views = page.getByRole("group", { name: "Journal view" });
-  await views.getByRole("button", { name: "Timeline" }).click();
+  await page.getByText("More", { exact: true }).click();
+  const views = page.getByRole("group", { name: "History views" });
+  await views.getByRole("button", { name: "Activity chart" }).click();
   const scrubber = page.getByRole("slider", { name: "Select activity" });
   await scrubber.press("Home");
   await expect(scrubber).toHaveValue("0");
@@ -165,7 +170,7 @@ test("opens dedicated analysis sections and jumps from the timeline to a lesson"
   await page.getByRole("button", { name: "Open source record" }).click();
   await expect(page.getByRole("dialog", { name: "Commit to the landing spot" })).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await views.getByRole("button", { name: "Year" }).click();
+  await views.getByRole("button", { name: "Golf year" }).click();
   await expect(page.getByRole("region", { name: "Golf year" })).toContainText("19 rounds and 3 practice sessions");
   await capture("journal-year");
 });

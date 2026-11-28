@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 
-const roundButton = (page: Page) => page.getByRole("button", { name: /^Record a round$/i });
+const roundButton = (page: Page) => page.getByRole("button", { name: /^Start round$/i });
 const setup = (page: Page) => page.getByRole("dialog", { name: "Start a round" });
 const recorded = (page: Page) => page.getByRole("dialog", { name: "Record round" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Spreadsheet" });
@@ -93,6 +93,7 @@ test("sets a partial length and retains the actual hole number after reload", as
   await launch(page, context, !!info.project.metadata.standalone);
   await roundButton(page).click();
   await setup(page).getByRole("textbox", { name: /course name/i }).fill("Spyglass Hill");
+  await page.getByText("Round options", { exact: true }).click();
   await button(page, "Partial").click();
   await setup(page).getByRole("combobox", { name: "Starting hole" }).selectOption({ label: "17" });
   await setup(page).getByRole("combobox", { name: "Holes to play" }).selectOption("3");
@@ -114,6 +115,8 @@ test("starts a back nine at the chosen hole and navigates the actual course labe
   await roundButton(page).click();
   await setup(page).getByRole("textbox", { name: /course name/i }).fill("Point Lobos");
   await capture(page, info, "setup");
+  await page.getByText("Round options", { exact: true }).click();
+  await page.getByText("Course card", { exact: true }).click();
   await button(page, "Back nine").click();
   await setup(page).getByRole("combobox", { name: "Starting hole" }).selectOption({ label: "14" });
   await setup(page).getByRole("combobox", { name: /stat sheet/i }).selectOption({ label: "Performance" });
@@ -143,6 +146,7 @@ test("previews spreadsheet paste, rejects invalid blocks and undoes an applied b
   await launch(page, context, !!info.project.metadata.standalone);
   await roundButton(page).click();
   await setup(page).getByRole("textbox", { name: /course name/i }).fill("Pasatiempo");
+  await page.getByText("Round options", { exact: true }).click();
   await setup(page).getByRole("combobox", { name: "Entry method" }).selectOption("table");
   await setup(page).getByRole("button", { name: /start round/i }).click();
   const score = sheet(page).getByRole("spinbutton", { name: "Hole 1 score" });

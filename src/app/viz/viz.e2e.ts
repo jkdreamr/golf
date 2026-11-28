@@ -153,7 +153,7 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
 
 test("practice completion shows the outcomes that were actually logged", async ({ page }, info) => {
   await page.goto("/#practice");
-  await page.getByRole("region", { name: "Routines" }).getByRole("button", { name: /^Putting ladder/ }).click();
+  await page.getByRole("region", { name: "Drill library" }).getByRole("button", { name: /^Putting ladder/ }).click();
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: "Made", exact: true }).click();
   await page.getByRole("button", { name: "Missed", exact: true }).click();

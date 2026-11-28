@@ -44,6 +44,7 @@ async function seed(page: Page, state: "active" | "complete" | "tournament") {
       preferences: [], settings: [] }
   };
   await page.goto("/#settings");
+  await page.getByText("Data", { exact: true }).click();
   await page.getByRole("button", { name: "Backup & restore" }).click();
   const restore = page.getByRole("dialog", { name: "Backup & restore" });
   await restore.getByLabel("Pin JSON Backup").setInputFiles({ name: "ai.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
@@ -62,6 +63,7 @@ test("configures the default provider, tests once, and removes its local key", a
     await route.fulfill({ json: gemini({ ready: true }), headers: { "access-control-allow-origin": "*" } });
   });
   await page.goto("/#settings");
+  await page.getByText("Preferences", { exact: true }).click();
   const row = page.getByRole("button", { name: /Intelligence Off/ });
   await row.click();
   const settings = page.getByRole("dialog", { name: "Intelligence" });
@@ -79,6 +81,7 @@ test("configures the default provider, tests once, and removes its local key", a
   expect(requests).toBe(1);
   await shot(page, info, "connection");
   await page.reload();
+  await page.getByText("Preferences", { exact: true }).click();
   await page.getByRole("button", { name: /Intelligence On/ }).click();
   await settings.getByRole("button", { name: "Remove key" }).click();
   await expect(settings.getByLabel("API key")).toBeEmpty();
@@ -113,6 +116,7 @@ test("shows an evidence-only Focus rationale and weekly recap", async ({ page },
   await seed(page, "complete");
   let providerRequests = 0;
   await page.route(endpoint, async (route) => { providerRequests++; await route.abort(); });
+  await page.getByText("Preferences", { exact: true }).click();
   await page.getByRole("button", { name: /Intelligence Off/ }).click();
   const settings = page.getByRole("dialog", { name: "Intelligence" });
   await settings.getByRole("switch", { name: "Use AI" }).check();
@@ -148,6 +152,7 @@ test("hides AI tools and pauses connection tests during tournament recording", a
   await expect(page.getByRole("button", { name: "Quick note" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Recap" })).toHaveCount(0);
   await page.goto("/#settings");
+  await page.getByText("Preferences", { exact: true }).click();
   await page.getByRole("button", { name: /Intelligence Off/ }).click();
   const settings = page.getByRole("dialog", { name: "Intelligence" });
   await settings.getByRole("switch", { name: "Use AI" }).check();
