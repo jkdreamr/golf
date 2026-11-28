@@ -48,6 +48,17 @@ describe("spreadsheet import", () => {
     expect(await db.rounds.count()).toBe(1);
   });
 
+  it("imports distinct times on the same day together without round IDs", async () => {
+    const first = [...row];
+    const second = [...row];
+    first[1] = "2025-03-05T09:00:00";
+    second[1] = "2025-03-05T16:00:00";
+    const preview = () => previewImport({ headers, rows: [first, second] }, mapping);
+    expect(preview().rounds).toHaveLength(2);
+    await expect(importRounds(preview().rounds)).resolves.toEqual({ added: 2, skipped: 0 });
+    await expect(importRounds(preview().rounds)).resolves.toEqual({ added: 0, skipped: 2 });
+  });
+
   it("exports formula-like custom headers as CSV text", async () => {
     const customHeaders = [...headers, " =1+1"];
     const result = previewImport({ headers: customHeaders, rows: [[...row, "=2+2"]] }, defaultMapping(customHeaders));
