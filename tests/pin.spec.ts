@@ -38,6 +38,17 @@ test("records a partial round, keeps zero and false, and shows it in Journal", a
   await expect(page.getByRole("spinbutton", { name: "Hole 1 putts", exact: true })).toHaveValue("0");
   await expect(page.getByRole("combobox", { name: "Hole 1 GIR", exact: true })).toHaveValue("false");
   await expect(page.getByRole("spinbutton", { name: "Hole 2 score", exact: true })).toHaveValue("");
+  await button(page, "Close dialog").click();
+  await expect(page.getByRole("heading", { name: "Pine Ridge" })).toBeVisible();
+  await button(page, "Record").click();
+  await page.getByRole("link", { name: "Journal entry", exact: true }).click();
+  const note = page.getByRole("dialog", { name: "New journal entry" });
+  await expect(note).toBeVisible();
+  await note.getByRole("textbox", { name: "Title", exact: true }).fill("Round reflection");
+  await note.getByRole("button", { name: "Save Entry" }).click();
+  await expect(note).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Search History" }).fill("");
+  await expect(button(page, /Round reflection/)).toBeVisible();
 });
 
 test("opens offline after precaching and keeps demo data out of Journal", async ({ page, context }) => {
