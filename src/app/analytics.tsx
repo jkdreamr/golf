@@ -206,7 +206,7 @@ export function PerformanceExplorer({
   const additionalMetrics = options.filter((option) => !["scoring", "fir", "gir", "scrambling"].includes(option.id));
   const missCounts = ["left", "right", "short", "long", "other"].map((direction) => ({
     direction,
-    count: rounds.flatMap((round) => round.holes).filter((hole) => hole.played && hole.approachMiss === direction).length
+    count: rounds.flatMap((round) => round.holes).filter((hole) => hole.played && hole.greenInRegulation !== true && hole.approachMiss === direction).length
   }));
   const courseRows = useMemo(() => {
     const grouped = new Map<string, Round[]>();

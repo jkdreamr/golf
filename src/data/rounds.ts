@@ -125,6 +125,7 @@ export function applyHoleChanges(hole: HoleRecord, changes: Partial<Omit<HoleRec
   next.putts = count(next.putts, 0);
   next.penalties = count(next.penalties, 0);
   if (next.score !== null && next.putts !== null) next.putts = Math.min(next.putts, next.score);
+  if (next.greenInRegulation === true) next.approachMiss = null;
   const hasEnteredValue =
     next.score !== null ||
     next.putts !== null ||

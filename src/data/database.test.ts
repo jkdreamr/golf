@@ -71,6 +71,14 @@ describe("round persistence", () => {
     expect(blank.holes[0]).toMatchObject({ score: null, putts: null, penalties: null });
   });
 
+  it("clears an approach miss when a recorded GIR is corrected to yes", async () => {
+    const round = await createRound({ courseName: "Pine Ridge", holeCount: 9 });
+    const miss = await saveHole(round.id, 0, { greenInRegulation: false, approachMiss: "left" });
+    expect(miss.holes[0].approachMiss).toBe("left");
+    const hit = await saveHole(round.id, 0, { greenInRegulation: true });
+    expect(hit.holes[0]).toMatchObject({ greenInRegulation: true, approachMiss: null });
+  });
+
   it("upgrades legacy rounds and adds the journal table", async () => {
     const name = `pin-migration-${crypto.randomUUID()}`;
     const oldDatabase = new Dexie(name);
