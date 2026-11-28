@@ -2,25 +2,48 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "
 
 export const chapters = [
   { id: "start", label: "Pin", at: 0 },
-  { id: "chapter-scorecard", label: "Scorecard", at: .18 },
-  { id: "chapter-signature", label: "Signature", at: .36 },
-  { id: "chapter-trends", label: "Trends", at: .54 },
-  { id: "chapter-practice", label: "Practice", at: .73 },
-  { id: "finish", label: "Finish", at: .94 }
+  { id: "chapter-scorecard", label: "Journal", at: .34 },
+  { id: "chapter-trends", label: "Trends", at: .67 },
+  { id: "finish", label: "Finish", at: .99 }
 ] as const;
 
 const staticQuery = "(prefers-reduced-motion: reduce), (max-width: 767px) and (max-height: 740px), (max-height: 650px)";
-const mobileQuery = "(max-width: 767px)";
-const mobileLift = [0, -24, 0, -24, -24, 0];
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (n: number) => n * n * (3 - 2 * n);
 const last = chapters.length - 1;
 
+function iosEase(value: number, from: number, to: number) {
+  const x = clamp((value - from) / (to - from));
+  if (x === 0 || x === 1) return x;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 12; i++) {
+    const t = (lo + hi) / 2;
+    const curveX = .96 * (1 - t) ** 2 * t + t ** 3;
+    if (curveX < x) lo = t;
+    else hi = t;
+  }
+  const t = (lo + hi) / 2;
+  return 2.16 * (1 - t) ** 2 * t + 3 * (1 - t) * t ** 2 + t ** 3;
+}
+
+function renderScreen(phone: HTMLElement, index: number, phase: number) {
+  if (index === 0) {
+    const sheet = .52 * iosEase(phase, .12, .49) + .48 * iosEase(phase, .66, .97);
+    phone.style.setProperty("--screen-sheet", String(sheet));
+  } else if (index === 1) {
+    for (const [i, start] of [0, .07, .2, .28].entries()) {
+      phone.style.setProperty(`--screen-row-${i + 1}`, String(iosEase(phase, start, start + .28)));
+    }
+  } else {
+    phone.style.setProperty("--screen-title", String(iosEase(phase, .22, .64)));
+  }
+}
+
 export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: RefObject<HTMLDivElement | null>) {
   const [active, setActive] = useState(0);
-  const navigate = useRef<(index: number) => void>(undefined);
-  const jump = useCallback((index: number) => navigate.current?.(index), []);
+  const navigate = useRef<(index: number, instant: boolean) => void>(undefined);
+  const jump = useCallback((index: number, instant: boolean) => navigate.current?.(index, instant), []);
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -28,12 +51,9 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
     if (!track || !stage) return;
 
     const still = matchMedia(staticQuery);
-    const mobile = matchMedia(mobileQuery);
     const beats = Array.from(stage.querySelectorAll<HTMLElement>("[data-beat]"));
-    const faces = Array.from(stage.querySelectorAll<HTMLElement>("[data-product]"));
+    const phones = beats.map((beat) => beat.querySelector<HTMLElement>("[data-product]"));
     const titles = beats.map((beat) => beat.querySelector<HTMLElement>(".yardage-copy :is(h1, h2)")!);
-    const shell = stage.querySelector<HTMLElement>(".yardage-shell__glass")!;
-    const camera = stage.querySelector<HTMLImageElement>("[data-camera]")!;
     let frame = 0;
     let dirty = true;
     let start = 0;
@@ -41,9 +61,6 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
     let progress = -1;
     let current = -1;
     let pendingFocus = -1;
-    let dimensions: { width: number; height: number }[] = [];
-    let shellWidth = 1;
-    let shellHeight = 1;
     let staticOffsets: number[] = [];
 
     function activate(index: number) {
@@ -63,19 +80,14 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
       const index = t < .5 ? left : right;
       if (index !== current) activate(index);
 
-      const turn = Math.sin(t * Math.PI);
-      const lift = mobile.matches ? mix(mobileLift[left], mobileLift[right], t) : 0;
-      const tilt = `translate3d(0, ${lift}px, 0) perspective(1400px) rotateY(${turn * (left % 2 ? -13 : 13)}deg) rotateX(${-6 * turn}deg)`;
-      const a = dimensions[left];
-      const b = dimensions[right] ?? a;
-      const width = mix(a.width, b.width, t) * (1 - .06 * turn);
-      const height = mix(a.height, b.height, t) * (1 - .06 * turn);
-      shell.style.transform = `${tilt} scale(${width / shellWidth}, ${height / shellHeight})`;
-      if (faces[index]) {
-        const { width: w, height: h } = dimensions[index];
-        faces[index].style.transform = `${tilt} scale(${width / w}, ${height / h})`;
+      const phone = phones[index];
+      if (phone) {
+        const turn = Math.sin(t * Math.PI);
+        phone.style.transform = `perspective(1400px) rotateY(${turn * (left % 2 ? -11 : 11)}deg) rotateX(${-4 * turn}deg) scale(${1 - .035 * turn})`;
+        const from = index === 0 ? 0 : (chapters[index - 1].at + chapters[index].at) / 2;
+        const to = (chapters[index].at + chapters[index + 1].at) / 2;
+        renderScreen(phone, index, (p - from) / (to - from));
       }
-      camera.style.transform = `translate3d(${p * -2}%, ${p * -3}%, 0) scale(${1.02 + p * .21})`;
     }
 
     function tick() {
@@ -89,11 +101,6 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
           const rect = track!.getBoundingClientRect();
           start = rect.top + y;
           travel = Math.max(1, rect.height - stage!.offsetHeight);
-          dimensions = faces.map(({ offsetWidth, offsetHeight }) => ({
-            width: Math.max(1, offsetWidth), height: Math.max(1, offsetHeight)
-          }));
-          shellWidth = Math.max(1, shell.offsetWidth);
-          shellHeight = Math.max(1, shell.offsetHeight);
         }
         dirty = false;
       }
@@ -127,7 +134,7 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
       pendingFocus = -1;
       dirty = true;
       if (still.matches) {
-        for (const element of [camera, shell, ...faces]) element.removeAttribute("style");
+        for (const phone of phones) phone?.removeAttribute("style");
       }
       cancelAnimationFrame(frame);
       tick();
@@ -149,7 +156,7 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
     }
 
     const resize = new ResizeObserver(invalidate);
-    [track, stage, ...faces].forEach((element) => resize.observe(element));
+    [track, stage].forEach((element) => resize.observe(element));
     window.addEventListener("scroll", schedule, { passive: true });
     stage.addEventListener("pointerdown", cancelChapterFocus, { capture: true, passive: true });
     still.addEventListener("change", setMode);
