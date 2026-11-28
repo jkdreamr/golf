@@ -41,4 +41,15 @@ See [DESIGN.md](./DESIGN.md), [STATISTICS.md](./STATISTICS.md), and [QA.md](./QA
 
 ## Free static deployment
 
-Use an authorized free Cloudflare Pages project. Connect this Git repository, select the approved production branch, and set the build command to `npm run build`, the output directory to `dist`, and `NODE_VERSION` to `22`. Do not add Pages Functions, paid services, or billing. The same `dist` directory works on any HTTPS static host at its root. Routes use hashes, so a server-side rewrite is unnecessary. The checked-in `public/_headers` policy keeps service-worker update checks fresh on Pages.
+Use Cloudflare Pages Direct Upload on the free plan. With `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` already set in your shell, run:
+
+```sh
+npm ci
+npm run build
+# Create the project once.
+npx wrangler pages project create pin-golf --production-branch main
+# Upload this build to production, regardless of the current Git branch.
+npx wrangler pages deploy dist --project-name pin-golf --branch main
+```
+
+If the name is taken, choose another available name and use it in both commands. No Pages Functions, custom domain, billing, or paid services are needed. Pages serves missing navigation paths from `index.html` by default; keep top-level `404.html` out of `dist` to preserve that SPA fallback. Pin uses hash routes, so no catch-all redirect rule is needed. Vite copies `public/_headers` into `dist`; it keeps the shell, manifest, and service worker revalidatable while fingerprinted files under `/assets/` are immutable. The same `dist` works at the root of any HTTPS static host.

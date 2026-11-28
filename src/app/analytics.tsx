@@ -203,7 +203,7 @@ export function PerformanceExplorer({
   const previous = chartPoints.slice(-6, -3);
   const recentAverage = weightedAverage(recent);
   const previousAverage = weightedAverage(previous);
-  const customFields = options.filter((option) => !["scoring", "fir", "gir", "scrambling", "putts", "penalties"].includes(option.id));
+  const additionalMetrics = options.filter((option) => !["scoring", "fir", "gir", "scrambling"].includes(option.id));
   const missCounts = ["left", "right", "short", "long", "other"].map((direction) => ({
     direction,
     count: rounds.flatMap((round) => round.holes).filter((hole) => hole.played && hole.approachMiss === direction).length
@@ -268,9 +268,12 @@ export function PerformanceExplorer({
             ))}
           </div>
         </div>
-        <label className="field chart-metric"><span>Chart Metric</span><select value={metric} onChange={(event) => changeMetric(event.target.value)}>
-          {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select></label>
+        <details className="chart-metrics">
+          <summary>More Metrics</summary>
+          <div className="range-select" role="group" aria-label="More Chart Metrics">
+            {additionalMetrics.map((option) => <button key={option.id} type="button" aria-pressed={metric === option.id} className={metric === option.id ? "is-active" : ""} onClick={() => changeMetric(option.id)}>{option.label}</button>)}
+          </div>
+        </details>
         {chartPoints.length > 0 ? (
           <Graph points={chartPoints} unit={unit} target={goal} activeIndex={safeIndex} onActiveIndexChange={setActiveIndex} />
         ) : (
@@ -285,8 +288,6 @@ export function PerformanceExplorer({
           {goal !== null && <button className="text-button" type="button" onClick={() => void db.settings.delete(`goal:${metric}`)}>Clear</button>}
         </div>}
       </section>
-
-      {customFields.length > 0 && <p className="field-note">Custom statistics are available in the metric selector when those fields have values.</p>}
 
       <div className="analysis-grid">
         <section className="explorer-panel">

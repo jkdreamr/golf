@@ -96,7 +96,7 @@ export function PracticePage() {
   return (
     <div className="page-content practice-page">
       <div className="page-heading page-heading--row">
-        <div><p className="eyebrow">Practice instrument</p><h1>Practice with a purpose.</h1><p>Reusable routines. Fast attempts. Your history, on this device.</p></div>
+        <div><h1>Practice with a purpose.</h1><p>Reusable routines. Fast attempts. Your history, on this device.</p></div>
         <button className="button button--secondary" type="button" onClick={() => setEditing("new")}>Create Routine</button>
       </div>
       {unfinished.length > 0 && (
@@ -107,7 +107,7 @@ export function PracticePage() {
           </button>)}
         </section>
       )}
-      <div className="section-heading"><div><p className="eyebrow">Six ways to work</p><h2>Choose a routine.</h2></div></div>
+      <div className="section-heading"><h2>Choose a routine.</h2></div>
       {routines.length > 0 ? (
         <section className="practice-routine-list">
           {routines.map((routine) => <RoutineRow key={routine.id} routine={routine} onStart={() => void begin(routine)} onEdit={unfinished.some((session) => session.routineId === routine.id) && !routine.isSystem ? undefined : () => setEditing(routine)} />)}
@@ -134,8 +134,7 @@ export function PracticePage() {
 function RoutineRow({ routine, onStart, onEdit }: { routine: PracticeRoutine; onStart: () => void; onEdit?: () => void }) {
   return (
     <div className="routine-row">
-      <div className="routine-row__mark" aria-hidden="true">{routine.category === "Putting" ? "P" : routine.category === "Wedges" ? "W" : routine.category === "Approach" ? "A" : routine.category === "Bag" ? "B" : "S"}</div>
-      <div className="routine-row__content"><p className="eyebrow">{routine.category}</p><h3>{routine.name}</h3><p>{routine.description}</p></div>
+      <div className="routine-row__content"><h3>{routine.name}</h3><p>{routine.description}</p></div>
       <div className="routine-row__drills">{routine.drills.map((drill) => <span key={drill.id}>{drill.name}</span>)}</div>
       <div className="button-row">{onEdit && <button className="text-button" type="button" onClick={onEdit}>{routine.isSystem ? "Customize" : "Edit"}</button>}<button className="button button--quiet" type="button" onClick={onStart}>Start</button></div>
     </div>

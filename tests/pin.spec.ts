@@ -34,7 +34,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   expect(response?.fromServiceWorker()).toBe(true);
   await page.getByRole("link", { name: "Try the Demo" }).click();
   await expect(page.getByRole("heading", { name: "See the work, not a guess." })).toBeVisible();
-  await page.getByRole("combobox", { name: "Chart Metric", exact: true }).selectOption("fir");
+  await page.getByRole("button", { name: /^Fairways / }).click();
   await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
   await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuenow", "4");
   await page.getByRole("link", { name: "Journal", exact: true }).click();
@@ -62,8 +62,17 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await button(page, "Undo").click();
   await expect(page.getByText("0 of 0 made", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Try the Demo" }).click();
+  await expect(page.getByRole("combobox", { name: "Chart Metric", exact: true })).toHaveCount(0);
+  await page.getByText("More Metrics", { exact: true }).click();
+  await button(page, "Putts / hole").click();
+  await expect(page.getByRole("heading", { name: "Putts / hole", exact: true })).toBeVisible();
+  await expect(button(page, "Putts / hole")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Penalties / hole").click();
+  await expect(page.getByRole("heading", { name: "Penalties / hole", exact: true })).toBeVisible();
+  await page.getByText("More Metrics", { exact: true }).click();
   await button(page, /^Fairways /).click();
-  await expect(page.getByRole("combobox", { name: "Chart Metric", exact: true })).toHaveValue("fir");
+  await expect(button(page, /^Fairways /)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Fairways hit", exact: true })).toBeVisible();
   const chart = page.getByRole("slider", { name: "Select Round on Chart" });
   await chart.press("End");
   await expect(chart).toHaveAttribute("aria-valuenow", "4");
@@ -92,12 +101,24 @@ async function startRound(page: Page, course: string, template?: string) {
   await expect(page.getByRole("heading", { name: course, exact: true }).first()).toBeVisible();
 }
 
-test("live nine holes survive undo, autosave, reload, and finish", async ({ page }) => {
+test("live nine holes survive undo, autosave, reload, and finish", async ({ page, isMobile }) => {
   await startRound(page, "Juniper Live");
   const score = page.getByRole("spinbutton", { name: "Strokes on this Hole" });
   const progress = page.getByRole("button", { name: "Go to hole 1, recorded", exact: true });
+  const steppers = [button(page, "Decrease strokes"), score, button(page, "Increase strokes")];
+  if (isMobile) for (const control of steppers) {
+    const bounds = (await control.boundingBox())!;
+    expect(bounds.width).toBeGreaterThanOrEqual(56);
+    expect(bounds.height).toBeGreaterThanOrEqual(64);
+  }
   for (let hole = 1; hole <= 9; hole += 1) {
     await score.fill(String(hole === 9 ? 5 : 4));
+    if (hole === 1) {
+      await button(page, "Increase strokes").click();
+      await expect(score).toHaveValue("5");
+      await button(page, "Decrease strokes").click();
+      await expect(score).toHaveValue("4");
+    }
     if (hole < 9) await page.getByRole("button", { name: "Next Hole", exact: true }).last().click();
   }
   await button(page, "Undo Last Change").click();
@@ -128,6 +149,9 @@ const drills = [
 
 test("all six practice drills record and undo a result", async ({ page }) => {
   await page.goto("/#practice");
+  await expect(page.getByText("Practice instrument", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Six ways to work", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".routine-row__mark, .routine-row__content .eyebrow")).toHaveCount(0);
   for (const [routine, action, input] of drills) {
     const card = page.locator(".routine-row").filter({ has: page.getByRole("heading", { name: routine, exact: true }) });
     await card.getByRole("button", { name: "Start", exact: true }).click();
@@ -152,6 +176,9 @@ test("template changes do not rename historical statistics", async ({ page }) =>
   await expect(page.getByLabel("Original Field", { exact: true })).toBeVisible();
   await page.getByLabel("Original Field", { exact: true }).fill("7");
   await button(page, "Finish Round").click();
+  await page.getByText("More Metrics", { exact: true }).click();
+  await button(page, "Original Field").click();
+  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuetext", /: 7\.00$/);
   await page.getByRole("link", { name: "Data", exact: true }).click();
   await page.locator(".journal-row").filter({ hasText: "Trackable" }).getByRole("button", { name: "Edit Template" }).click();
   await page.getByLabel("Label", { exact: true }).fill("Renamed Field");
