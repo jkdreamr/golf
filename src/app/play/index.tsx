@@ -14,7 +14,7 @@ import { holeOrder, readPlan, writePlan, type Layout, type RoundPlan } from "./r
 import { HoleEntry, tooManyPutts, type HolePatch } from "./hole-entry";
 import { Spreadsheet } from "./spreadsheet";
 import { RoundReview } from "./round-review";
-import { SignatureArtwork } from "./signature";
+import { RoundSignature } from "../viz";
 import "./play.css";
 
 type CardEdits = Array<number | null | undefined>;
@@ -170,7 +170,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
           <h3>Recent courses</h3>
           {recentCourses.map(({ course, round }) => <button type="button" className="pin-row" disabled={saving} key={course.id}
             aria-label={`Quick start ${course.name}`} onClick={() => quickStart(course, round)}>
-            {round.status === "complete" && <SignatureArtwork round={round} size={48} />}
+            {round.status === "complete" && <RoundSignature round={round} size={48} />}
             <span className="pin-row__copy"><strong>{course.name}</strong><small>{[round.teeName, `${holeOrder(round.holes.length, readPlan(round)).length} holes`].filter(Boolean).join(" · ")}</small></span>
             <Icon name="chevron" size={18} />
           </button>)}

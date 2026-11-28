@@ -19,6 +19,7 @@ import { LivingScorecard } from "./app/ui/scorecard";
 import { Home } from "./app/home";
 import { isStandalone, routeHref, useRoute } from "./app/shell/router";
 import { Workspace } from "./app/shell/workspace";
+import { VizGallery } from "./app/viz/gallery";
 import "./styles/system.css";
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -38,7 +39,7 @@ function DemoScorecard({ round = DEMO_ROUNDS.at(-1)! }: { round?: Round }) {
 function App() {
   const route = useRoute();
   const { page } = route;
-  const isPersonal = page !== "landing" && page !== "demo";
+  const isPersonal = page !== "landing" && page !== "demo" && page !== "viz";
   const [theme, setTheme] = useState<"light" | "dark" | null>(() => localStorage.getItem("pin-theme") === "dark" ? "dark" : localStorage.getItem("pin-theme") === "light" ? "light" : null);
   const [dialog, setDialog] = useState<"record" | "round" | "print" | "install" | "note" | "search" | null>(null);
   const [query, setQuery] = useState("");
@@ -135,6 +136,7 @@ function App() {
       {page === "practice" && <PracticePage key={route.sessionId ?? "practice"} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />}
       {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
       {page === "courses" && <Courses onRecord={onStartRound} />}
+      {page === "viz" && <VizGallery onInspect={setInspected} />}
       {page === "demo" && <><div className="page-content demo-workspace">
         <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#home" className="button button--secondary">Start with Your Own Data</a></div>
         <DemoScorecard key={round?.id ?? "default"} round={round} />

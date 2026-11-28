@@ -7,7 +7,7 @@ import { getScoreToPar, summarizePerformance } from "../../stats/engine";
 import { layoutKey, teeKey } from "../../stats/explorer";
 import { Dialog, EmptyState, Icon, SignedScore, formatDate } from "../common";
 import { hidesUnfinishedTournamentStats } from "../../domain/round-privacy";
-import { SignatureArtwork } from "../play/signature";
+import { RoundSignature } from "../viz";
 import { Skeleton } from "../ui/primitives";
 import { routeHref, useRoute } from "../shell/router";
 import "./journal.css";
@@ -133,7 +133,7 @@ function TimelineRow({ item, onOpen }: { item: Item; onOpen: () => void }) {
     <time dateTime={item.date}><strong>{formatDate(item.date, { day: "numeric" })}</strong><span>{formatDate(item.date, { weekday: "short" })}</span></time>
     <span className="journal-activity-text"><strong>{item.title}</strong><small>{item.detail}</small></span>
     {score !== null && <span className="journal-activity-score"><strong>{score}</strong><small>{toPar === null ? "strokes" : <><SignedScore score={toPar} /> to par</>}</small></span>}
-    {publicStats && item.round?.status === "complete" && <SignatureArtwork round={item.round} size={48} decorative />}
+    {publicStats && item.round?.status === "complete" && <RoundSignature round={item.round} size={48} decorative />}
     <Icon name="chevron" size={16} />
   </button>;
 }

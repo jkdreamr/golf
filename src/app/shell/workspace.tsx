@@ -66,7 +66,7 @@ export function Workspace({ page, standalone, rounds = [], sessions = [], onReco
       {inspector ? <>
         <p><strong>{inspector.courseName}</strong></p>
         <p>{formatDate(inspector.startedAt)} · {inspector.holeCount} holes{inspector.teeName ? " · " + inspector.teeName : ""}</p>
-        <a href={routeHref(page, { round: inspector.id })} className="button button--secondary">Open scorecard</a>
+        <a href={routeHref(page === "viz" ? "demo" : page, { round: inspector.id })} className="button button--secondary">Open scorecard</a>
       </> : <p>{page === "game" || page === "demo" ? "Select a point on the chart to see its round." : "No round selected"}</p>}
       {page === "home" && !inspector && <section className="workspace-shortcuts" aria-label="Keyboard shortcuts">
         <h2>Shortcuts</h2>

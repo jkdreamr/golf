@@ -4,7 +4,7 @@ import { getScoreToPar, summarizePerformance } from "../../stats/engine";
 import { Icon, SignedScore, formatDate } from "../common";
 import { Button, Segmented } from "../ui/primitives";
 import { scoreRelation } from "../ui/scorecard";
-import { SignatureArtwork } from "./signature";
+import { RoundSignature } from "../viz";
 
 const metrics = [
   { id: "score", label: "Score" }, { id: "putts", label: "Putts" }, { id: "gir", label: "GIR" },
@@ -92,17 +92,17 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
       </div>
       <Button tone={complete ? "primary" : "secondary"} onClick={complete ? onBack : onEdit}>{complete ? "Done" : "Edit holes"}</Button>
     </header>
-    <section className="play-review__overview" aria-label="Round summary">
-      <div className="play-review__score">
+    <div className="play-review__overview">
+      <section className="play-review__score" aria-label="Round summary">
         <div className="play-review__result"><strong>{summary.scoring.recorded ? summary.scoring.total : missing}</strong>
           <div><b>{summary.scoring.recorded ? "Strokes" : "Strokes unknown"}</b>
             <span>{summary.holesPlayed} {summary.holesPlayed === 1 ? "hole" : "holes"} played</span></div>
         </div>
         {relative !== null && <div className="play-review__relative"><strong><SignedScore score={relative} /></strong><span>To par{paired < summary.scoring.recorded ? ` across ${paired} ${paired === 1 ? "hole" : "holes"}` : ""}</span></div>}
         {exceptional.length > 0 && <p className="play-review__highlights">{exceptional.map((entry) => <span key={entry}>{entry}</span>)}</p>}
-      </div>
-      <SignatureArtwork round={round} selected={selected} onSelect={onSelect} animate={complete} />
-    </section>
+      </section>
+      <RoundSignature round={round} selected={selected} onSelect={onSelect} animate={complete} />
+    </div>
     <div className="play-review__body">
       <section className="play-card" aria-label="Living scorecard">
         <div className="play-card__bar"><h2>Scorecard</h2>
