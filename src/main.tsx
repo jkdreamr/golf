@@ -163,7 +163,7 @@ function App() {
     {page === "landing" ? <Suspense fallback={<main id="main" tabIndex={-1} className="app-main"><Skeleton label="Loading Pin" /></main>}>
       <Landing onPrint={onPrint} onInstall={() => void install()} />
     </Suspense>
-      : <Workspace page={page} standalone={standalone} inspector={page === "viz" ? inspected : undefined}>{main}</Workspace>}
+      : <Workspace route={route} standalone={standalone} inspector={page === "viz" ? inspected : undefined}>{main}</Workspace>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <div className="pin-group">{["Play", "Practice", "History", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}
       {query.trim() && rounds.filter((item) => item.courseName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8).map((item) => <ListRow key={item.id} title={item.courseName} onClick={() => { setDialog(null); location.hash = routeHref("journal", { round: item.id }); }} />)}</div></Dialog>}

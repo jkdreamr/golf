@@ -122,3 +122,26 @@ test("mobile workspace keeps glass chrome readable and in place while scrolling"
     await expect(sheet).toHaveCSS("backdrop-filter", "none");
   }
 });
+
+test("standalone edge swipe returns to the previous page without requiring motion", async ({ page, context }, info) => {
+  test.skip(!info.project.metadata.standalone);
+  await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#play");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  const edge = page.locator(".workspace-swipe-edge");
+  const swipe = (to: number) => edge.evaluate((node, end) => {
+    for (const [type, clientX] of [["pointerdown", 3], ["pointermove", end], ["pointerup", end]] as const) {
+      node.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, pointerId: 1, pointerType: "touch", isPrimary: true, clientX, clientY: 100
+      }));
+    }
+  }, to);
+  await swipe(15);
+  await expect(page).toHaveURL(/#settings$/);
+  await expect(page.locator(".workspace-canvas")).toHaveCSS("translate", "none");
+  await swipe(200);
+  await expect(page).toHaveURL(/#play$/);
+  await expect(page.getByRole("heading", { name: "Play" })).toBeVisible();
+});

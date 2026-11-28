@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren } 
 import type { Round } from "../../domain/types";
 import { formatDate } from "../common";
 import { Icon, ContourMark } from "../ui/icons";
-import { routeHref, type Page } from "./router";
+import { routeHref, type Page, type Route } from "./router";
+import { useWorkspaceMotion } from "./workspace-motion";
 import "../home/workspace.css";
 
 const links = [{ id: "play", name: "Play", icon: "home", key: "H" }, { id: "practice", name: "Practice", icon: "practice", key: "P" }, { id: "history", name: "History", icon: "journal", key: "J" }] as const;
@@ -30,12 +31,14 @@ function useWorkspaceScroll(page: Page) {
   }, [page]);
 }
 
-export function Workspace({ page, standalone, inspector, children }: PropsWithChildren<{
-  page: Page; standalone: boolean; inspector?: Round;
+export function Workspace({ route, standalone, inspector, children }: PropsWithChildren<{
+  route: Route; standalone: boolean; inspector?: Round;
 }>) {
+  const { page } = route;
   useWorkspaceScroll(page);
   const destination = page === "record" || page === "courses" ? "play" : page === "demo" || page === "viz" ? "history" : page;
   const canvas = useRef<HTMLDivElement>(null);
+  const swipe = useWorkspaceMotion(canvas, route, standalone);
   const [compactTitle, setCompactTitle] = useState("");
 
   useEffect(() => {
@@ -68,6 +71,7 @@ export function Workspace({ page, standalone, inspector, children }: PropsWithCh
       <a href="#settings" className="workspace-settings" aria-current={page === "settings" ? "page" : undefined}><Icon name="settings" size={19} /><span>Settings</span></a>
     </aside>
     <div className="workspace-canvas" ref={canvas}>{children}</div>
+    {swipe && <div className="workspace-swipe-edge" aria-hidden="true" {...swipe} />}
     {inspector && <aside className="workspace-inspector" aria-label="Source record inspector">
       <h2>Source record</h2>
         <p><strong>{inspector.courseName}</strong></p>
