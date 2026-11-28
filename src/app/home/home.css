@@ -142,7 +142,7 @@
 }
 
 .home-reading h2 { color: var(--ink-secondary); padding: 0; }
-.home-reading__signature, .home-trend, .home-focus--empty { display: none; }
+.home-reading__signature, .home-trend { display: none; }
 
 .home-reading__body {
   display: flex;
@@ -206,7 +206,7 @@
   .home-reading__signature:has(svg) { display: grid; align-items: center; grid-column: 2; grid-row: 1 / span 2; color: var(--accent-strong); }
   .home-reading__signature svg { width: 100%; height: auto; }
   .home-reading__footer { grid-column: 1 / -1; }
-  .home-trend, .home-focus--empty { display: block; }
+  .home-trend { display: block; }
   .home-trend { border-top: 1px solid var(--line); padding-top: var(--space-4); }
   .home-trend header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
   .home-trend header h2 { padding: 0; }

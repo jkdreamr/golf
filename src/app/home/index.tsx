@@ -169,7 +169,7 @@ export function Home({ rounds, sessions, standalone, unavailable, onStart, onRou
             </>}
           </section>
           {lastPractice && lastRound && <RecentPractice session={lastPractice} />}
-          <section className={`home-section home-focus${focus ? "" : " home-focus--empty"}`}>
+          <section className="home-section home-focus">
             <h2>Current focus</h2>
             {focus ? <a className="home-row" href={focus.href}><span><strong>{focus.title}</strong>{focus.body && <small>{focus.body}</small>}</span><Icon name="chevron" size={17} /></a>
               : <a className="home-row" href="#focus"><span><strong>Choose a focus</strong><small>Pick one thing to work on.</small></span><Icon name="chevron" size={17} /></a>}

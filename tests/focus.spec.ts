@@ -79,6 +79,8 @@ async function startFocus(page: Page) {
 
 test("starts a suggested focus, opens its practice session, and completes it", async ({ page }, info) => {
   await seed(page);
+  await page.goto("/#home");
+  await page.getByRole("link", { name: /Choose a focus/ }).click();
   const suggested = page.getByRole("list", { name: "Suggested from your records" });
   const mobile = (page.viewportSize()?.width ?? 0) <= 720;
   await expect(suggested.getByRole("button", { name: /Fewer three-putts/ })).toContainText("8 three-putts in your last 90 recorded holes");
