@@ -75,6 +75,7 @@ test("multi-drill routine progresses across drills, resumes from its snapshot an
 test("batch entry, attempt editing and favorites persist", async ({ page }) => {
   await library(page);
   await button(page, "Add Putting ladder to favorites").click();
+  await expect(button(page, "Remove Putting ladder from favorites")).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(page.getByRole("listitem").first()).toContainText("Putting ladder");
   await expect(button(page, "Remove Putting ladder from favorites")).toHaveAttribute("aria-pressed", "true");

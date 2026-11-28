@@ -198,12 +198,15 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(svg.locator(".chart-average")).toHaveCount(0);
   await chart.press("Home");
   await chart.press("ArrowRight");
+  await expect(chart).toHaveAttribute("aria-valuenow", "1");
   const point = svg.locator("circle");
-  const bounds = (await point.boundingBox())!;
   await chart.press("End");
   await svg.evaluate((plot) => plot.scrollIntoView({ block: "center", behavior: "instant" }));
   const plot = (await svg.boundingBox())!;
-  const x = bounds.x + bounds.width / 2 + 6;
+  const viewWidth = await svg.evaluate((element: SVGSVGElement) => element.viewBox.baseVal.width);
+  const [, firstRoundX, secondRoundX] = (await svg.locator(".chart-line").getAttribute("d"))!
+    .slice(1).split("C").map((segment) => Number(segment.split(" ").at(-1)!.split(",")[0]));
+  const x = plot.x + (firstRoundX + (secondRoundX - firstRoundX) / 3) / viewWidth * plot.width;
   const y = plot.y + plot.height / 2;
   const touch = isMobile && browserName === "chromium" ? await page.context().newCDPSession(page) : null;
   if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
@@ -214,7 +217,10 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(chart).toHaveAttribute("aria-valuenow", "1");
   await expect(svg.locator(".chart-line")).toHaveAttribute("mask", /^url/);
   await expect(svg.locator(".chart-line")).toHaveCSS("stroke", idleStroke);
-  await expect.poll(async () => (await point.boundingBox())!.x).toBeGreaterThan(bounds.x + 2);
+  await expect.poll(async () => {
+    const cursor = (await point.boundingBox())!;
+    return Math.abs(cursor.x + cursor.width / 2 - x);
+  }).toBeLessThan(1.1);
   await expect(page.locator(".chart__reading")).toContainText("Single Round:");
   if (touch) {
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
