@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import type { Course, FairwayResult, HoleRecord, MissDirection, Round, RoundClassification, StatField } from "../domain/types";
+import type { Course, FairwayResult, HoleRecord, MissDirection, Round, RoundClassification, RoundEntryMode, StatField } from "../domain/types";
 import { DEFAULT_TEMPLATES } from "../data/templates";
 import { db } from "../data/database";
 import { applyHoleChanges, createRound, finishRound as finishRoundRecord, saveHole, updateRoundDetails } from "../data/rounds";
@@ -10,7 +10,7 @@ import { Dialog, Fullscreen, Icon, InlineNotice, ListRow, SignedScore, formatDat
 type CardEdits = Array<number | null | undefined>;
 const tooManyPutts = ({ putts, score }: HoleRecord) => putts !== null && score !== null && putts > score;
 
-export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; onStarted: (round: Round, mode: "hole" | "table") => void }) {
+export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; onStarted: (round: Round) => void }) {
   const courses = useLiveQuery(() => db.courses.orderBy("normalizedName").toArray(), []);
   const storedTemplates = useLiveQuery(() => db.templates.orderBy("name").toArray(), []);
   const templates = storedTemplates?.length ? storedTemplates : DEFAULT_TEMPLATES;
@@ -24,7 +24,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
   const [yardages, setYardages] = useState<CardEdits>([]);
   const [classification, setClassification] = useState<RoundClassification>("casual");
   const [tournamentMode, setTournamentMode] = useState(false);
-  const [entryMode, setEntryMode] = useState<"hole" | "table">("hole");
+  const [entryMode, setEntryMode] = useState<RoundEntryMode>("hole");
   const [playedOn, setPlayedOn] = useState(() => {
     const date = new Date();
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -93,6 +93,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
       const template = templates.find((candidate) => candidate.id === templateId) ?? DEFAULT_TEMPLATES[0];
       const round = await createRound({
         courseName,
+        entryMode,
         startedAt: entryMode === "table" ? new Date(`${playedOn}T12:00:00`).toISOString() : undefined,
         location,
         teeName,
@@ -105,7 +106,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
         templateName: template.name,
         templateFields: template.fields
       });
-      onStarted(round, entryMode);
+      onStarted(round);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Pin could not save this round. Try again.");
       setSaving(false);
@@ -532,13 +533,13 @@ export function RoundInstrument({ round, index, onSelect, onRecord, onClose, onM
   </div>;
 }
 
-export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hole" }: { initialRound: Round; onDone: (round: Round) => void; onBack: () => void; initialMode?: "hole" | "table" }) {
+export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: Round; onDone: (round: Round) => void; onBack: () => void }) {
   const [round, setRound] = useState(initialRound);
   const [selectedHole, setSelectedHole] = useState(Math.max(0, initialRound.holes.findIndex((hole) => !hole.played)));
   const [metric, setMetric] = useState<ScorecardMetric>("score");
   const [syncState, setSyncState] = useState("Saved on this Device");
   const [undoState, setUndoState] = useState<{ index: number; hole: HoleRecord } | null>(null);
-  const [mode, setMode] = useState<"review" | "hole" | "table" | "finish">(initialRound.status === "complete" ? "review" : initialMode);
+  const [mode, setMode] = useState<"review" | RoundEntryMode | "finish">(initialRound.status === "complete" ? "review" : initialRound.entryMode ?? "hole");
   const [sheet, setSheet] = useState("");
   const queue = useRef<Promise<void>>(Promise.resolve());
   const savingFailed = useRef(false);
@@ -568,6 +569,11 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
     setUndoState({ index: holeIndex, hole: before });
     setRound((current) => ({ ...current, holes: current.holes.map((item, index) => index === holeIndex ? applyHoleChanges(item, changes) : item) }));
     save(() => saveHole(round.id, holeIndex, changes));
+  }
+  function switchEntryMode(entryMode: RoundEntryMode) {
+    setSheet("");
+    setMode(entryMode);
+    if (round.status === "in-progress") save(() => updateRoundDetails(round.id, { entryMode }));
   }
   function undo() {
     if (!undoState) return;
@@ -627,6 +633,7 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
           </table>
         </div>
         <button type="button" className="button button--quiet" onClick={undo} disabled={!undoState}>Undo Last Change</button>
+        <button type="button" className="button button--quiet" onClick={() => switchEntryMode("hole")}>Hole by hole</button>
       {round.status === "in-progress" && <button className="button button--primary" onClick={() => void finish()}>Finish round</button>}
     </Dialog>}
     {mode === "finish" && <Fullscreen label="Round complete" onClose={() => onDone(round)}>
@@ -650,10 +657,11 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
     </div>}
     {sheet && <Dialog title={sheet} className="v3-sheet" onClose={() => setSheet("")}>
       {sheet === "Scorecard metrics" && <div className="v3-group">{[{ id: "penalties", label: "Penalties" }, ...round.templateFields].map(({ id, label }) => <ListRow key={id} title={label} onClick={() => { setMetric(id); setSheet(""); }} />)}</div>}
-      {sheet === "Edit holes" && <div className="v3-group"><ListRow title="Hole by hole" onClick={() => { setSheet(""); setMode("hole"); }} /><ListRow title="Spreadsheet" onClick={() => { setSheet(""); setMode("table"); }} /></div>}
+      {sheet === "Edit holes" && <div className="v3-group"><ListRow title="Hole by hole" onClick={() => switchEntryMode("hole")} /><ListRow title="Spreadsheet" onClick={() => switchEntryMode("table")} /></div>}
       {sheet === "Classification" && <div className="segmented-control" role="group" aria-label="Classification">{(["casual", "competitive", "tournament"] as const).map((classification) => <button className="segment" key={classification} aria-pressed={round.classification === classification} onClick={() => { setRound((current) => ({ ...current, classification })); save(() => updateRoundDetails(round.id, { classification })); setSheet(""); }}>{classification[0].toUpperCase() + classification.slice(1)}</button>)}</div>}
       {sheet === "Round notes" && <label className="field"><span>Round notes</span><textarea value={round.notes} rows={4} maxLength={2000} onChange={(event) => { const notes = event.target.value; setRound((current) => ({ ...current, notes })); save(() => updateRoundDetails(round.id, { notes })); }} /></label>}
       {sheet === "More" && <div className="form-stack">
+        <ListRow title="Spreadsheet" onClick={() => switchEntryMode("table")} />
         <NumberEntry label="Putts" value={hole.putts} min={0} max={99} onChange={(putts) => record({ putts })} />
         {!isTournament && <>
           <NumberEntry label="Penalties" value={hole.penalties} min={0} max={99} onChange={(penalties) => record({ penalties })} />

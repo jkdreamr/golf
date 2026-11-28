@@ -14,6 +14,18 @@ test("records a partial round, keeps zero and false, and shows it in Journal", a
   await page.getByRole("spinbutton", { name: "Hole 1 score", exact: true }).fill("4");
   await page.getByRole("spinbutton", { name: "Hole 1 putts", exact: true }).fill("0");
   await page.getByRole("combobox", { name: "Hole 1 GIR", exact: true }).selectOption("false");
+  await button(page, "Close dialog").click();
+  await page.reload();
+  const resume = button(page, "Resume Round: Pine Ridge");
+  await resume.click();
+  await expect(page.getByRole("dialog", { name: "Spreadsheet" })).toBeVisible();
+  await button(page, "Hole by hole").click();
+  await button(page, "Close round").click();
+  await page.reload();
+  await resume.click();
+  await expect(page.getByRole("dialog", { name: "Record round" })).toBeVisible();
+  await button(page, "More").click();
+  await button(page, "Spreadsheet").click();
   await page.getByRole("button", { name: "Finish round", exact: true }).click();
   await button(page, "Done").click();
   await expect(button(page, /Pine Ridge.*Last round/)).toBeVisible();

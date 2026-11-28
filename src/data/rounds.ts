@@ -94,6 +94,7 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
     startedAt: input.startedAt ?? now,
     completedAt: null,
     status: "in-progress",
+    entryMode: input.entryMode ?? "hole",
     classification: input.classification ?? "casual",
     tournamentMode: input.tournamentMode ?? false,
     templateId: input.templateId ?? "essential",
@@ -141,7 +142,7 @@ export function applyHoleChanges(hole: HoleRecord, changes: Partial<Omit<HoleRec
   return { ...next, played: changes.played ?? hasEnteredValue };
 }
 
-export async function updateRoundDetails(roundId: string, changes: Partial<Pick<Round, "notes" | "classification">>): Promise<void> {
+export async function updateRoundDetails(roundId: string, changes: Partial<Pick<Round, "notes" | "classification" | "entryMode">>): Promise<void> {
   await db.rounds.update(roundId, { ...changes, updatedAt: new Date().toISOString() });
 }
 

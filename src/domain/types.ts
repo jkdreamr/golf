@@ -37,6 +37,7 @@ export interface Course {
 
 export type RoundClassification = "casual" | "competitive" | "tournament";
 export type RoundStatus = "in-progress" | "complete" | "abandoned";
+export type RoundEntryMode = "hole" | "table";
 
 export interface Round {
   id: string;
@@ -48,6 +49,7 @@ export interface Round {
   startedAt: string;
   completedAt: string | null;
   status: RoundStatus;
+  entryMode?: RoundEntryMode;
   classification: RoundClassification;
   tournamentMode: boolean;
   templateId: string;
@@ -160,6 +162,7 @@ export interface Setting {
 
 export interface RoundStartInput {
   courseName: string;
+  entryMode?: RoundEntryMode;
   startedAt?: string;
   location?: string;
   teeName?: string;

@@ -64,7 +64,6 @@ function App() {
   const [page, setPage] = useState(pageFromHash);
   const [theme, setTheme] = useState<"light" | "dark" | null>(() => localStorage.getItem("pin-theme") === "dark" ? "dark" : localStorage.getItem("pin-theme") === "light" ? "light" : null);
   const [round, setRound] = useState<Round | null>(null);
-  const [initialMode, setInitialMode] = useState<"hole" | "table">("hole");
   const [dialog, setDialog] = useState<"record" | "round" | "print" | "install" | "note" | null>(null);
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [storageError, setStorageError] = useState(false);
@@ -103,8 +102,7 @@ function App() {
   const onPrint = () => setDialog("print");
   const active = rounds.filter((item) => item.status === "in-progress");
   const complete = rounds.filter((item) => item.status === "complete" && item.holes.some((hole) => hole.played));
-  function openRound(item: Round, mode: "hole" | "table" = "hole") {
-    setInitialMode(mode);
+  function openRound(item: Round) {
     setRound(item);
   }
 
@@ -124,7 +122,7 @@ function App() {
     {offlineReady && <div className="sr-only" role="status">Pin is ready to open offline.</div>}
     {page === "home" ? <Landing onPrint={onPrint} /> : <main className="app-main" id="main" tabIndex={-1}>
       {(!round || round.status === "complete") && page !== "data" && <a className="icon-button v3-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
-      {round ? <RoundRecorder key={round.id} initialRound={round} initialMode={initialMode} onDone={() => setRound(null)} onBack={() => setRound(null)} /> : <>
+      {round ? <RoundRecorder key={round.id} initialRound={round} onDone={() => setRound(null)} onBack={() => setRound(null)} /> : <>
         {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} onStartRound={onStartRound} onRound={openRound} />}
         {page === "journal" && <Journal rounds={rounds} onRound={openRound} showNote={dialog === "note"} onNoteClose={() => setDialog(null)} />}
         {page === "practice" && <PracticePage />}
@@ -136,7 +134,7 @@ function App() {
       </>}
     </main>}
     {dialog === "record" && <Dialog title="What are you recording?" onClose={() => setDialog(null)}><div className="form-stack"><button className="button button--primary" onClick={onStartRound}>Record a Round</button><a className="button button--secondary" href="#practice" onClick={() => { setDialog(null); setRound(null); }}>Practice Session</a><a href="#journal" className="button button--secondary" onClick={() => setDialog("note")}>Journal entry</a></div></Dialog>}
-    {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item, mode) => { setDialog(null); if (page !== "game") { history.pushState(null, "", "#game"); setPage("game"); } openRound(item, mode); }} />}
+    {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item) => { setDialog(null); if (page !== "game") { history.pushState(null, "", "#game"); setPage("game"); } openRound(item); }} />}
     {dialog === "print" && <PrintableSheet onClose={() => setDialog(null)} />}
     {dialog === "install" && <Dialog title="Install Pin" onClose={() => setDialog(null)}><EmptyState title="Add Pin to your device.">In Safari on iPhone, use Share, then Add to Home Screen. On a supported desktop browser, look for Install in the address bar or browser menu. Open Pin once online before taking it offline.</EmptyState></Dialog>}
     </div></div>
