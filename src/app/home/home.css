@@ -2,7 +2,7 @@
   display: grid;
   align-content: start;
   gap: var(--space-6);
-  min-block-size: calc(100svh - 96px);
+  min-block-size: 100svh;
   max-inline-size: 38rem;
 }
 .play-home__first .page-heading { margin: 0; }
