@@ -265,7 +265,7 @@ test("Game compares equivalent scoring windows and keeps tile values on one line
   await expect(page.getByText("Avg. to par per 18 · 5 rounds")).toBeVisible();
   await expect(page.getByText("−18.0 vs previous 5", { exact: true })).toHaveAttribute("data-direction", "better");
   await button(page, "Raw rounds").click();
-  await expect(page.locator(".chart-line")).toHaveCSS("stroke", colorScheme === "dark" ? "rgb(176, 177, 183)" : "rgb(97, 99, 106)");
+  await expect(page.locator(".chart-line")).toHaveCSS("stroke", colorScheme === "dark" ? "rgb(199, 199, 204)" : "rgb(86, 86, 92)");
   await expect(page.locator(".performance-chart")).toHaveCSS("height", page.viewportSize()!.width <= 720 ? "220px" : "320px");
   const values = page.locator(".performance-summary .metric-summary strong");
   await expect(values).toHaveCount(4);
