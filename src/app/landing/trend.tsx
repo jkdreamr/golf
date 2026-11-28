@@ -92,7 +92,6 @@ export function LandingTrend() {
           viewBox="0 0 600 212"
           preserveAspectRatio="none"
           aria-hidden="true"
-          data-draw
           onPointerDown={scrub}
           onPointerMove={(event) => { if (event.pointerType === "mouse" || event.buttons === 1) scrub(event); }}
           onPointerLeave={(event) => { if (event.pointerType === "mouse") setIndex(null); }}
@@ -103,7 +102,7 @@ export function LandingTrend() {
           {scores.map((score, i) => (
             <circle key={rounds[i].round.id} className="yardage-trend__point" cx={x(positions[i])} cy={y(score)} r="2.6" />
           ))}
-          <path className="chart-line" data-direction={direction} d={path} pathLength="1" vectorEffect="non-scaling-stroke" />
+          <path className="chart-line" data-direction={direction} d={path} vectorEffect="non-scaling-stroke" />
           {index !== null && (
             <g className="yardage-trend__cursor">
               <line x1={x(positions[index])} x2={x(positions[index])} y1="12" y2="200" />

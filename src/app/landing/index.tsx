@@ -11,8 +11,6 @@ import { contourFingerprint } from "../ui/round-signature";
 import { LivingScorecard } from "../ui/scorecard";
 import heroCourse from "./assets/hero-course.webp";
 import heroCourseMobile from "./assets/hero-course-mobile.webp";
-import { useGlassTilt, useMagnetic } from "./motion";
-import { relief } from "./relief";
 import { chapters, useStory } from "./story";
 import { LandingTrend } from "./trend";
 import "./landing.css";
@@ -32,8 +30,7 @@ const drill = DEFAULT_ROUTINES.find(({ id }) => id === "routine-up-and-down")!.d
 const attemptLimit = Number(drill.settings.attempts);
 
 function OpenApp() {
-  const ref = useMagnetic<HTMLAnchorElement>();
-  return <a ref={ref} className="button button--primary yardage-primary" href="#home">Open app</a>;
+  return <a className="button button--primary yardage-primary" href="#home">Open app</a>;
 }
 
 function CourseCamera() {
@@ -43,14 +40,6 @@ function CourseCamera() {
         <source media="(max-width: 767px)" srcSet={heroCourseMobile} />
         <img data-camera src={heroCourse} alt="" width="1440" height="810" fetchPriority="high" decoding="async" />
       </picture>
-      <svg className="yardage-relief" data-relief viewBox="0 0 840 960" focusable="false">
-        <g fill="none" stroke="currentColor">
-          {relief.map(({ level, path }, index) => (
-            <path key={level} d={path} vectorEffect="non-scaling-stroke"
-              opacity={index % 4 === 0 ? .62 : .3} strokeWidth={index % 4 === 0 ? 1.2 : .75} />
-          ))}
-        </g>
-      </svg>
     </div>
   );
 }
@@ -60,7 +49,7 @@ function Beat({ index, title, subtitle, actions, children }: {
   title: ReactNode;
   subtitle?: string;
   actions?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const { id } = chapters[index];
   const titleId = `${id}-title`;
@@ -71,7 +60,7 @@ function Beat({ index, title, subtitle, actions, children }: {
         {subtitle && <p>{subtitle}</p>}
         {actions && <div className="yardage-actions">{actions}</div>}
       </div>
-      <div className="yardage-product"><div data-product className="yardage-product__face">{children}</div></div>
+      {children && <div data-product className="yardage-product__face">{children}</div>}
     </section>
   );
 }
@@ -118,9 +107,9 @@ function Signature({ round }: { round: Round }) {
   return (
     <section className="yardage-signature" aria-label="Round Signature preview">
       <div className="yardage-demo-label"><span>Round Signature</span><span>Sample round</span></div>
-      <svg viewBox="0 0 128 128" role="img" aria-label="Contours derived from this round" data-draw>
+      <svg viewBox="0 0 128 128" role="img" aria-label="Contours derived from this round">
         {paths.map((path, i) => (
-          <path key={i} d={path} pathLength="1" fill="none" stroke="currentColor"
+          <path key={i} d={path} fill="none" stroke="currentColor"
             strokeWidth={i % 3 === 0 ? .8 : .46} opacity={i % 3 === 0 ? 1 : .65} />
         ))}
       </svg>
@@ -200,7 +189,7 @@ function LandingNav({ onInstall, active, jump }: Pick<LandingActions, "onInstall
         </nav>
         <div className="yardage-nav__actions">
           <button className="yardage-link" type="button" onClick={onInstall}>Install Pin</button>
-          {active > 0 && active < chapters.length - 1 && <OpenApp />}
+          <OpenApp />
         </div>
       </div>
     </header>
@@ -209,7 +198,7 @@ function LandingNav({ onInstall, active, jump }: Pick<LandingActions, "onInstall
 
 export function Landing({ onInstall, onPrint }: LandingActions) {
   const track = useRef<HTMLDivElement>(null);
-  const stage = useGlassTilt();
+  const stage = useRef<HTMLDivElement>(null);
   const { active, jump } = useStory(track, stage);
   const [round, setRound] = useState(previewRound);
   const [hole, selectHole] = useState(0);
@@ -229,29 +218,23 @@ export function Landing({ onInstall, onPrint }: LandingActions) {
           <div className="yardage-stage" ref={stage}>
             <CourseCamera />
             <div className="yardage-shell yardage-grid" aria-hidden="true">
-              <div className="yardage-shell__pose"><div className="yardage-glass yardage-shell__glass" /></div>
+              <div className="yardage-shell__glass" />
             </div>
-            <Beat index={0} title={<>Track less.{" "}<br />Understand more.{" "}<br />Play better.</>}
-              subtitle="Your golf. Yours alone." actions={<><OpenApp /><a className="yardage-glass yardage-secondary" href="#demo">Try the demo</a></>}>
+            <Beat index={0} title={<>Your golf.{" "}<br />In focus.</>}
+              subtitle="A private golf journal." actions={<a className="yardage-glass yardage-secondary" href="#demo">Try the demo</a>}>
               <Recorder demo={demo} />
             </Beat>
-            <Beat index={1} title="Take the round in." subtitle="Tap a hole to edit your score."><Scorecard demo={demo} /></Beat>
+            <Beat index={1} title={<>Read the{" "}<br />round.</>} subtitle="Tap a hole to edit your score."><Scorecard demo={demo} /></Beat>
             <Beat index={2} title="Every round has a shape." subtitle="Your score becomes a Round Signature."><Signature round={round} /></Beat>
             <Beat index={3} title="See your game change." subtitle="Scrub the five-round trend."><LandingTrend /></Beat>
             <Beat index={4} title="Give practice a purpose." subtitle="Turn a missed green into one drill."><FocusDemo /></Beat>
-            <Beat index={5} title="Play the long game." subtitle="Your next round starts here.">
-              <div className="yardage-close">
-                <ContourMark size={56} />
-                <strong>Pin.</strong>
-                <OpenApp />
-              </div>
-            </Beat>
+            <Beat index={5} title="Play the long game." actions={<OpenApp />} />
           </div>
         </div>
       </main>
       <footer className="yardage-footer">
         <a className="yardage-brand" href="/"><ContourMark size={23} /><span>Pin.</span></a>
-        <p className="yardage-credits">Photography by <a href="https://unsplash.com/@jonoredfern">Jono Redfern</a>. Relief via <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>.</p>
+        <p className="yardage-credits">Photography by <a href="https://unsplash.com/@jonoredfern">Jono Redfern</a>.</p>
         <button className="yardage-link" type="button" onClick={onPrint}>Print a stat sheet</button>
       </footer>
     </div>
