@@ -77,6 +77,7 @@ const validateRows: Record<typeof tables[number], (row: Record<string, unknown>)
   routines: validRoutine,
   practiceSessions: (row) => text(row.routineName) && text(row.notes) && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt))
     && (row.focus === undefined || row.focus === null || text(row.focus))
+    && (row.cursor === undefined || row.cursor === null || (isRecord(row.cursor) && text(row.cursor.drillId) && strings(row.cursor.skipped)))
     && (row.routineSnapshotSource === undefined || ["recorded", "legacy-inferred", "unavailable"].includes(String(row.routineSnapshotSource)))
     && (row.routineSnapshot === undefined || row.routineSnapshot === null || (isRecord(row.routineSnapshot) && text(row.routineSnapshot.id) && validRoutine(row.routineSnapshot)))
     && records(row.attempts, (attempt) => text(attempt.id) && text(attempt.drillId) && nullableBoolean(attempt.made) && nullableNumber(attempt.value)
