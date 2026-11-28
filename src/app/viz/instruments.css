@@ -47,7 +47,7 @@
 .viz-compass-grid { fill: none; stroke: var(--line); }
 .viz-compass-grid path, .viz-compass-grid circle, .viz-compass-leader { vector-effect: non-scaling-stroke; }
 .viz-compass-grid path { stroke-dasharray: 2 5; }
-.viz-compass-grid text { fill: var(--ink-tertiary); font-size: 10px; paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
+.viz-compass-grid text { fill: var(--ink-secondary); font-size: 10px; paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
 .viz-compass-sector { cursor: pointer; }
 .viz-compass-hit { fill: transparent; }
 .viz-compass-wedge {

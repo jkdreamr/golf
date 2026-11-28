@@ -11,7 +11,7 @@
 .play-home__action small, .play-home__last small { color: var(--ink-secondary); }
 .play-home__last { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-muted); }
 .play-home__last button.pin-row { display: grid; grid-template-columns: minmax(84px, .42fr) minmax(0, 1fr) auto; gap: var(--space-3) var(--space-4); inline-size: 100%; min-block-size: 0; padding: 0; text-align: start; }
-.play-home__last h2 { margin-block: 0 var(--space-2); font-size: 1.375rem; line-height: 1.2; }
+.play-home__last h2 { margin-block: 0 var(--space-2); font: var(--type-title-2); font-weight: 700; letter-spacing: var(--tracking-title-2); }
 .play-home__last p { margin: 0; color: var(--ink-secondary); }
 .play-home__last .pin-row__copy { grid-column: 1 / -2; }
 .play-home__last .pin-row > svg:last-child { grid-column: -2; grid-row: 2; }

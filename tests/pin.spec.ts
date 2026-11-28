@@ -147,9 +147,9 @@ test("spreadsheet keeps distraction-free tournament controls hidden after switch
 test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile, browserName, colorScheme }) => {
   test.setTimeout(60_000);
   await page.goto("/");
-  const positive = colorScheme === "dark" ? "rgb(48, 209, 88)" : "rgb(28, 114, 52)";
-  const negative = colorScheme === "dark" ? "rgb(255, 147, 140)" : "rgb(191, 39, 36)";
-  const neutral = colorScheme === "dark" ? "rgb(199, 199, 204)" : "rgb(86, 86, 92)";
+  const positive = colorScheme === "dark" ? "rgb(48, 209, 88)" : "rgb(52, 199, 89)";
+  const negative = colorScheme === "dark" ? "rgb(255, 69, 58)" : "rgb(255, 59, 48)";
+  const neutral = colorScheme === "dark" ? "rgba(235, 235, 245, 0.6)" : "rgba(60, 60, 67, 0.6)";
   const strokeForChange = (change: number) => change < 0 ? positive : change > 0 ? negative : neutral;
   const trendStroke = (rounds: typeof DEMO_ROUNDS) => {
     const toPar = (round: (typeof rounds)[number]) => round.holes.reduce((sum, { score, par }) => sum + score! - par!, 0) / round.holeCount;
@@ -317,6 +317,9 @@ test("Game compares equivalent scoring windows and does not render stat tiles", 
   await expect(trend).toContainText("To par per 18");
   await expect(trend.getByRole("img", { name: "Recent scoring history" })).toBeVisible();
   await trend.click();
+  const title = page.getByRole("heading", { name: "Trends", exact: true });
+  await expect(title).toHaveCSS("font-size", "34px");
+  await expect(title).toHaveCSS("line-height", "41px");
   await expect(page.getByText("Avg. to par per 18 · 10 rounds")).toBeVisible();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(10);
   const smoothedPath = await page.locator(".chart-line").getAttribute("d");
@@ -329,7 +332,7 @@ test("Game compares equivalent scoring windows and does not render stat tiles", 
   await expect(page.getByText("Avg. to par per 18 · 5 rounds")).toBeVisible();
   await expect(page.getByText("−18.0 vs previous 5", { exact: true })).toHaveAttribute("data-direction", "better");
   await button(page, "Raw rounds").click();
-  await expect(page.locator(".chart-line")).toHaveCSS("stroke", colorScheme === "dark" ? "rgb(199, 199, 204)" : "rgb(86, 86, 92)");
+  await expect(page.locator(".chart-line")).toHaveCSS("stroke", colorScheme === "dark" ? "rgba(235, 235, 245, 0.6)" : "rgba(60, 60, 67, 0.6)");
   await expect(page.locator(".performance-chart")).toHaveCSS("height", page.viewportSize()!.width <= 720 ? "220px" : "320px");
   await expect(page.locator(".performance-summary")).toHaveCount(0);
   await button(page, "20 rounds").click();
