@@ -203,8 +203,7 @@ export function PerformanceExplorer({
     finally { openingPractice.current = false; }
   }
 
-  return <div className="page-content pin-game">
-    <div className="page-heading"><h1>{isDemo ? "Sample trends" : "Trends"}</h1><a className="text-button" href={routeHref(isDemo ? "demo" : "history")}>{isDemo ? "Demo" : "History"}</a></div>
+  const trendTools = <>
     <nav className="game-sections" aria-label="Game sections">
       {gameSections.map((name) => <button type="button" key={name} aria-pressed={section === name}
         onClick={() => setSection(name)}>{name}</button>)}
@@ -220,11 +219,10 @@ export function PerformanceExplorer({
         {activeFilters > 0 && <button className="text-button" onClick={() => { onFiltersChange({ ...filters, ...defaultFilters }); resetSelection(); }}>Clear filters</button>}
       </div>
     </Disclosure>}
-    {loading ? <Skeleton label="Loading game" /> : section === "Putting" ? <PuttingProfile rounds={ranged} sessions={filteredSessions} />
-      : section === "Approach" ? <MissCompass rounds={ranged} demo={isDemo} />
-      : section === "Distances" ? <DistanceAtlas sessions={filteredSessions} />
-      : section === "Practice" ? <PracticeConsistency sessions={filteredSessions} demo={isDemo} />
-      : rounds.length === 0 ? <EmptyState title="No rounds yet" action={!isDemo && <button className="button button--primary" onClick={onStartRound}>Start round</button>} /> : <>
+  </>;
+  return <div className="page-content pin-game">
+    <div className="page-heading"><h1>{isDemo ? "Sample trends" : "Trends"}</h1><a className="text-button" href={routeHref(isDemo ? "demo" : "history")}>{isDemo ? "Demo" : "History"}</a></div>
+    {!loading && section === "Scoring" && rounds.length > 0 &&
     <section className="pin-analytics">
       <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
         <div ref={morph.root} onPointerDownCapture={morph.interrupt} onKeyDownCapture={morph.interrupt} onPointerUp={selectFromPointer}>
@@ -245,7 +243,13 @@ export function PerformanceExplorer({
         {sourceNotes.length > 0 && <div className="game-coverage">{sourceNotes.map((entry) => <a key={entry.id} href={routeHref("journal", { entry: entry.id })}>{entry.title}</a>)}</div>}
       </div>
     </section>
-    </>}
+    }
+    {trendTools}
+    {loading ? <Skeleton label="Loading game" /> : section === "Putting" ? <PuttingProfile rounds={ranged} sessions={filteredSessions} />
+      : section === "Approach" ? <MissCompass rounds={ranged} demo={isDemo} />
+      : section === "Distances" ? <DistanceAtlas sessions={filteredSessions} />
+      : section === "Practice" ? <PracticeConsistency sessions={filteredSessions} demo={isDemo} />
+      : rounds.length === 0 ? <EmptyState title="No rounds yet" action={!isDemo && <button className="button button--primary" onClick={onStartRound}>Start round</button>} /> : null}
     <Disclosure label="More" className="game-more">
       {section === "Distances" && <WedgeMatrix sessions={filteredSessions} />}
       {section === "Practice" && <PracticeToCourse rounds={ranged} sessions={filteredSessions} />}

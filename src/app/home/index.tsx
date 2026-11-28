@@ -28,10 +28,19 @@ export function Home({ rounds, onStart, onRound }: {
         <h2>Last round</h2>
         {!rounds ? <Skeleton label="Loading rounds" /> : last ?
           <button className="pin-row" onClick={() => onRound(last)}>
-            <span className="pin-row__copy"><strong>{last.courseName}</strong><small>{formatDate(last.startedAt)}{score?.recorded ? ` · ${score.recorded} scored` : ""}</small></span>
-            {score && score.recorded > 0 && <span className="play-home__score"><strong>{score.total}</strong><small>Strokes</small></span>}
+            <svg className="play-home__ring" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="40" fill="none" stroke="var(--line-strong)" strokeWidth="12" />
+              {!!score?.recorded && <circle cx="50" cy="50" r="40" pathLength="100" fill="none" stroke="var(--accent-strong)"
+                strokeWidth="12" strokeLinecap="round" strokeDasharray={`${score.recorded / score.eligible * 100} 100`} transform="rotate(-90 50 50)" />}
+            </svg>
+            <span className="play-home__score">
+              <strong>{score?.recorded ? score.total : "—"}</strong>
+              <small>{score?.recorded ? "Strokes" : "Strokes unknown"}</small>
+              {!!score?.recorded && <small>{score.recorded} scored of {score.eligible} played</small>}
+            </span>
+            <span className="pin-row__copy"><strong>{last.courseName}</strong><small>{formatDate(last.startedAt)}</small></span>
             <Icon name="chevron" size={18} />
-          </button> : <div className="pin-row"><span>No rounds yet</span></div>}
+          </button> : <p>No rounds yet</p>}
       </section>
     </div>
     <details className="play-home__tools pin-group">

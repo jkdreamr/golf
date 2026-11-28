@@ -1,5 +1,9 @@
 .ps-library > .ps-list { max-inline-size: 42rem; }
-.ps-recommended .pin-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); }
+.ps-workout { display: grid; gap: var(--space-3); text-align: center; padding: 0 var(--space-4) var(--space-4); }
+.ps-workout__art { display: block; width: calc(100% + 2 * var(--space-4)); height: clamp(128px, 28vw, 216px); margin-inline: calc(-1 * var(--space-4)); background: var(--tint); }
+.ps-workout__title { font-size: 1.375rem; line-height: 1.2; letter-spacing: -.02em; }
+.ps-workout .button { border-radius: 999px; width: 100%; }
+.ps-list .ps-recommended > h2, #ps-routines { padding-inline: 0; font-size: 1.375rem; line-height: 1.2; color: var(--ink); letter-spacing: -.02em; }
 .ps-recommended > .text-button { margin-block-start: var(--space-1); }
 .ps-more { display: grid; gap: var(--space-3); }
 .ps-more > section { margin-block: var(--space-3); }

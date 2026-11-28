@@ -97,19 +97,19 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
   return <div className="page-content journal-workspace">
     <div className="page-heading journal-heading"><h1>History</h1></div>
     <ScoringTrendCard rounds={rounds} href={routeHref("history", { view: "trends" })} />
-    <div className="history-timeline-heading"><h2>{view === "year" ? "Golf year" : "Timeline"}</h2><button type="button" className="icon-button" aria-label="Add note" onClick={() => setLocalComposer(true)}><Icon name="plus" size={19} /></button></div>
+    <div className="history-timeline-heading">{view === "entries" && <h2>Timeline</h2>}<button type="button" className="icon-button" aria-label="Add note" onClick={() => setLocalComposer(true)}><Icon name="plus" size={19} /></button></div>
     {view === "timeline" && <PerformanceTimeline events={timeline.map((item) => ({
       key: `${item.kind}:${item.id}`, kind: item.kind, title: item.title, date: item.date,
       open: () => item.round ? onRound(item.round) : setSelected(item)
     }))} />}
-    {view === "year" && <GolfYear rounds={rounds} sessions={sessions ?? []} />}
+    {view === "year" && <div className="journal-passport"><GolfYear rounds={rounds} sessions={sessions ?? []} /></div>}
     {view === "entries" && <><div className="pin-journal-filters">
       <label className="pin-search"><Icon name="search" size={17} /><input name="journal-search" autoComplete="off" type="search" aria-label="Search History" placeholder="Search history…" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(8); }} /></label>
       <button type="button" className="icon-button journal-kind" data-filtered={kind !== "all"} aria-label={`Entry type: ${kind === "all" ? "All entries" : kinds[kind as JournalKind]}`} onClick={() => setFilterMenu(true)}><ListFilter size={19} aria-hidden="true" /></button>
     </div>
     {items.length ? <div className="journal-list">{[...months].map(([month, monthEntries]) => <section className="journal-month" key={month}>
       <h2>{month}</h2>
-      <div className="journal-entries">{monthEntries.map((item) => <TimelineRow key={`${item.kind}:${item.id}`} item={item} onOpen={() => item.round ? onRound(item.round) : setSelected(item)} />)}</div>
+      <div className="journal-entries pin-group">{monthEntries.map((item) => <TimelineRow key={`${item.kind}:${item.id}`} item={item} onOpen={() => item.round ? onRound(item.round) : setSelected(item)} />)}</div>
     </section>)}{limit < items.length && <button className="button button--secondary" onClick={() => setLimit((previous) => previous + 40)}>Show older entries</button>}</div> :
       !entries || !sessions ? <Skeleton label="Loading journal" /> :
       <EmptyState title={query || kind !== "all" ? "No matching entries" : "No entries yet"} />}

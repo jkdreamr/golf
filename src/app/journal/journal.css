@@ -1,4 +1,4 @@
-.history-headline { display: flex; align-items: center; gap: var(--space-3); color: var(--ink); text-decoration: none; background: var(--surface-muted); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); }
+.history-headline { display: flex; align-items: center; gap: var(--space-3); color: var(--ink); text-decoration: none; background: var(--surface-muted); border-radius: var(--radius-lg); padding: var(--space-4); }
 .workspace .journal-workspace { max-inline-size: 56rem; margin-inline: 0 auto; }
 .history-headline__reading, .history-headline__reading > div { display: grid; gap: 2px; }
 .history-headline__reading { flex: 1; }
@@ -7,26 +7,33 @@
 .history-headline h2 { margin: 0; color: var(--ink-secondary); font-size: var(--text-label); }
 .history-headline__sparkline { inline-size: clamp(76px, 33%, 180px); color: var(--accent-strong); }
 .history-timeline-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-block: var(--space-3) var(--space-2); }
-.history-timeline-heading h2 { margin: 0; font-size: var(--text-title); }
+.history-timeline-heading h2 { margin: 0; font-size: 1.375rem; line-height: 1.2; }
+.history-timeline-heading > button { margin-inline-start: auto; }
 .history-timeline-heading .icon-button, .journal-workspace .journal-kind { background: var(--tint); border-radius: var(--radius-md); }
 .journal-workspace .journal-kind[data-filtered="true"] { color: var(--accent-strong); background: var(--accent-soft); }
 .journal-more { margin-block-start: var(--space-3); border: 1px solid var(--line); }
 .journal-more > summary { justify-content: space-between; cursor: pointer; }
 .journal-more[open] > summary svg { transform: rotate(90deg); }
+.journal-passport { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--inset-surface); }
+.journal-passport .viz-instrument { padding-block-start: 0; border-block-start: 0; }
 .journal-workspace > .segmented-control .segment { min-height: 44px; }
 .journal-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .journal-heading .button { min-height: 44px; }
 .journal-workspace .pin-journal-filters { grid-template-columns: minmax(0,1fr) auto; gap: var(--space-2); }
+.journal-workspace .pin-search, .journal-entries { background: var(--surface-muted); }
 .journal-workspace :is(.pin-search input, .journal-kind, .field input, .field select, .field textarea) { font-size: 1rem; min-height: 44px; }
 .journal-month h2, .journal-bests h2 { font-size: 1.25rem; letter-spacing: -.025em; margin: 0; text-wrap: balance; }
-.journal-month { display: grid; gap: var(--space-3); }
-.journal-activity { display: grid; grid-template-columns: 3.25rem minmax(0,1fr) repeat(2,auto); gap: var(--space-2); align-items: center; width: 100%; min-height: 68px; padding: var(--space-2) 0; text-align: start; color: var(--ink); background: none; border: 0; border-block-end: 1px solid var(--line); }
-.journal-activity:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.journal-activity:hover { background: var(--inset-surface); }
+.journal-workspace .journal-month > h2 { padding-block: 0; border: 0; font-size: .8125rem; }
+.journal-month { display: grid; gap: var(--space-2); }
+.journal-activity { display: grid; grid-template-columns: 2.5rem minmax(0,1fr) repeat(2,auto); gap: var(--space-3); align-items: center; width: 100%; min-height: 66px; padding: var(--space-2) var(--space-4); text-align: start; color: var(--ink); background: none; border: 0; }
+.journal-activity + .journal-activity { border-block-start: 1px solid var(--line); }
+.journal-activity:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.journal-activity:hover { background: var(--tint); }
 .journal-activity time, .journal-activity-score { display: grid; justify-items: start; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .journal-activity-score { justify-items: end; }
 .journal-activity time strong, .journal-activity-score strong { font-size: 1.35rem; letter-spacing: -.035em; }
 .journal-activity-text { display: grid; min-width: 0; }
+.journal-activity-text strong { font-size: 1.0625rem; line-height: 1.25; }
 .journal-activity-text > * { overflow-wrap: anywhere; }
 .journal-activity small, .journal-activity time span, .journal-detail > small, .journal-bests > small, .journal-linked { color: var(--ink-secondary); font-size: .8125rem; }
 .journal-activity > svg { grid-column: -2; color: var(--ink-secondary); }
