@@ -93,3 +93,24 @@ test("standalone first launch onboards once and recovers a round from storage", 
   await recorder.getByRole("button", { name: /^Go to hole 1,/ }).click();
   await expect(recorder.getByRole("spinbutton", { name: "Strokes on this Hole" })).toHaveValue("5");
 });
+
+test("mobile workspace keeps glass chrome readable and in place while scrolling", async ({ page, browserName }, info) => {
+  test.skip(Boolean(info.project.metadata.standalone) || (page.viewportSize()?.width ?? 0) > 720);
+  await page.goto("/#demo");
+  const heading = page.getByRole("heading", { name: "Game Trends" });
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const chart = page.getByRole("slider", { name: "Select Round on Chart" });
+  await expect(chart).toBeVisible();
+  await heading.evaluate((title) => window.scrollBy(0, title.getBoundingClientRect().top + 72));
+  await expect.poll(async () => Math.abs((await heading.boundingBox())?.y ?? Infinity)).toBeLessThan(16);
+  await expect(nav).toHaveCSS("backdrop-filter", "none");
+  await expect(nav).toHaveCSS("border-top-width", "1px");
+  await expect(chart).toHaveCSS("backdrop-filter", "none");
+  await nav.getByRole("button", { name: "Record" }).click();
+  const sheet = page.getByRole("dialog", { name: "What are you recording?" });
+  await expect(sheet).toHaveCSS("backdrop-filter", "blur(16px) saturate(1.35)");
+  if (browserName === "chromium") {
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(sheet).toHaveCSS("backdrop-filter", "none");
+  }
+});

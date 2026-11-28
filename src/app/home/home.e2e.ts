@@ -80,7 +80,7 @@ test.describe("Launch appearance", () => {
     await page.goto("/?launch#home");
     await expect(page.locator("#launch-mark")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#121316");
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#000000");
   });
 });
 

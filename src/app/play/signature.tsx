@@ -65,9 +65,10 @@ async function exportArtwork(round: Round, geometry: NonNullable<ReturnType<type
   canvas.height = 1080;
   const brush = canvas.getContext("2d");
   if (!brush) throw new Error("Image export is unavailable.");
-  const paper = "#f8f8f5";
-  const ink = "#121316";
-  const blue = "#2948f5";
+  const paper = "#ffffff";
+  const ink = "#000000";
+  const contourInk = "#56565c";
+  const separator = "#c6c6c8";
   brush.fillStyle = paper;
   brush.fillRect(0, 0, 1080, 1080);
   brush.fillStyle = ink;
@@ -77,7 +78,7 @@ async function exportArtwork(round: Round, geometry: NonNullable<ReturnType<type
   brush.font = "500 25px system-ui, sans-serif";
   brush.fillText(formatDate(round.startedAt), 1008, 100);
   brush.textAlign = "left";
-  brush.strokeStyle = "#c9cbc7";
+  brush.strokeStyle = separator;
   brush.lineWidth = 2;
   brush.beginPath();
   brush.moveTo(72, 136);
@@ -90,13 +91,13 @@ async function exportArtwork(round: Round, geometry: NonNullable<ReturnType<type
   brush.scale(700 / 320, 700 / 320);
   for (const contour of geometry.contours) {
     brush.globalAlpha = contour.heavy ? .95 : .56;
-    brush.strokeStyle = blue;
+    brush.strokeStyle = contourInk;
     brush.lineWidth = contour.heavy ? 1.4 : .8;
     brush.stroke(new Path2D(contour.d));
   }
   brush.globalAlpha = 1;
   for (const mark of geometry.marks) {
-    brush.strokeStyle = mark.known ? ink : "#c9cbc7";
+    brush.strokeStyle = mark.known ? ink : separator;
     brush.lineWidth = mark.known ? 1.6 : 1;
     brush.stroke(new Path2D(pathFor([mark.inner, mark.edge])));
   }

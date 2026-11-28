@@ -24,7 +24,7 @@ export function Sheet({ title, onClose, children, className = "" }: PropsWithChi
     ref.current?.style.removeProperty("--sheet-offset");
   }
 
-  return <dialog ref={ref} className={`dialog ${className}`} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose(); }}>
+  return <dialog ref={ref} className={`dialog pin-glass ${className}`} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <div className="sheet-handle" aria-hidden="true"
       onPointerDown={(event) => {
         if (!event.isPrimary || event.button !== 0) return;

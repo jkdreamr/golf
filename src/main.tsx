@@ -96,7 +96,7 @@ function App() {
     const preference = matchMedia("(prefers-color-scheme: dark)");
     function updateChrome() {
       const dark = theme === "dark" || (theme === null && preference.matches);
-      document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", dark ? "#121316" : "#f8f8f5");
+      document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#ffffff");
       document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute("content", dark ? "black-translucent" : "default");
     }
     updateChrome();

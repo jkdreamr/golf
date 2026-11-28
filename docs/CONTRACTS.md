@@ -2,6 +2,12 @@
 
 Direction: Yardage Book, with the Flight Line desktop source-record inspector. Keep data surfaces free of decorative contours. Use sentence-case labels, explicit recorded denominators, and quiet secondary text. The shell is intentionally a remount of the existing workflows; the four streams own the next iteration.
 
+## Palette and materials
+
+Use `src/styles/tokens.css`. Light uses white for `--canvas`, `--surface` and `--surface-raised`, with `--surface-muted` (#F2F2F7) for groups. Dark uses black, #1C1C1E groups, and #2C2C2E raised surfaces. Label, separator, selection and contour tokens are neutral. Blue is the one brand accent, reserved for primary actions via `--action-*`; `--accent*` tokens are neutral interaction states, not decorative color. Use `--positive` for progress, greens and improving trends, `--negative` for errors and declining trends, and `--warning` for cautions. `--score-under` and `--score-over` are blue and red; keep signed values and standard scorecard outlines so meaning never depends on hue.
+
+Use the glass material only on controls and floating chrome. Keep chart and scorecard surfaces solid; use a solid fallback for reduced transparency and forced colors.
+
 ## Routes and navigation
 
 `useRoute()` reads the hash and reacts to history traversal. `routeHref(page, params?)` encodes a route. `src/main.tsx` is the only route composition point.

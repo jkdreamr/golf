@@ -117,6 +117,8 @@
 .play-recorder__holes button[data-relation="birdie"] b { text-decoration: underline; text-underline-offset: 3px; }
 .play-recorder__holes button[data-relation="eagle"] b { text-decoration: underline double; text-underline-offset: 3px; }
 .play-recorder__holes button[data-relation="double"] b { text-decoration: overline; }
+.play-recorder__holes button:is([data-relation="albatross"], [data-relation="eagle"], [data-relation="birdie"]) b { color: var(--score-under); }
+.play-recorder__holes button:is([data-relation="bogey"], [data-relation="double"]) b { color: var(--score-over); }
 .play-recorder__holes button[aria-current="step"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
 .play-recorder__footer {
   grid-area: footer;
@@ -256,7 +258,7 @@
 .play-signature { display: grid; align-items: center; justify-items: center; justify-self: end; width: min(100%, 400px); min-width: 0; }
 .play-signature__art { max-width: 100%; height: auto; display: block; }
 .play-signature > .play-signature__art { width: 100%; cursor: pointer; }
-.play-signature__contours { fill: none; stroke: var(--accent-strong); stroke-linejoin: round; }
+.play-signature__contours { fill: none; stroke: var(--ink-secondary); stroke-linejoin: round; }
 .play-signature__marks { fill: var(--ink); stroke: var(--line-strong); stroke-width: 1; }
 .play-signature__marks [data-known="true"] { stroke: var(--ink-secondary); stroke-width: 1.5; }
 .play-signature__marks circle { stroke: none; fill: var(--accent); }

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f8f8f5" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Pin" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -12,18 +12,18 @@
         const theme = localStorage.getItem("pin-theme");
         if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
         const dark = theme === "dark" || (!theme && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.querySelector('meta[name="theme-color"]').content = dark ? "#121316" : "#f8f8f5";
+        document.querySelector('meta[name="theme-color"]').content = dark ? "#000000" : "#ffffff";
         document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = dark ? "black-translucent" : "default";
       } catch {}
     </script>
     <style>
-      html { color-scheme: light; background: #f8f8f5 }
-      html[data-theme="dark"] { color-scheme: dark; background: #121316 }
-      #launch-mark { position: fixed; inset: 0; display: grid; place-items: center; color: #1d3add }
-      html[data-theme="dark"] #launch-mark { color: #aab6ff }
+      html { color-scheme: light; background: #ffffff }
+      html[data-theme="dark"] { color-scheme: dark; background: #000000 }
+      #launch-mark { position: fixed; inset: 0; display: grid; place-items: center; color: #636366 }
+      html[data-theme="dark"] #launch-mark { color: #aeaeb2 }
       @media (prefers-color-scheme: dark) {
-        html:not([data-theme]) { color-scheme: dark; background: #121316 }
-        html:not([data-theme]) #launch-mark { color: #aab6ff }
+        html:not([data-theme]) { color-scheme: dark; background: #000000 }
+        html:not([data-theme]) #launch-mark { color: #aeaeb2 }
       }
     </style>
     <meta name="description" content="A private, local-first golf journal for better rounds and more intentional practice." />
