@@ -49,6 +49,16 @@ describe("round persistence", () => {
     expect(course?.tees[0]).toMatchObject({ name: "Blue", pars: [4, 3, 5, 4, 4, 4, 3, 5, 4] });
   });
 
+  it("merges only recorded par and yardage values into a saved tee", async () => {
+    const input = { courseName: "Pine Ridge", teeName: "Blue", holeCount: 9 } as const;
+    const first = await createRound({ ...input, pars: [4, 3], yardages: [380, 145] });
+    const second = await createRound({ ...input, pars: [null, 4], yardages: [null, null] });
+    const course = await db.courses.get(first.courseId!);
+    expect(course?.tees[0]).toMatchObject({ pars: [4, 4, null, null, null, null, null, null, null], yardages: [380, 145, null, null, null, null, null, null, null] });
+    expect(second.holes[0]).toMatchObject({ par: 4, yardage: 380 });
+    expect((await db.rounds.get(first.id))?.holes[1]).toMatchObject({ par: 3, yardage: 145 });
+  });
+
   it("upgrades legacy rounds and adds the journal table", async () => {
     const name = `pin-migration-${crypto.randomUUID()}`;
     const oldDatabase = new Dexie(name);

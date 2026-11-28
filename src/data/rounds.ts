@@ -32,6 +32,8 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
   const teeName = input.teeName?.trim() || "";
   let courseId: string | null = null;
   let teeId: string | null = null;
+  let pars = input.pars;
+  let yardages = input.yardages;
 
   if (courseName) {
     const normalizedName = normalizeCourseName(courseName);
@@ -43,8 +45,8 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
         ? {
             id: existingTee?.id ?? createId(),
             name: teeName,
-            pars: Array.from({ length: cardLength }, (_, index) => index < (input.pars?.length ?? 0) ? input.pars?.[index] ?? null : existingTee?.pars[index] ?? null),
-            yardages: Array.from({ length: cardLength }, (_, index) => index < (input.yardages?.length ?? 0) ? input.yardages?.[index] ?? null : existingTee?.yardages[index] ?? null)
+            pars: Array.from({ length: cardLength }, (_, index) => input.pars?.[index] ?? existingTee?.pars[index] ?? null),
+            yardages: Array.from({ length: cardLength }, (_, index) => input.yardages?.[index] ?? existingTee?.yardages[index] ?? null)
           }
         : null;
 
@@ -76,7 +78,10 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
     });
 
     courseId = course.id;
-    teeId = course.tees.find((tee) => normalizeCourseName(tee.name) === normalizeCourseName(teeName))?.id ?? null;
+    const tee = course.tees.find((tee) => normalizeCourseName(tee.name) === normalizeCourseName(teeName));
+    teeId = tee?.id ?? null;
+    pars = tee?.pars ?? pars;
+    yardages = tee?.yardages ?? yardages;
   }
 
   const round: Round = {
@@ -95,7 +100,7 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
     templateName: input.templateName ?? "Essential",
     templateFields: input.templateFields ?? [],
     holes: Array.from({ length: input.holeCount }, (_, index) =>
-      createHole(index + 1, input.pars?.[index] ?? null, input.yardages?.[index] ?? null)
+      createHole(index + 1, pars?.[index] ?? null, yardages?.[index] ?? null)
     ),
     notes: "",
     tags: [],
