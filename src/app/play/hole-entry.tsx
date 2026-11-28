@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { HoleRecord, Round } from "../../domain/types";
 import { Icon, SignedScore } from "../common";
 import { Button, Tile } from "../ui/primitives";
@@ -8,6 +8,18 @@ import { getScoreToPar } from "../../stats/engine";
 export type HolePatch = Partial<Omit<HoleRecord, "number">>;
 export const tooManyPutts = ({ putts, score }: HoleRecord) => putts !== null && score !== null && putts > score;
 const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+function ExactPutts({ value, onChange }: { value: number | null; onChange: (value: number | null) => void }) {
+  const [focused, setFocused] = useState(false);
+  return <label className="play-recorder__putt-other">
+    <input type="number" inputMode="numeric" min={0} max={99} aria-label="Exact putts" placeholder="4+"
+      value={value !== null && (value >= 4 || focused) ? value : ""}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+      onChange={(event) => {
+        if (event.target.validity.valid) onChange(event.target.value === "" ? null : Number(event.target.value));
+      }} />
+  </label>;
+}
 
 export function HoleEntry({ round, order, index, tournament, status, canUndo, blocked, onRetry, onRecord, onSelect, onBack, onNext, onMore, onUndo, children }: {
   round: Round; order: number[]; index: number; tournament: boolean; status: string; canUndo: boolean; blocked: boolean;
@@ -100,9 +112,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
           <div className="play-recorder__field-heading"><strong>Putts</strong>{tooManyPutts(hole) && <span className="form-error" role="status">Putts exceed strokes</span>}</div>
           <div className="play-recorder__putt-pad" role="group" aria-label="Putts">
             {[0, 1, 2, 3].map((putts) => <Tile key={putts} aria-label={`Set ${putts} putts`} selected={hole.putts === putts} onClick={() => onRecord({ putts: hole.putts === putts ? null : putts })}>{putts}</Tile>)}
-            <label className="play-recorder__putt-other"><input type="number" inputMode="numeric" min={0} max={99} aria-label="Exact putts" placeholder="4+" value={hole.putts !== null && hole.putts >= 4 ? hole.putts : ""} onChange={(event) => {
-              if (event.target.validity.valid) onRecord({ putts: event.target.value === "" ? null : Number(event.target.value) });
-            }} /></label>
+            <ExactPutts value={hole.putts} onChange={(putts) => onRecord({ putts })} />
           </div>
         </div>
         {!tournament && <div className="play-recorder__stats">

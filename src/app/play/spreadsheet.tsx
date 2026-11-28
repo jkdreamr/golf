@@ -95,11 +95,18 @@ export function Spreadsheet({ round, order, selected, tournament, status, blocke
   );
   const recorded = order.filter((index) => round.holes[index].played).length;
   const selectedRow = Math.max(0, order.indexOf(selected));
+  function scrollToRow(row: number) {
+    const region = table.current;
+    const target = region?.querySelector<HTMLElement>(`tr[data-row="${row}"]`);
+    if (!region || !target) return;
+    region.scrollTop += target.getBoundingClientRect().top - region.getBoundingClientRect().top;
+  }
   function navigateRow(row: number) {
     setAnchor({ row, column: 0 });
+    setPreview(null);
+    setNotice("");
     onSelect(order[row]);
-    const target = table.current?.querySelector<HTMLElement>(`tr[data-row="${row}"]`);
-    if (target) target.scrollIntoView({ block: "nearest" });
+    scrollToRow(row);
   }
 
   function previewPaste(text: string, from = anchor) {
@@ -161,6 +168,7 @@ export function Spreadsheet({ round, order, selected, tournament, status, blocke
       if (!target) continue;
       event.preventDefault();
       target.focus();
+      if (!horizontal && matchMedia("(max-width: 719px)").matches) scrollToRow(next);
       return;
     }
   }
@@ -209,7 +217,11 @@ export function Spreadsheet({ round, order, selected, tournament, status, blocke
                 onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
                   if (!event.target.validity.valid) return;
                   const value = parseCell(event.target.value, column);
-                  if (value !== column.read(hole)) onRecord(column.update(value, hole), index);
+                  if (value !== column.read(hole)) {
+                    setPreview(null);
+                    setNotice("");
+                    onRecord(column.update(value, hole), index);
+                  }
                 }
               };
               return <td key={column.id}><span className="play-sheet__cell-label" aria-hidden="true">{column.label}</span>

@@ -1,16 +1,19 @@
 import type { Round } from "../../domain/types";
 
 export type Layout = "full" | "front" | "back" | "partial";
-export type RoundPlan = { layout: Layout; start: number; cursor: number };
+export type RoundPlan = { layout: Layout; start: number; cursor: number; limit?: number };
 
 const planKey = (id: string) => "pin.play.plan." + id;
 
-export function holeOrder(count: number, { layout, start }: Pick<RoundPlan, "layout" | "start">): number[] {
+export function holeOrder(count: number, { layout, start, limit }: Omit<RoundPlan, "cursor">): number[] {
   const first = layout === "back" ? 9 : 0;
   const last = layout === "front" ? Math.min(9, count) : count;
   const holes = Array.from({ length: Math.max(0, last - first) }, (_, i) => i + first);
   const offset = Math.max(0, holes.indexOf(start));
-  return [...holes.slice(offset), ...holes.slice(0, offset)];
+  const order = [...holes.slice(offset), ...holes.slice(0, offset)];
+  return layout === "partial" && typeof limit === "number" && Number.isInteger(limit) && limit > 0
+    ? order.slice(0, limit)
+    : order;
 }
 
 export function readPlan(round: Round): RoundPlan {

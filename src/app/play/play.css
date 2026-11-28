@@ -1,9 +1,10 @@
-.play-setup { width: min(760px, 100%); }
+.dialog.play-setup { width: min(760px, calc(100% - 28px)); }
 .play-setup__form { display: grid; gap: var(--space-6); }
 .play-setup__form :is(h3, legend) { color: var(--ink); font-size: .875rem; font-weight: 650; margin: 0 0 var(--space-2); }
 .play-setup__main, .play-setup__options { min-width: 0; display: grid; gap: var(--space-3); align-content: start; }
 .play-setup__options { border-top: 1px solid var(--line); padding-top: var(--space-5); }
 .play-setup__recents .pin-row { border-block-end: 1px solid var(--line); padding-inline: 0; }
+.play-setup__recents .play-signature__art { flex: 0 0 48px; }
 .play-setup__entry, .play-setup__holes > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .play-setup__holes { border: 0; padding: 0; margin: 0; min-width: 0; }
 .play-setup__holes > div { grid-template-columns: .75fr .75fr 1.15fr 1.15fr; }
@@ -73,6 +74,7 @@
   text-align: center;
   font-size: clamp(2.4rem, 12vw, 4.25rem);
   font-weight: 620;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
   letter-spacing: -.05em;
   background: transparent;
@@ -147,7 +149,7 @@
   .play-recorder__footer { grid-template-columns: auto auto minmax(150px, 1fr); }
 }
 
-.play-sheet { width: min(1040px, 100%); }
+.dialog.play-sheet { width: min(940px, calc(100% - 28px)); }
 .play-sheet__toolbar, .play-sheet__footer, .play-sheet__paste-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .play-sheet__toolbar { justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: var(--space-3); }
 .play-sheet__toolbar p { font-weight: 650; }
@@ -158,8 +160,17 @@
 .play-sheet__table thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; font-size: var(--text-label); padding-block: var(--space-3); }
 .play-sheet__table tbody th { padding-inline: var(--space-3); }
 .play-sheet__table tr[data-current="true"] { background: var(--accent-soft); }
-.play-sheet__table :is(input, select) { font-size: 1rem; min-height: 38px; background: var(--surface); }
-.play-sheet__table input { min-width: 66px; }
+.play-sheet__table :is(input, select) {
+  font-size: 1rem;
+  min-height: 38px;
+  padding: 0 var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+}
+.play-sheet__table input { min-width: 66px; appearance: textfield; }
+.play-sheet__table input::-webkit-inner-spin-button { appearance: none; }
 .play-sheet__table select { min-width: 92px; }
 .play-sheet__table input[aria-invalid="true"] { border-color: var(--negative); }
 .play-sheet__table .form-error { display: block; font-size: var(--text-label); }
@@ -181,6 +192,7 @@
   .play-sheet__table tbody th::before { content: "Hole "; }
   .play-sheet__table .play-sheet__par::before { content: "Par "; }
   .play-sheet__table tbody td { display: grid; align-content: start; padding: 0; border: 0; min-width: 0; }
+  .play-sheet__table tbody td.play-sheet__par { display: inline; text-align: right; }
   .play-sheet__table :is(input, select) { width: 100%; min-height: 44px; min-width: 0; }
   .play-sheet__cell-label { display: block; font-size: var(--text-label); margin-bottom: var(--space-1); }
 }
@@ -226,10 +238,10 @@
 .play-review__relative strong { color: var(--accent-strong); font-size: 1.2rem; font-weight: 650; }
 .play-review__highlights { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding-top: var(--space-2); color: var(--ink-secondary); font-size: .8125rem; }
 .play-review__highlights span + span::before { content: "·"; padding-right: var(--space-2); }
-.play-signature { display: grid; align-items: center; justify-items: center; justify-self: end; width: min(100%, 262px); min-width: 0; }
+.play-signature { display: grid; align-items: center; justify-items: center; justify-self: end; width: min(100%, 400px); min-width: 0; }
 .play-signature__art { max-width: 100%; height: auto; display: block; }
 .play-signature > .play-signature__art { width: 100%; cursor: pointer; }
-.play-signature__contours { fill: none; stroke: var(--accent); stroke-linejoin: round; }
+.play-signature__contours { fill: none; stroke: var(--accent-strong); stroke-linejoin: round; }
 .play-signature__marks { fill: var(--ink); stroke: var(--line-strong); stroke-width: 1; }
 .play-signature__marks [data-known="true"] { stroke: var(--ink-secondary); stroke-width: 1.5; }
 .play-signature__marks circle { stroke: none; fill: var(--accent); }
@@ -274,9 +286,8 @@
 .play-review__footer { display: flex; gap: var(--space-2); border-top: 1px solid var(--line); }
 @media (min-width: 720px) {
   .play-review { padding-inline: var(--space-6); }
-  .play-review__overview { padding: 0 var(--space-5) 0 0; gap: var(--space-6); }
+  .play-review__overview { padding: 0 var(--space-3) 0 0; gap: var(--space-5); }
   .play-review__result > div { padding-left: var(--space-2); }
-  .play-signature { width: min(100%, 285px); }
   .play-review__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(186px, .4fr); gap: var(--space-5); }
   .play-review__inspector { border: 0; border-left: 1px solid var(--line); padding: var(--space-1) 0 0 var(--space-4); }
 }

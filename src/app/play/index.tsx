@@ -10,10 +10,11 @@ import { applyHoleChanges, createRound, finishRound as finishRoundRecord, saveHo
 import { getScoreToPar } from "../../stats/engine";
 import { Dialog, Fullscreen, Icon, InlineNotice, ListRow, SignedScore } from "../common";
 import { Button, Tile } from "../ui/primitives";
-import { holeOrder, readPlan, writePlan, type Layout } from "./round-plan";
+import { holeOrder, readPlan, writePlan, type Layout, type RoundPlan } from "./round-plan";
 import { HoleEntry, tooManyPutts, type HolePatch } from "./hole-entry";
 import { Spreadsheet } from "./spreadsheet";
 import { RoundReview } from "./round-review";
+import { SignatureArtwork } from "./signature";
 import "./play.css";
 
 type CardEdits = Array<number | null | undefined>;
@@ -32,6 +33,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
   const [holeCount, setHoleCount] = useState<9 | 18>(18);
   const [layout, setLayout] = useState<Layout>("full");
   const [start, setStart] = useState(0);
+  const [partialCount, setPartialCount] = useState(6);
   const [pars, setPars] = useState<CardEdits>([]);
   const [yardages, setYardages] = useState<CardEdits>([]);
   const [classification, setClassification] = useState<RoundClassification>("casual");
@@ -122,17 +124,17 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
         templateId: template.id,
         templateName: template.name,
         templateFields: template.fields
-    }, layout, start);
+    }, { layout, start, limit: layout === "partial" ? partialCount : undefined });
   }
 
-  async function begin(input: Parameters<typeof createRound>[0], nextLayout: Layout, nextStart: number) {
+  async function begin(input: Parameters<typeof createRound>[0], plan: Omit<RoundPlan, "cursor">) {
     if (busy.current) return;
     busy.current = true;
     setSaving(true);
     setError("");
     try {
       const round = await createRound(input);
-      writePlan(round.id, { layout: nextLayout, start: nextStart, cursor: nextStart });
+      writePlan(round.id, { ...plan, cursor: plan.start });
       if (round.courseId) {
         const id = round.courseId;
         void getPreferences().then(({ recentCourseIds }) => updatePreferences({
@@ -154,8 +156,9 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     const template = templates.find((candidate) => candidate.id === previous?.templateId) ?? DEFAULT_TEMPLATES[0];
     const count = previous?.holeCount ?? (tee?.pars.length === 9 ? 9 : 18);
     void begin({ courseName: course.name, location: course.location, teeName: tee?.name, holeCount: count,
-      templateId: template.id, templateName: template.name, templateFields: template.fields },
-      plan?.layout ?? (count === 9 ? "front" : "full"), plan?.start ?? 0);
+      templateId: template.id, templateName: template.name, templateFields: template.fields }, {
+      layout: plan?.layout ?? (count === 9 ? "front" : "full"), start: plan?.start ?? 0, limit: plan?.limit
+    });
   }
 
   const saved = courses?.filter((course) => !recentCourses.some((item) => item.course.id === course.id)) ?? [];
@@ -167,7 +170,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
           <h3>Recent courses</h3>
           {recentCourses.map(({ course, round }) => <button type="button" className="pin-row" disabled={saving} key={course.id}
             aria-label={`Quick start ${course.name}`} onClick={() => quickStart(course, round)}>
-            <span className="pin-row__copy"><strong>{course.name}</strong><small>{[round.teeName, readPlan(round).layout === "back" ? "Back nine" : `${round.holeCount} holes`].filter(Boolean).join(" · ")}</small></span>
+            {round.status === "complete" && <SignatureArtwork round={round} size={48} />}
+            <span className="pin-row__copy"><strong>{course.name}</strong><small>{[round.teeName, `${holeOrder(round.holes.length, readPlan(round)).length} holes`].filter(Boolean).join(" · ")}</small></span>
             <Icon name="chevron" size={18} />
           </button>)}
         </section>}
@@ -207,6 +211,11 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
             </select></label>
             <label className="field"><span>Entry method</span><select value={entryMode} onChange={(event) => setEntryMode(event.target.value as RoundEntryMode)}><option value="hole">Live round</option><option value="table">Past round</option></select></label>
           </div>
+          {layout === "partial" && <label className="field"><span>Holes to play</span>
+            <select value={partialCount} onChange={(event) => setPartialCount(Number(event.target.value))}>
+              {Array.from({ length: holeCount - 1 }, (_, index) => <option key={index + 1}>{index + 1}</option>)}
+            </select>
+          </label>}
           {entryMode === "table" && <label className="field"><span>Date played</span><input type="date" required value={playedOn} onChange={(event) => setPlayedOn(event.target.value)} /></label>}
           <Button className="play-setup__start" type="submit" aria-label="Start Round" disabled={saving}>{saving ? "Starting…" : "Start round"}</Button>
         </div>
@@ -263,7 +272,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
           <summary>Course card</summary>
           <div className="play-setup__course-legend"><span>Hole</span><span>Par</span><span>Yards</span></div>
           <div className="play-setup__course-grid" aria-label="Enter par and yardage for each hole">
-            {holeOrder(holeCount, { layout, start: 0 }).map((index) => (
+            {holeOrder(holeCount, { layout, start: layout === "partial" ? start : 0, limit: partialCount }).map((index) => (
               <div className="course-grid__row" key={index + 1}>
                 <strong>#{index + 1}</strong>
                 <label>
@@ -323,7 +332,7 @@ function NumberEntry({
 }
 
 function CustomFieldInput({ field, value, onChange }: { field: StatField; value: string | number | boolean | null | undefined; onChange: (value: string | number | boolean | null) => void }) {
-  const labelId = `custom-${field.id}`;
+  const labelId = useId();
   const stored = value ?? null;
   return (
     <label className="field custom-field" htmlFor={labelId}>

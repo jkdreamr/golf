@@ -43,7 +43,7 @@ export function signatureGeometry(holes: readonly HoleRecord[], thumbnail = fals
         + value.green * Math.cos(2 * angle - band * .16) * 7
         + value.penalty * Math.cos(3 * angle + band * .22);
       const elevation = height(a) * (1 - t) + height(b) * t;
-      const radius = 17 + band * 11 + elevation;
+      const radius = bound(17 + band * 11 + elevation, 6, 135);
       coil.push([...pointAt(angle, radius)]);
       ribbon.push([31 + 258 * progress, 128 + band * 9 + elevation * .24]);
     }
@@ -54,8 +54,7 @@ export function signatureGeometry(holes: readonly HoleRecord[], thumbnail = fals
     const angle = angleAt(fraction);
     const inner = pointAt(angle, station.known ? 136 : 145);
     const edge = pointAt(angle, 149);
-    const outer = pointAt(angle, 154);
-    return { ...station, inner, edge, outer };
+    return { known: station.known, inner, edge };
   });
   return { contours, marks };
 }
@@ -119,8 +118,8 @@ async function exportArtwork(round: Round, geometry: NonNullable<ReturnType<type
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-export function SignatureArtwork({ round, selected, onSelect, animate, size = 400 }: {
-  round: Round; selected: number; onSelect: (index: number) => void; animate: boolean; size?: 48 | 400;
+export function SignatureArtwork({ round, selected = -1, onSelect, animate = false, size = 400 }: {
+  round: Round; selected?: number; onSelect?: (index: number) => void; animate?: boolean; size?: 48 | 400;
 }) {
   const geometry = useMemo(() => signatureGeometry(round.holes, size === 48), [round.holes, size]);
   const [failed, setFailed] = useState(false);
@@ -128,8 +127,8 @@ export function SignatureArtwork({ round, selected, onSelect, animate, size = 40
   const showMotion = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const active = geometry.marks[selected];
   const svg = <svg className="play-signature__art" width={size} height={size} viewBox="0 0 320 320"
-    role="img" aria-label="Round Signature contour artwork. Select a scorecard hole to trace its position."
-    onClick={size > 48 ? (event) => {
+    role="img" aria-label={size === 48 ? "Round signature thumbnail" : "Round Signature contour artwork. Select a scorecard hole to trace its position."}
+    onClick={size > 48 && onSelect ? (event) => {
       const rect = event.currentTarget.getBoundingClientRect();
       const angle = Math.atan2(event.clientY - rect.top - rect.height / 2, event.clientX - rect.left - rect.width / 2);
       const slot = ((angle + Math.PI / 2 + tau) % tau) / tau;
@@ -137,11 +136,17 @@ export function SignatureArtwork({ round, selected, onSelect, animate, size = 40
     } : undefined}>
     <g className="play-signature__contours">{geometry.contours.map(({ d, from, heavy }, i) =>
       <path key={i} d={d} strokeWidth={size === 48 ? 4.2 : heavy ? 1.5 : .9} opacity={size === 48 || heavy ? 1 : .61}>
-        {showMotion && <animate attributeName="d" from={from} to={d} dur=".27s" calcMode="spline" keyTimes="0;1" keySplines=".23 1 .32 1" />}
+        {showMotion && <animate attributeName="d" from={from} to={d} dur=".32s" calcMode="spline" keyTimes="0;1" keySplines=".23 1 .32 1" />}
       </path>
     )}</g>
     {size > 48 && <g className="play-signature__marks">
-      {geometry.marks.map((mark, index) => <path key={index} d={pathFor([mark.inner, mark.edge])} data-known={mark.known} />)}
+      {geometry.marks.map((mark, index) => {
+        const to = pathFor([mark.inner, mark.edge]);
+        const x = 31 + 258 * index / geometry.marks.length;
+        return <path key={index} d={to} data-known={mark.known}>
+          {showMotion && <animate attributeName="d" from={pathFor([[x, 126], [x, 207]])} to={to} dur=".32s" calcMode="spline" keyTimes="0;1" keySplines=".23 1 .32 1" />}
+        </path>;
+      })}
       {active && <circle cx={active.edge[0]} cy={active.edge[1]} r={3.2} />}
     </g>}
   </svg>;
