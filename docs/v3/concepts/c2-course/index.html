@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#edf2ef">
+<meta name="description" content="Play Juniper Ridge and log each golf hole on the course itself.">
+<title>Pin · Juniper Ridge</title>
+<style>
+  /* Hallmark · shape: app screen · genre: atmospheric · theme: custom
+   * nav: two utility controls · signature: tactile course diorama · states: Play, recorder, hole complete, scorecard
+   * axes: one object, tonal materials, score-first type · contrast: pass · v2.0.0 */
+  /* Hallmark · pre-emit critique: P5 H4 E4 S5 R5 V4 · weakest: E, fitted the entire interactive course inside the phone frame */
+  :root {
+    color-scheme:light;
+    --sky:#edf2ef; --horizon:#ccded5; --ink:#142a25; --muted:#395750;
+    --edge:#142a2536; --button:#122e26; --button-ink:#f4fbf3; --solid:#f1f7f1;
+    --ball:#e6fa8d; --on-map:#f7fff5; --map-chip:#132d25; --map-edge:#ffffff45;
+    --ball-ink:#182a13; --putt-edge:#cddcbd85; --medal-shadow:#132d2570; --medal-edge:#233d2460;
+    --focus:#1b674b;
+    --ease:cubic-bezier(.18,.76,.23,1); --spring:linear(0,.34,.71,.91,1.025,1.018,1);
+    font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  }
+  :root[data-theme="dark"] {
+    color-scheme:dark;
+    --sky:#101d27; --horizon:#233b47; --ink:#f1f7f1; --muted:#b4c9cd;
+    --edge:#edfcff32; --button:#e4f1df; --button-ink:#152a25; --solid:#253b45;
+    --focus:#badb93;
+  }
+  *,*::before,*::after { box-sizing:border-box }
+  html,body { overflow-x:clip }
+  body { margin:0; min-width:300px; background:var(--sky); color:var(--ink) }
+  button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
+  button:disabled { cursor:default }
+  button:focus-visible,a:focus-visible { outline:2px solid var(--focus); outline-offset:3px }
+  button:active:not(:disabled) { scale:.93 }
+  .skip { position:fixed; top:8px; left:12px; z-index:10; translate:0 -160%; padding:12px; background:var(--solid); color:var(--ink) }
+  .skip:focus { translate:0 }
+  [hidden] { display:none!important }
+  .sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  svg { display:block; width:21px; height:21px; flex:none }
+  .app { min-height:100svh; overflow:hidden; background:radial-gradient(ellipse at 56% 78%,var(--horizon),transparent 64%),var(--sky) }
+  .app::before { content:""; position:absolute; pointer-events:none; inset:0; opacity:.2; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 440 780' fill='none' stroke='%23759184' stroke-width='.7'%3E%3Cpath d='M-15 646c80-30 68-112 142-145s173-16 240-100c64-80 5-152 96-228M-16 664c103-41 82-116 156-146s171-15 241-99c73-88 12-152 91-218M-21 683c115-43 104-122 170-147s171-18 245-102c75-85 27-150 87-200M-24 702c135-51 112-117 180-150s183-20 253-103c74-87 45-145 79-189M-23 721c152-47 135-121 191-148 74-36 185-20 256-106 66-80 45-121 79-174M-20 744c164-61 152-130 202-152 64-27 190-20 257-105 61-75 54-119 77-156M-17 773c186-75 158-131 209-161 60-35 189-6 260-103 52-73 58-102 81-138'/%3E%3C/svg%3E") 100% 48% / auto 100% no-repeat }
+  .frame { position:relative; max-width:1600px; margin:auto; min-height:100svh; display:grid; grid-template-rows:auto auto minmax(310px,1fr) auto; isolation:isolate }
+  .toolbar { z-index:2; grid-row:1; display:flex; justify-content:space-between; align-items:center; padding:max(13px,env(safe-area-inset-top)) 24px 2px }
+  .tools { display:flex; gap:7px; align-items:center }
+  .logo { border:0; background:none; padding:0 5px 0 0; min-height:44px; display:inline-flex; align-items:center; gap:6px; font-size:26px; font-weight:750; letter-spacing:-.08em; transition:scale .24s var(--spring) }
+  .logo svg { width:22px; height:26px }
+  .icon { display:grid; place-items:center; width:44px; height:44px; border:1px solid var(--edge); border-radius:50%; background:transparent; transition:scale .24s var(--spring) }
+  .icon:disabled { opacity:.4 }
+  .screen-head { grid-row:2; position:relative; z-index:1; padding:16px 25px 0; pointer-events:none }
+  .screen-head :focus-visible { outline:2px solid currentColor; outline-offset:4px }
+  .course { font-size:14px; font-weight:650; color:var(--muted); margin:0 0 5px }
+  h1 { font-size:clamp(49px,13.5vw,68px); line-height:.94; font-weight:690; letter-spacing:-.083em; margin:0; text-wrap:balance }
+  [data-screen="home"] h1 { max-width:6.5em }
+  .subtitle { margin:10px 0 0; font-size:14px; font-weight:580; color:var(--muted); display:flex; gap:10px; align-items:center }
+  .sep { width:3px; height:3px; border-radius:50%; background:currentColor; display:inline-block }
+  .field { position:relative; grid-row:3; display:grid; grid-template-columns:minmax(0,1fr); place-items:center; min-width:0; min-height:0; isolation:isolate }
+  .map { position:relative; width:min(100%,460px); aspect-ratio:640/760; max-height:100%; transform-origin:54% 52% }
+  .map canvas,.map .route { position:absolute; inset:0; width:100%; height:100% }
+  .route { pointer-events:none; overflow:visible }
+  .route #ball-mark { transform-box:fill-box; transform-origin:center }
+  .plot-note { position:absolute; pointer-events:none; display:flex; align-items:center; gap:6px; font-size:11px; font-weight:670; color:var(--muted); left:7%; top:25% }
+  .plot-note i { width:17px; height:1px; background:currentColor }
+  .plot-note i::before,.plot-note i::after { content:""; position:absolute; width:1px; height:5px; top:calc(50% - 2px); background:currentColor }
+  .plot-note i::after { left:16px }
+  .map-target { position:absolute; translate:-50% -50%; border:0; background:none; padding:0; display:grid; place-items:center; width:27%; min-height:64px; z-index:1; transition:scale .24s var(--spring); color:var(--on-map) }
+  .map-target:focus-visible { outline-color:var(--ink); border-radius:12px }
+  .map-target .label { background:var(--map-chip); color:var(--on-map); border-radius:20px; display:flex; align-items:center; gap:6px; padding:8px 11px; font-size:12px; font-weight:670; white-space:nowrap; border:1px solid var(--map-edge) }
+  .map-target:where([aria-pressed="true"]) .label { background:var(--ball); color:var(--ball-ink); border-color:transparent }
+  .map-target .label svg { width:13px; height:13px }
+  .map-target[data-action="left"] { left:24%; top:59% }
+  .map-target[data-action="fairway"] { left:51%; top:56% }
+  .map-target[data-action="right"] { left:78%; top:53% }
+  .map-target[data-action="green"] { left:61%; top:31%; width:90px; min-height:44px }
+  .map-target[data-action="miss"] { left:84%; top:35%; width:75px; min-height:44px }
+  .map-target[data-action="miss"] .label { padding-inline:9px }
+  .putt-line { position:absolute; left:clamp(158px,55%,calc(100% - 158px)); top:43%; translate:-50% -50%; display:flex; align-items:center; gap:0; z-index:2; padding:1px 5px 1px 1px; border-radius:28px; background:var(--map-chip); color:var(--on-map); border:1px solid var(--map-edge) }
+  .putt-line button { border:0; background:none; display:grid; place-items:center; width:44px; height:44px; padding:0; flex:none; transition:scale .24s var(--spring) }
+  .putt-line span { border-radius:50%; border:1px solid var(--putt-edge); display:grid; place-items:center; width:28px; height:28px; font-size:12px; font-weight:670 }
+  .putt-line [aria-pressed="true"] span { background:var(--ball); color:var(--ball-ink); border-color:transparent }
+  .putt-line button:focus-visible { outline-offset:-3px; border-radius:50% }
+  .putt-line b { font-size:12px; font-weight:650; padding:0 7px 0 4px }
+  .dock { grid-row:4; z-index:2; margin:0 24px; padding:0 0 max(20px,env(safe-area-inset-bottom)); align-self:end }
+  .dock-row { display:flex; align-items:center; justify-content:space-between; min-height:58px; padding-top:8px; gap:8px; border-top:1px solid var(--edge); margin-bottom:8px }
+  .tally { display:flex; align-items:center; gap:10px; min-width:0 }
+  .readout { display:grid; grid-template-columns:auto auto; align-items:center; gap:7px; font-size:13px; font-weight:650; color:var(--muted) }
+  .number { height:1.05em; display:inline-grid; place-items:center; min-width:.72em; overflow:hidden; color:var(--ink); font-size:38px; line-height:1; font-weight:670; letter-spacing:-.077em; font-variant-numeric:tabular-nums }
+  .stepper { display:flex; gap:2px; align-items:center }
+  .stepper button { width:44px; height:44px; padding:0; border:0; border-radius:50%; display:grid; place-items:center; background:none; transition:scale .24s var(--spring) }
+  .stepper button:disabled { opacity:.38 }
+  .stepper svg { width:17px; height:17px }
+  .major { border:0; background:var(--button); color:var(--button-ink); min-height:52px; border-radius:32px; padding:0 20px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; font-size:16px; font-weight:680; transition:scale .26s var(--spring),opacity .22s var(--ease) }
+  .major:disabled { opacity:.44 }
+  .major svg { width:17px; height:17px }
+  .text-action { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 8px; border:0; background:none; border-radius:24px; color:var(--ink); font-size:14px; font-weight:650; transition:scale .24s var(--spring) }
+  .text-action[aria-expanded="true"] { background:var(--solid) }
+  .history { display:flex; width:100%; margin-top:8px }
+  .flight-snapshot { width:100%; aspect-ratio:640/760; position:absolute; pointer-events:none; z-index:3 }
+  .progress { display:flex; gap:4px; margin:0 0 15px }
+  .progress i { height:3px; flex:1; border-radius:2px; background:var(--edge) }
+  .progress .played { background:var(--muted) }
+  .progress .current { background:var(--ink); height:5px; align-self:center }
+  .receipt { display:flex; align-items:baseline; gap:12px; color:var(--muted); font-size:14px; font-weight:630 }
+  .receipt strong { color:var(--ink); font-size:23px; letter-spacing:-.04em }
+  .result-medal { position:absolute; left:43%; top:22%; translate:-50% -50%; pointer-events:none; display:grid; place-items:center; background:var(--ball); color:var(--ball-ink); border-radius:50%; width:79px; height:79px; box-shadow:0 5px 0 var(--medal-shadow); font-size:49px; font-weight:680; letter-spacing:-.09em }
+  .result-medal::before { content:""; position:absolute; inset:7px; border:1px solid var(--medal-edge); border-radius:50% }
+  .summary-chart { align-self:center; position:relative; width:min(100%,460px); padding:0 24px 9px; z-index:1 }
+  .summary-chart h2 { font-size:16px; margin:0 0 9px; font-weight:670 }
+  .nines { display:grid; gap:13px }
+  .nine { width:100%; table-layout:fixed; border-collapse:collapse; text-align:center; font-size:12px; font-variant-numeric:tabular-nums }
+  .nine th { font-weight:560; color:var(--muted); border-bottom:1px solid var(--edge); padding:3px 0 5px }
+  .nine td { padding:7px 0 0; font-size:14px; font-weight:660 }
+  .nine td span { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50% }
+  .nine .under span { background:var(--button); color:var(--button-ink) }
+  .nine .over span { border:1px solid var(--edge); border-radius:4px }
+  .metrics { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 16px; border-top:1px solid var(--edge); padding:13px 0 0 }
+  .metrics div+div { border-left:1px solid var(--edge); padding-left:12px }
+  .metrics dt { font-size:12px; color:var(--muted); font-weight:630 }
+  .metrics dd { margin:2px 0 0; font-size:23px; letter-spacing:-.045em; font-weight:650 }
+  .metrics small { color:var(--muted); font-size:13px; letter-spacing:0 }
+  [data-screen="summary"] .field { grid-template-rows:minmax(115px,.85fr) auto }
+  [data-screen="summary"] .map { width:min(330px,100%); aspect-ratio:640/420; transform:translateY(-3px); filter:saturate(.76) }
+  [data-screen="summary"] .map canvas { height:auto; aspect-ratio:640/760; top:-37%; opacity:.91; }
+  [data-screen="summary"] .plot-note,[data-screen="summary"] .route { display:none }
+  [data-screen="complete"] .map .plot-note { display:none }
+  [data-screen="home"] .map { transform:rotate(-7deg) scale(.95) }
+  @media (max-width:350px) {
+    .putt-line { left:50% }
+    .putt-line b { display:none }
+    .map-target .label { padding-inline:7px; font-size:11px }
+  }
+  @media (max-height:740px) and (max-width:760px) {
+    .frame { grid-template-rows:auto auto minmax(270px,1fr) auto }
+    .screen-head { padding-top:9px }
+    h1 { font-size:47px }
+    .map { width:min(100%,calc((100svh - 294px) * .842),390px) }
+    .dock { padding-bottom:max(12px,env(safe-area-inset-bottom)) }
+  }
+  @media (min-width:761px) {
+    .frame { min-height:max(670px,100svh); padding:0 6.25%; gap:0 18px; grid-template-columns:minmax(250px,.68fr) minmax(400px,1.32fr); grid-template-rows:94px 1fr auto 1fr }
+    .toolbar { grid-column:1/-1; padding:19px 0; border-bottom:1px solid var(--edge) }
+    .screen-head { grid-column:1; grid-row:2; align-self:end; padding:0 0 40px }
+    .course { font-size:16px; margin-bottom:12px }
+    h1 { font-size:clamp(66px,7.2vw,112px) }
+    .subtitle { font-size:17px; margin-top:17px }
+    .field { grid-column:2; grid-row:2/-1; align-self:stretch }
+    .map { width:min(100%,calc((100svh - 105px) * .842),700px); max-height:none }
+    .map-target { width:106px; min-height:56px }
+    .map-target .label { font-size:14px; padding:9px 13px }
+    .dock { grid-column:1; grid-row:3; margin:0; padding:0; width:min(100%,370px); }
+    .dock-row { margin-bottom:14px; min-height:70px }
+    .plot-note { font-size:13px; top:28%; left:7% }
+    [data-screen="summary"] .field { grid-template-rows:minmax(200px,1.5fr) auto; align-self:center }
+    [data-screen="summary"] .map { width:min(520px,100%); }
+    .summary-chart { width:min(495px,100%); padding-bottom:32px }
+    .result-medal { width:100px; height:100px; font-size:58px }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *,*::before,*::after { animation:none!important; transition:none!important }
+    button:active:not(:disabled) { scale:1 }
+  }
+</style>
+</head>
+<body>
+<a href="#content" class="skip">Skip to round</a>
+<div class="app" id="app" data-screen="home">
+  <main class="frame" id="content">
+    <header class="toolbar">
+      <button class="logo" type="button" data-action="home" aria-label="Pin, back to Play"><svg viewBox="0 0 24 28" aria-hidden="true"><path fill="currentColor" d="M3 25.5h15v2H3zm5-2V1l15 4.6-15 6.2v11.7z"/></svg>Pin</button>
+      <div class="tools">
+        <button class="icon" type="button" data-action="undo" aria-label="Undo last change" hidden></button>
+        <button class="icon" type="button" data-action="theme" aria-label="Switch to dark mode"></button>
+      </div>
+    </header>
+    <div class="screen-head">
+      <p class="course" id="course">Play</p>
+      <h1 id="heading" tabindex="-1">Juniper Ridge</h1>
+      <p class="subtitle" id="subtitle">Par 72 <i class="sep" aria-hidden="true"></i> 18 holes</p>
+    </div>
+    <div class="field">
+      <div class="map" id="map">
+        <canvas id="terrain" width="1280" height="1520" aria-hidden="true"></canvas>
+        <svg class="route" id="route" viewBox="0 0 640 760" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="targets" hidden>
+          <button class="map-target" type="button" data-action="left" aria-pressed="false"><span class="label">Left Rough</span></button>
+          <button class="map-target" type="button" data-action="fairway" aria-pressed="false"><span class="label">Fairway</span></button>
+          <button class="map-target" type="button" data-action="right" aria-pressed="false"><span class="label">Right Rough</span></button>
+          <button class="map-target" type="button" data-action="green" aria-label="Hit Green in regulation" aria-pressed="false"><span class="label" id="green-label">Hit Green</span></button>
+          <button class="map-target" type="button" data-action="miss" aria-label="Missed green in regulation" aria-pressed="false"><span class="label" id="miss-label">Missed</span></button>
+          <div class="putt-line" id="putts" role="group" aria-label="Putts" hidden></div>
+        </div>
+        <span class="plot-note" id="scale-note" aria-hidden="true"><i></i>100 yd</span>
+        <span class="result-medal" id="medal" aria-hidden="true" hidden></span>
+      </div>
+      <section class="summary-chart" id="chart" aria-labelledby="card-heading" hidden>
+        <h2 id="card-heading">Scorecard</h2>
+        <div class="nines" id="nines"></div>
+      </section>
+    </div>
+    <div class="dock" id="dock">
+      <div class="progress" id="progress" aria-hidden="true" hidden></div>
+      <div class="dock-row" id="tally-row" hidden>
+        <div class="tally">
+          <div class="readout"><span class="number"><span id="count">0</span></span><span id="stroke-unit">Strokes</span></div>
+          <div class="stepper" role="group" aria-label="Correct strokes">
+            <button type="button" data-action="minus" aria-label="Remove a stroke"></button>
+            <button type="button" data-action="plus" aria-label="Add a stroke"></button>
+          </div>
+        </div>
+        <button class="text-action" type="button" data-action="toggle-putts" aria-expanded="false" aria-controls="putts">Putts</button>
+      </div>
+      <div class="dock-row receipt" id="receipt" hidden></div>
+      <dl class="metrics" id="metrics" hidden></dl>
+      <button class="major" id="primary" type="button" data-action="primary">Start Round</button>
+      <button class="text-action history" type="button" data-action="history" hidden>Last Round</button>
+    </div>
+    <span class="sr" id="announcement" role="status" aria-live="polite"></span>
+  </main>
+</div>
+<script>
+  const land='M316 155C376 124 469 128 524 153C570 173 589 212 587 248C584 286 561 312 568 345C584 403 562 435 535 468C502 507 504 547 488 585C468 634 420 664 361 685C283 713 196 719 134 693C82 670 52 636 55 596C58 561 83 523 93 492C108 446 78 424 82 382C87 329 124 301 157 281C201 255 207 215 254 183C269 173 294 164 316 155Z';
+  const fair='M220 606C195 578 204 545 220 521C246 485 277 469 280 431C283 394 267 380 264 348C260 305 287 281 322 268C360 253 398 248 440 252C473 256 479 277 471 298C464 317 436 327 427 352C412 388 422 416 415 452C405 513 354 530 329 570C310 600 294 624 254 628C241 628 230 620 220 606Z';
+  const collar='M336 247C317 229 329 204 351 192C379 176 403 167 433 171C468 175 491 194 484 213C477 231 439 238 416 247C383 260 357 265 336 247Z';
+  const greenShape='M348 240C333 230 343 207 363 197C385 185 407 179 431 181C455 184 476 195 470 209C464 224 436 226 410 237C384 248 366 253 348 240Z';
+  const teeShape='M229 624C235 611 267 606 285 611C299 615 296 627 280 635C264 643 232 644 228 635C227 632 227 628 229 624Z';
+  const water='M134 462C104 448 102 420 114 394C124 373 149 359 166 337C185 312 179 294 203 281C228 266 255 270 268 288C285 309 264 331 254 353C243 376 256 393 238 420C222 444 195 458 171 463C157 465 144 466 134 462Z';
+  const bunkers=[
+    'M309 242C297 227 309 209 326 204C344 199 349 211 338 219C325 228 323 251 309 242Z',
+    'M465 234C474 222 497 217 508 226C520 237 508 246 495 249C480 253 472 257 465 251C459 246 460 241 465 234Z',
+    'M472 264C486 249 511 253 515 263C521 277 507 282 493 285C482 286 466 279 472 264Z',
+    'M432 375C442 365 466 370 470 382C475 395 454 407 440 406C429 406 426 384 432 375Z',
+    'M424 417C424 404 435 401 447 405C462 411 456 423 447 432C435 444 422 432 424 417Z',
+    'M231 515C224 525 210 532 200 527C189 521 197 507 208 502C223 495 235 502 231 515Z',
+    'M351 552C366 543 383 545 382 556C380 568 355 581 348 575C341 569 342 558 351 552Z'
+  ];
+  const tones={
+    light:{base:['#82a752','#577f45','#41634b'],lawn:['#bdd47d','#89ad56','#7ca553'],fringe:['#799a47','#66914f'],green:['#d3e08b','#9abe65'],water:['#87c2b8','#377b7a','#284e58'],sand:['#fbdfae','#ddba7c'],edge:['#8d885a','#4b5542'],tree:['#a9b772','#456943','#254d3d','#132f28'],ground:'#283e35'},
+    dark:{base:['#547e5b','#366055','#21423f'],lawn:['#9bc467','#679957','#4f7b51'],fringe:['#749f64','#50784b'],green:['#adce78','#83ab60'],water:['#60969f','#325a70','#25384e'],sand:['#e9cd9f','#af8e61'],edge:['#5f6954','#263d3c'],tree:['#8cac79','#3a7058','#265347','#143932'],ground:'#091518'}
+  };
+  const seedRandom=(seed)=>()=>{seed=Math.imul(1664525,seed)+1013904223|0; return (seed>>>0)/4294967296;};
+  const outline=new Path2D(land), lawn=new Path2D(fair), greenArea=new Path2D(greenShape);
+  const treeAreas=[
+    [282,183,83,28,25],[186,242,61,43,25],[515,182,59,33,29],[543,299,49,82,42],
+    [519,438,48,88,46],[456,570,69,64,41],[355,655,123,36,59],[131,615,69,67,40],
+    [113,534,37,54,24],[113,372,43,71,26],[183,481,59,33,25]
+  ];
+  const drawn=new WeakMap();
+  function drawTerrain(canvas,mode,hole,screen){
+    const style=screen==='summary'?'summary':screen==='home'?'home':'play';
+    const cache=mode+':'+hole+':'+style;
+    if(drawn.get(canvas)===cache) return;
+    drawn.set(canvas,cache);
+    const t=tones[mode], ctx=canvas.getContext('2d'), random=seedRandom(13821+hole*9689);
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.scale(2,2);
+    function wash(colors,x=100,y=130,u=590,v=665) {
+      const g=ctx.createLinearGradient(x,y,u,v);
+      colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));
+      return g;
+    }
+    function fill(path,paint,stroke,line=1){
+      ctx.fillStyle=paint;
+      ctx.fill(path);
+      if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=line;ctx.stroke(path);}
+    }
+    function oval(x,y,w,h,slant,paint){
+      ctx.beginPath();
+      ctx.ellipse(x,y,w,h,slant,0,Math.PI*2);
+      ctx.fillStyle=paint;
+      ctx.fill();
+    }
+    if(style==='summary'){
+      ctx.translate(-2,75);
+      ctx.transform(1,0,-.18,.67,72,77);
+    }
+    ctx.save();
+    ctx.translate(15,37);
+    ctx.scale(.98,.992);
+    ctx.filter='blur(30px)';
+    fill(outline,mode==='dark'?'#020b14b8':'#36564d65');
+    ctx.restore();
+    ctx.save();
+    for(let z=41;z>0;z--){
+      ctx.save();
+      ctx.translate(z*.26,z*.65);
+      fill(outline,wash(z%8===1?['#a39869',t.edge[1]]:t.edge,95,710,500,480),z%8===1?'#d2c49988':null,.85);
+      ctx.restore();
+    }
+    fill(outline,wash(t.base),'#ced99d',1.2);
+    ctx.clip(outline);
+    for(let j=0;j<78;j++){
+      const x=random()*640,y=110+random()*610,r=17+random()*85;
+      const fog=ctx.createRadialGradient(x,y,0,x,y,r);
+      fog.addColorStop(0,j%3===1?'#dcdf6d27':'#163d4c26'); fog.addColorStop(1,'#00000000');
+      oval(x,y,r,r,0,fog);
+    }
+    for(let i=0;i<15;i++){
+      const y=175+i*38;
+      notches(y,i);
+    }
+    function notches(y,i){
+      ctx.beginPath();
+      ctx.moveTo(28,y+70);
+      ctx.bezierCurveTo(198,y+115,161,y-77,348,y-64);
+      ctx.bezierCurveTo(480,y-56,475,y-118,619,y-134);
+      ctx.strokeStyle=i%3===0?'#d3df8e3d':'#d3df8e1e';
+      ctx.lineWidth=i%3===0?1.2:.75;
+      ctx.stroke();
+    }
+    const bends=[
+      water,
+      'M112 386C120 353 149 332 181 310C209 291 232 269 250 283C269 299 235 322 225 346C214 370 211 397 172 410C145 419 103 423 112 386Z',
+      'M97 499C141 519 151 476 160 458C186 445 218 442 233 417C253 382 250 347 259 326C282 296 258 273 231 279C204 287 203 321 174 346C152 366 115 369 106 404C94 436 111 438 99 460C92 479 83 491 97 499Z'
+    ];
+    const stream=bends[hole%bends.length];
+    const bay=new Path2D(stream);
+    fill(bay,wash(t.water,158,322,229,441),'#9dba83',5);
+    fill(bay,wash(t.water,144,318,232,448),'#d1d9a976',1.3);
+    ctx.save();
+    ctx.clip(bay);
+    for(let i=0;i<46;i++){
+      const x=103+random()*151,y=275+random()*205,w=6+random()*35;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.quadraticCurveTo(x+w*.4,y+2,x+w,y-1);
+      ctx.strokeStyle=i%4===0?'#d0f5de62':'#cbeadd35'; ctx.lineWidth=.62;
+      ctx.stroke();
+    }
+    ctx.restore();
+    fill(lawn,wash(t.lawn,300,220,352,625),'#d4de9777',1.5);
+    ctx.save();
+    ctx.clip(lawn);
+    ctx.translate(0,100);
+    ctx.rotate(-.22);
+    for(let y=-50;y<680;y+=18){
+      ctx.fillStyle=y%36===4?'#1d50241d':'#d8e79619';
+      ctx.fillRect(-180,y,870,8);
+    }
+    ctx.restore();
+    fill(new Path2D(collar),wash(t.fringe,342,182,440,263),'#c4d58480',1);
+    fill(greenArea,wash(t.green,365,192,435,240),'#cbdc93ad',1.3);
+    const tee=new Path2D(teeShape);
+    fill(tee,wash(t.green,235,610,291,642),'#d6e29ca3',1.1);
+    const sandPlots=hole%3===0?bunkers:hole%3===1?bunkers.filter((_,i)=>i!==3&&i!==5):bunkers.filter((_,i)=>i!==0&&i!==2);
+    sandPlots.forEach(d=>{
+      const p=new Path2D(d);
+      ctx.save();
+      ctx.translate(1.5,3.5);
+      fill(p,'#23352373');
+      ctx.restore();
+      fill(p,wash(t.sand,150,200,500,530),'#7b774f',1.2);
+      ctx.save();
+      ctx.clip(p);
+      for(let j=0;j<390;j++){
+        const x=175+random()*350,y=193+random()*391;
+        ctx.fillStyle=j%2?'#6e644536':'#ffefc26c';
+        ctx.fillRect(x,y,2,1);
+      }
+      ctx.restore();
+    });
+    const grit=seedRandom(28764);
+    for(let i=0;i<38000;i++){
+      const x=50+grit()*545,y=128+grit()*585;
+      const palette=['#ffffc627','#1c34271c','#ffffcf14','#1a3c302c'];
+      ctx.fillStyle=palette[i%4];
+      ctx.fillRect(x,y,.45+grit()*1.5,.45+grit()*.9);
+    }
+    const shrubs=[];
+    ctx.save();
+    ctx.resetTransform();
+    for(const [cx,cy,w,h,count] of treeAreas) {
+      for(let j=0;j<count;j++){
+        const a=random()*Math.PI*2,r=Math.sqrt(random());
+        const x=cx+Math.cos(a)*r*w,y=cy+Math.sin(a)*r*h;
+        if(ctx.isPointInPath(outline,x,y)&&!ctx.isPointInPath(lawn,x,y)&&!ctx.isPointInPath(bay,x,y)){
+          shrubs.push([x,y,12+random()*32,random(),random()]);
+        }
+      }
+    }
+    ctx.restore();
+    shrubs.sort((a,b)=>a[1]-b[1]);
+    for(const [x,y,h] of shrubs) oval(x+h*.26,y+2,h*.48,h*.135,.2,'#142d2c51');
+    ctx.restore();
+    for(const [x,y,h,kind,tilt] of shrubs){
+      ctx.fillStyle='#34382c';
+      ctx.fillRect(x-1,y-h*.28,2,h*.3);
+      if(kind>.79){
+        const foliage=ctx.createLinearGradient(x-h*.3,y-h,x+h*.3,y-h*.1);
+        t.tree.slice(0,3).forEach((c,i)=>foliage.addColorStop(i/2,c));
+        oval(x-2,y-h*.51,h*.30,h*.29,-.21,foliage);
+        oval(x+3,y-h*.63,h*.26,h*.32,.34,foliage);
+        oval(x-4,y-h*.72,h*.17,h*.21,.1,foliage);
+        continue;
+      }
+      const w=h*(.25+kind*.19), lean=(tilt-.5)*h*.26;
+      for(let z=0;z<4;z++){
+        const bottom=y-h*(.07+z*.19), tip=bottom-h*(z===3?.34:.52), wide=w*(1-z*.18);
+        ctx.beginPath();
+        ctx.moveTo(x+lean*(z+1)/4,tip);
+        ctx.bezierCurveTo(x+wide*.26,tip+h*.2,x+wide*.55,bottom-h*.06,x+wide,bottom);
+        ctx.quadraticCurveTo(x+wide*.47,bottom+h*.035,x,bottom+h*.035);
+        ctx.quadraticCurveTo(x-wide*.49,bottom+h*.042,x-wide,bottom-h*.02);
+        ctx.bezierCurveTo(x-wide*.47,bottom-h*.1,x-wide*.21,tip+h*.17,x+lean*(z+1)/4,tip);
+        const foliage=ctx.createLinearGradient(x-wide,tip,x+wide,bottom);
+        foliage.addColorStop(0,t.tree[z>1?0:1]); foliage.addColorStop(.5,t.tree[1]); foliage.addColorStop(1,t.tree[z>0?2:3]);
+        ctx.fillStyle=foliage;
+        ctx.fill();
+      }
+    }
+  }
+</script>
+<script>
+  const $=id=>document.getElementById(id);
+  const holes=[
+    ['Juniper Bend',4,386],['Cinder Run',4,418],['Owl Pond',3,172],['The Quarry',5,534],
+    ['South Ridge',4,411],['Pine Hollow',4,361],['Blue Heron',3,154],['High Saddle',5,552],
+    ['Lookout',4,399],['Sage Brush',4,410],['Lost Creek',4,378],['Stone Basin',3,183],
+    ['Long Meadow',5,541],['Aspen Pass',4,402],['Coyote Track',4,373],['North Bluff',3,168],
+    ['Twin Pines',5,526],['Home Turn',4,427]
+  ];
+  const paths={
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
+    moon:'<path d="M20.9 13.35a8.8 8.8 0 0 1-10.25-10.3A8.8 8.8 0 1 0 20.9 13.35Z"/>',
+    undo:'<path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -1)"/>',
+    minus:'<path d="M5 12h14"/>', plus:'<path d="M5 12h14M12 5v14"/>',
+    pin:'<path d="M5 21h13M9 20V3l12 4-12 5"/>',
+    check:'<path d="m4 12 5 5L20 6"/>'
+  };
+  const icon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>';
+  const action=name=>document.querySelector('[data-action="'+name+'"]');
+  const key='pin-course-v1';
+  const blank=()=>({tee:null,gir:null,putts:null,manual:0,edits:[]});
+  const fresh=()=>({index:0,holes:[],draft:blank(),stage:'recorder'});
+  let stored;
+  try { stored=JSON.parse(localStorage.getItem(key)); } catch {}
+  let round=stored?.round??null, latest=stored?.latest??null;
+  let theme=stored?.theme??(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+  let screen='home', previousScore=0, camera, counter, puttingOpen=false;
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+  const safeSave=()=>{try{ localStorage.setItem(key,JSON.stringify({round,latest,theme})); }catch{}};
+  const totalPar=holes.reduce((n,h)=>n+h[1],0);
+  const scaleText=(x)=>x===0?'E':x>0?'+'+x:'−'+(-x);
+  const unit=(n,label)=>n+' '+(n===1?label:label+'s');
+  function base(h,par) {
+    if(h.gir===true) return par-2;
+    if(h.gir===false) return par-1;
+    return h.tee!==null||h.putts!==null?1:0;
+  }
+  function score(h,par){ return Math.max(h.putts??0,0,base(h,par)+(h.putts??0)+h.manual); }
+  function setTheme(){
+    document.documentElement.dataset.theme=theme;
+    document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#101d27':'#edf2ef';
+    action('theme').innerHTML=icon(theme==='dark'?'sun':'moon');
+    action('theme').setAttribute('aria-label','Switch to '+(theme==='dark'?'light':'dark')+' mode');
+  }
+  function viewSummary() {
+    const data=latest;
+    const sum=data.reduce((n,h)=>n+h.strokes,0);
+    $('heading').textContent=sum+' Strokes';
+    $('course').textContent='Round Complete';
+    $('subtitle').innerHTML='Juniper Ridge <i class="sep" aria-hidden="true"></i> '+scaleText(sum-totalPar)+' to par';
+    $('nines').innerHTML=[0,9].map(start=>{
+      const slice=data.slice(start,start+9);
+      return '<table class="nine"><caption class="sr">'+(start?'Back nine':'Front nine')+'</caption><thead><tr>'+slice.map((_,i)=>'<th scope="col">'+(start+i+1)+'</th>').join('')+'</tr></thead><tbody><tr>'+slice.map((h,i)=>{
+        const delta=h.strokes-holes[start+i][1];
+        return '<td class="'+(delta<0?'under':delta>0?'over':'')+'"><span aria-label="'+h.strokes+' strokes, '+scoreName(delta)+'">'+h.strokes+'</span></td>';
+      }).join('')+'</tr></tbody></table>';
+    }).join('');
+    const known=(key)=>data.filter(h=>h[key]!==null);
+    const p=known('putts'), g=known('gir'), f=known('tee');
+    $('metrics').innerHTML=[
+      ['Putts',p.length?p.reduce((n,h)=>n+h.putts,0):'—',p.length===18||!p.length?'':p.length+' holes'],
+      ['Fairways',f.length?f.filter(h=>h.tee==='fairway').length:'—',f.length?'/ '+f.length:''],
+      ['Greens',g.length?g.filter(h=>h.gir).length:'—',g.length?'/ '+g.length:'']
+    ].map(([name,number,denom])=>'<div><dt>'+name+'</dt><dd>'+number+(denom?' <small>'+denom+'</small>':'')+'</dd></div>').join('');
+  }
+  function scoreName(n) {
+    return ({'-3':'Albatross','-2':'Eagle','-1':'Birdie',0:'Par',1:'Bogey',2:'Double Bogey',3:'Triple Bogey'})[n]??(scaleText(n)+' to Par');
+  }
+  function render(next,{focus=true,fly=false}={}) {
+    const first=$('app').dataset.screen!==next;
+    const old=screen;
+    screen=next;
+    $('app').dataset.screen=screen;
+    const [,par,yards]=holes[round?.index??0];
+    const idx=round?.index??0;
+    const active=screen==='recorder', done=screen==='complete', summary=screen==='summary';
+    $('targets').hidden=!active;
+    $('tally-row').hidden=!active;
+    $('progress').hidden=!active&&!done;
+    $('receipt').hidden=!done;
+    $('medal').hidden=!done;
+    $('metrics').hidden=!summary;
+    $('chart').hidden=!summary;
+    action('undo').hidden=!active&&!done;
+    action('history').hidden=screen!=='home'||!latest;
+    $('primary').disabled=false;
+    if(active||done){
+      const h=round.draft, s=score(h,par);
+      $('progress').innerHTML=holes.map((_,i)=>'<i class="'+(i<idx?'played':i===idx?'current':'')+'"></i>').join('');
+      $('heading').textContent=done?scoreName(s-par):'Hole '+(idx+1);
+      $('course').textContent=done?'Hole '+(idx+1)+' Complete':holes[idx][0];
+      $('subtitle').innerHTML='Par '+par+' <i class="sep" aria-hidden="true"></i> '+yards+' yd';
+      if(done){
+        $('medal').textContent=s;
+        $('receipt').innerHTML='<strong>'+unit(s,'Stroke')+'</strong><span>'+(h.putts===null?'':unit(h.putts,'Putt'))+'</span>';
+        $('primary').textContent=idx===17?'View Round':'Next Hole';
+        action('undo').disabled=false;
+      }else{
+        $('primary').textContent='Finish Hole';
+        previousScore=s;
+        $('count').textContent=s;
+        updateDraft(false);
+      }
+    }else if(summary){
+      viewSummary();
+      $('primary').textContent='Back to Play';
+    }else{
+      $('course').textContent='Play';
+      $('heading').textContent='Juniper Ridge';
+      $('subtitle').innerHTML='Par 72 <i class="sep" aria-hidden="true"></i> 18 holes';
+      $('primary').innerHTML=icon('pin')+(round?'Resume Round':'Start Round');
+    }
+    setTheme();
+    if(fly&&!reduced.matches) leaveHole();
+    drawTerrain($('terrain'),theme,summary?17:idx,screen);
+    drawRoute(false);
+    if(!reduced.matches&&(fly||first)){
+      camera?.cancel();
+      const frames=fly?[
+        {transform:'translate(4%,23%) scale(1.14) rotate(-5deg)',opacity:0},
+        {transform:'translate(-1%,-2%) scale(1.035) rotate(1deg)',opacity:1,offset:.78},
+        {transform:'translate(0,0) scale(1) rotate(0)',opacity:1}
+      ]:done?[
+        {transform:'translate(-3%,7%) scale(.98)'},
+        {transform:'translate(0,0) scale(1)'}
+      ]:[
+        {transform:'rotate('+ (old==='home'?'-7':'-2') +'deg) scale(1.025)',opacity:.65},
+        {opacity:1}
+      ];
+      camera=$('map').animate(frames,{duration:fly?620:420,easing:'cubic-bezier(.19,.75,.24,1)'});
+      for(const el of [$('heading'),$('dock')]){
+        el.animate([{opacity:.45,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:300,easing:'ease-out'});
+      }
+      if(done) $('medal').animate([{scale:.52,opacity:0},{scale:1.12,opacity:1,offset:.74},{scale:1,opacity:1}],{duration:430,easing:'cubic-bezier(.2,.75,.25,1)'});
+    }
+    if((first||fly)&&focus) $('heading').focus({preventScroll:true});
+  }
+  function leaveHole(){
+    const from=$('terrain'), snapshot=document.createElement('canvas');
+    snapshot.width=from.width; snapshot.height=from.height;
+    snapshot.className='flight-snapshot';
+    snapshot.setAttribute('aria-hidden','true');
+    snapshot.style.width=$('map').offsetWidth+'px';
+    snapshot.getContext('2d').drawImage(from,0,0);
+    $('map').after(snapshot);
+    const exit=snapshot.animate([
+      {opacity:.92,transform:'translateY(0) scale(1)'},
+      {opacity:0,transform:'translate(-9%, -31%) scale(1.34) rotate(5deg)'}
+    ],{duration:380,easing:'cubic-bezier(.5,.1,.4,1)',fill:'forwards'});
+    exit.finished.then(()=>snapshot.remove(),()=>snapshot.remove());
+  }
+  function drawRoute(pulse) {
+    const route=$('route');
+    if(screen==='summary'){ route.innerHTML=''; return; }
+    const h=round?.draft??blank();
+    const green=[403,213], tee=[258,626];
+    const spots={left:[153,466],fairway:[326,445],right:[499,421]};
+    const teeDot='<circle cx="'+tee[0]+'" cy="'+tee[1]+'" r="8" fill="#172d22" stroke="white" stroke-width="2"/><circle cx="'+tee[0]+'" cy="'+tee[1]+'" r="2.5" fill="white"/>';
+    const flag='<path d="M403 211v-56l39 13-39 15" stroke="#11271f" stroke-width="3" fill="none" stroke-linejoin="round"/><path d="m405 155 39 12-39 15Z" fill="#ff846c"/><ellipse cx="403" cy="214" rx="8" ry="4" fill="#142a25"/>';
+    const path=(x,y,u,v,color,solid)=>'<path d="M'+x+' '+y+'Q'+(x+u)/2+' '+(Math.min(y,v)-32)+' '+u+' '+v+'" fill="none" stroke="'+color+'" stroke-width="'+(solid?3:1.8)+'" stroke-dasharray="5 7" stroke-linecap="round"/>';
+    const dot=(x,y)=>'<circle id="ball-mark" cx="'+x+'" cy="'+y+'" r="11" fill="#e6fa8d" stroke="#172d22" stroke-width="2.4"/>';
+    let trace='';
+    const landing=spots[h.tee];
+    const greenSpot=h.gir===false?[482,261]:green;
+    if(screen==='home') trace=path(...tee,321,432,'#ffffffbd',false)+path(321,432,...green,'#ffffffbd',false);
+    else if(h.gir!==null||h.putts!==null){
+      if(landing) trace+=path(...tee,...landing,'#e6fa8d',true);
+      trace+=path(...(landing??tee),...greenSpot,'#e6fa8d',true)+dot(...greenSpot);
+    }else if(landing) trace=path(...tee,...landing,'#e6fa8d',true)+dot(...landing);
+    else trace=path(...tee,328,445,'#ffffffad',false);
+    route.innerHTML=trace+teeDot+flag;
+    if(pulse&&!reduced.matches){
+      const ball=$('ball-mark');
+      if(ball) ball.animate([{opacity:.2,scale:.5},{opacity:1,scale:1.38,offset:.64},{opacity:1,scale:1}],{duration:330,easing:'ease-out'});
+    }
+  }
+  function puttButtons(){
+    $('putts').innerHTML=['<b aria-hidden="true">Putts</b>',...Array.from({length:5},(_,i)=>'<button type="button" data-action="putt" data-value="'+i+'" aria-label="'+unit(i,'putt')+'" aria-pressed="false"><span>'+i+'</span></button>'),'<button type="button" data-action="more-putts" aria-label="More putts" aria-pressed="false"><span>5+</span></button>'].join('');
+  }
+  function updateDraft(animate=true,announce=false) {
+    const h=round.draft, par=holes[round.index][1], n=score(h,par);
+    const par3=par===3;
+    for(const tee of ['left','fairway','right']){
+      action(tee).hidden=par3;
+      action(tee).setAttribute('aria-pressed',String(h.tee===tee));
+    }
+    action('green').setAttribute('aria-pressed',String(h.gir===true));
+    action('miss').setAttribute('aria-pressed',String(h.gir===false));
+    $('green-label').innerHTML=h.gir===true?icon('check')+'Hit Green':'Hit Green';
+    $('miss-label').innerHTML=h.gir===false?icon('check')+'Missed':'Missed';
+    $('putts').hidden=!puttingOpen;
+    action('toggle-putts').setAttribute('aria-expanded',String(puttingOpen));
+    action('toggle-putts').textContent=h.putts===null?'Putts':unit(h.putts,'Putt');
+    if(puttingOpen){
+      for(const b of $('putts').querySelectorAll('[data-value]')) b.setAttribute('aria-pressed',String(h.putts===Number(b.dataset.value)));
+      const more=action('more-putts');
+      more.setAttribute('aria-pressed',String(h.putts>=5));
+      more.setAttribute('aria-label',h.putts>=5?h.putts+' putts, add another putt':'5 or more putts');
+      more.firstElementChild.textContent=h.putts>=5?h.putts:'5+';
+    }
+    action('undo').disabled=h.edits.length===0;
+    action('minus').disabled=n<1||n<=(h.putts??0);
+    $('primary').disabled=n===0;
+    $('stroke-unit').textContent=n===1?'Stroke':'Strokes';
+    if(n!==previousScore){
+      $('count').textContent=n;
+      if(animate&&!reduced.matches){
+        counter?.cancel();
+        counter=$('count').animate([{transform:'translateY('+(n>previousScore?'70%':'-70%')+')',opacity:.26},{transform:'translateY(0)',opacity:1}],{duration:280,easing:'cubic-bezier(.18,.92,.29,1.24)'});
+      }
+      previousScore=n;
+    }
+    if(announce) $('announcement').textContent=unit(n,'stroke')+(h.putts===null?'':', '+unit(h.putts,'putt'));
+  }
+  function edit(name,value) {
+    const h=round.draft;
+    const last=h[name];
+    if(last===value) return;
+    h.edits.push([name,last]);
+    h[name]=value;
+    safeSave();
+    updateDraft(true,true);
+    drawRoute(name!=='manual');
+  }
+  function primary() {
+    if(screen==='home'){
+      round??=fresh();
+      puttingOpen=false;
+      safeSave();
+      render(round.stage);
+    }else if(screen==='recorder'){
+      if(score(round.draft,holes[round.index][1])===0) return;
+      round.stage='complete';
+      safeSave();
+      render('complete');
+    }else if(screen==='complete'){
+      const {tee,gir,putts}=round.draft;
+      round.holes.push({tee,gir,putts,strokes:score(round.draft,holes[round.index][1])});
+      puttingOpen=false;
+      if(round.index===17){
+        latest=round.holes;
+        round=null;
+        safeSave();
+        render('summary');
+      }else{
+        round.index++;
+        round.draft=blank();
+        round.stage='recorder';
+        safeSave();
+        render('recorder',{fly:true});
+      }
+    }else render('home');
+  }
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-action]');
+    if(!button||button.disabled) return;
+    const name=button.dataset.action;
+    if(name==='theme'){
+      theme=theme==='dark'?'light':'dark';
+      safeSave(); setTheme(); drawTerrain($('terrain'),theme,screen==='summary'?17:round?.index??0,screen);
+      if(!reduced.matches) $('terrain').animate([{opacity:.7},{opacity:1}],{duration:250});
+    }else if(name==='history') render('summary');
+    else if(name==='home'){
+      if(screen!=='home') render('home');
+    }else if(name==='primary') primary();
+    else if(name==='undo'){
+      if(screen==='complete'){
+        round.stage='recorder';
+        safeSave(); render('recorder');
+      }else{
+        const last=round.draft.edits.pop();
+        if(last) round.draft[last[0]]=last[1];
+        puttingOpen=false;
+        safeSave(); updateDraft(true,true); drawRoute(true);
+      }
+    }else if(screen==='recorder'){
+      const h=round.draft, par=holes[round.index][1];
+      if(['left','fairway','right'].includes(name)) edit('tee',h.tee===name?null:name);
+      if(name==='green'||name==='miss'){
+        puttingOpen=true;
+        edit('gir',name==='green');
+        updateDraft(false);
+      }
+      if(name==='toggle-putts'){
+        puttingOpen=!puttingOpen;
+        updateDraft(false);
+        if(puttingOpen&&!reduced.matches) $('putts').animate([{scale:.94,opacity:.4},{scale:1,opacity:1}],{duration:240,easing:'cubic-bezier(.18,.92,.29,1.24)'});
+      }
+      if(name==='plus'||name==='minus') edit('manual',score(h,par)-base(h,par)-(h.putts??0)+(name==='plus'?1:-1));
+      if(name==='putt') edit('putts',Number(button.dataset.value));
+      if(name==='more-putts') edit('putts',Math.max(5,(h.putts??0)+1));
+    }
+  });
+  puttButtons();
+  for(const name of ['plus','minus','undo']) action(name).innerHTML=icon(name);
+  render(screen,{focus:false});
+</script>
+</body>
+</html>
