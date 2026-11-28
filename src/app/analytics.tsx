@@ -79,6 +79,10 @@ function pointDate(point: ChartPoint): string {
   return formatDate(point.round.startedAt, { month: "short", day: "numeric" });
 }
 
+function byRoundDate(a: Round, b: Round) {
+  return Date.parse(a.startedAt) - Date.parse(b.startedAt);
+}
+
 function Graph({
   points,
   unit,
@@ -128,16 +132,30 @@ function Graph({
   const high = maxValue + spread * 0.18;
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
-  const x = (index: number) => padding.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
+  const dates = points.map((point) => Date.parse(point.round.startedAt));
+  const span = dates.at(-1)! - dates[0];
+  const positions = dates.map((date) => span ? (date - dates[0]) / span : .5);
+  const x = (relative: number) => padding.left + relative * plotWidth;
+  function relativeAt(index: number) {
+    const left = Math.floor(index);
+    return positions[left] + (positions[Math.ceil(index)] - positions[left]) * (index - left);
+  }
+  function indexAt(relative: number) {
+    const right = positions.findIndex((point) => point > relative);
+    if (right === -1) return positions.length - 1;
+    if (right === 0) return 0;
+    const left = right - 1;
+    return left + (relative - positions[left]) / (positions[right] - positions[left]);
+  }
   const y = (value: number) => padding.top + ((high - value) / (high - low || 1)) * plotHeight;
-  const curve = monotoneCurve(values);
+  const curve = monotoneCurve(values, positions);
   const path = curve.path(x, y);
   const averagePath = showAverage ? monotoneCurve(points.map((point, index) =>
     weightedAverage(points.slice(Math.max(0, index - 2), index + 1)) ?? point.value
-  )).path(x, y) : null;
+  ), positions).path(x, y) : null;
   const active = points[activeIndex];
   const cursorPosition = cursor ?? (aggregate === undefined && !settled ? activeIndex : null);
-  const cursorX = cursorPosition === null ? null : x(cursorPosition);
+  const cursorX = cursorPosition === null ? null : x(relativeAt(cursorPosition));
   const direction = trendDirection(values[0], values.at(-1), lowerIsBetter);
   const value = aggregate === undefined ? active?.value ?? null : aggregate;
   const scaled = value === null ? null : value * displayScale;
@@ -150,7 +168,7 @@ function Graph({
     if (!matrix) return;
     const svgX = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()).x;
     const relativeX = Math.min(1, Math.max(0, (svgX - padding.left) / plotWidth));
-    position.current = relativeX * (points.length - 1);
+    position.current = indexAt(relativeX);
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       setSettled(false);
@@ -174,7 +192,8 @@ function Graph({
       setCursor(null);
       return;
     }
-    const start = position.current;
+    const start = relativeAt(position.current);
+    const end = positions[latest];
     const time = performance.now();
     const animate = (now: number) => {
       const t = (now - time) / 240;
@@ -183,7 +202,7 @@ function Graph({
         return;
       }
       const damping = 8 * t;
-      position.current = latest + (start - latest) * (1 + damping) * Math.exp(-damping);
+      position.current = indexAt(end + (start - end) * (1 + damping) * Math.exp(-damping));
       setCursor(position.current);
       frame.current = requestAnimationFrame(animate);
     };
@@ -244,7 +263,7 @@ function Graph({
           <line x1={cursorX} x2={cursorX} y1={padding.top} y2={height - padding.bottom} className="chart-crosshair" />
           <circle cx={cursorX} cy={y(curve.valueAt(cursorPosition))} r={1} className="chart-point chart-point--active" />
         </>}
-        {cursorX === null && points.length === 1 && <circle cx={x(0)} cy={y(values[0])} r={1} className="chart-point chart-point--active" />}
+        {cursorX === null && points.length === 1 && <circle cx={x(positions[0])} cy={y(values[0])} r={1} className="chart-point chart-point--active" />}
       </svg>
       </div>
     </div>
@@ -254,7 +273,7 @@ function Graph({
 export function SampleChart({ rounds }: { rounds: Round[] }) {
   const [index, setIndex] = useState<number | null>(null);
   const toPar = scoringToPar(rounds);
-  const points = rounds.map((round) => ({ round, ...scoringPoint(round, toPar) }))
+  const points = [...rounds].sort(byRoundDate).map((round) => ({ round, ...scoringPoint(round, toPar) }))
     .filter((point): point is ChartPoint => point.value !== null);
   return <Graph points={points} unit="number" target={null} displayScale={18} toPar={toPar} lowerIsBetter aggregate={index === null ? weightedAverage(points) : undefined} basis={toPar ? "To par per 18" : "Strokes per 18"} activeIndex={Math.min(index ?? points.length - 1, points.length - 1)} onActiveIndexChange={setIndex} />;
 }
@@ -282,7 +301,7 @@ export function PerformanceExplorer({
   const [showAverage, setShowAverage] = useState(false);
   const unit = options.find((option) => option.id === metric)?.unit ?? "number";
   const goal = typeof storedGoal?.value === "number" ? storedGoal.value : null;
-  const ordered = [...rounds].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const ordered = [...rounds].sort(byRoundDate);
   const now = isDemo ? new Date(ordered.at(-1)?.startedAt ?? 0).getTime() : Date.now();
   const cutoff = now - yearInMs;
   const inPeriod = (start: number, end: number) => ordered.filter((round) => {

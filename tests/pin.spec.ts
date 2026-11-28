@@ -141,6 +141,9 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   const chart = page.getByRole("slider", { name: "Select Round on Chart" });
   const svg = chart.locator("svg");
   await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){39}$/);
+  const path = (await svg.locator(".chart-line").getAttribute("d"))!;
+  const stops = path.slice(1).split("C").map((segment) => Number(segment.split(" ").at(-1)!.split(",")[0]));
+  expect((stops[1] - stops[0]) / (stops[2] - stops[1])).toBeCloseTo(17 / 16, 6);
   for (const [range, stroke] of [["5R", positive], ["20R", negative], ["1Y", positive], ["All", positive]]) {
     await button(page, range).click();
     await expect(svg.locator(".chart-line")).toHaveCSS("stroke", stroke);
@@ -174,6 +177,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await svg.scrollIntoViewIfNeeded();
   await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){4}$/);
   await expect(svg.locator(".chart-line")).toHaveCSS("stroke-linejoin", "round");
+  await expect(svg.locator(".chart-line")).toHaveCSS("stroke-width", "2px");
   await expect(svg.locator(".chart-baseline")).toHaveCSS("stroke-dasharray", "1px, 5px");
   await expect(svg.locator(".chart-average")).toHaveCount(0);
   await chart.press("Home");
@@ -265,6 +269,13 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
     expect(bounds.height).toBeGreaterThanOrEqual(64);
   }
   await expect(button(page, "Set 2 putts")).toHaveCSS("min-height", "64px");
+  const holeBody = page.locator(".v3-fullscreen--record .v3-hole-body");
+  await expect(holeBody).toHaveCSS("row-gap", "22px");
+  const groups = await holeBody.locator(":scope > div").evaluateAll((children) => children.map((child) => {
+    const { top, bottom } = child.getBoundingClientRect();
+    return { top, bottom };
+  }));
+  for (let i = 1; i < groups.length; i++) expect(groups[i].top - groups[i - 1].bottom).toBeCloseTo(22);
   for (let hole = 1; hole <= 9; hole += 1) {
     await score.fill(String(hole === 9 ? 5 : 4));
     if (hole === 1) {

@@ -48,8 +48,8 @@
 .v3-hole-strip button:is([data-score="bogey"],[data-score="double"]) span { background: var(--negative); }
 .v3-hole-strip button[aria-current="step"] span { height: 7px; background: var(--accent-strong); }
 .v3-instrument__main { display: grid; align-content: center; min-height: 0; touch-action: pan-y; }
-.v3-fullscreen--record .v3-instrument__main { grid-template-rows: minmax(min-content, 1fr); align-content: stretch; overflow-y: auto; overflow-x: clip; }
-.v3-fullscreen--record .v3-hole-body { align-content: space-between; padding-block: 4px; }
+.v3-fullscreen--record .v3-instrument__main { align-content: start; overflow-y: auto; overflow-x: clip; }
+.v3-fullscreen--record .v3-hole-body { gap: 22px; padding-block: clamp(8px, 3dvh, 28px) 4px; }
 .v3-hole-body { display: grid; gap: clamp(12px, 2.6dvh, 24px); animation: v3-hole-in 210ms var(--ease-out) both; }
 .v3-hole-body[data-direction="previous"] { --hole-slide: -26px; }
 @keyframes v3-hole-in { from { transform: translateX(var(--hole-slide, 26px)); opacity: .65; } to { transform: translateX(0); opacity: 1; } }
@@ -106,7 +106,7 @@
 .v3-trend, .chart-wrap { --chart-ink: var(--ink-secondary); }
 :is(.v3-trend, .chart-wrap)[data-direction="better"] { --chart-ink: var(--positive); }
 :is(.v3-trend, .chart-wrap)[data-direction="worse"] { --chart-ink: var(--negative); }
-.chart-line { stroke: var(--chart-ink); stroke-width: 2.25px; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; animation: chart-reveal 260ms var(--ease-out) both; }
+.chart-line { stroke: var(--chart-ink); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; animation: chart-reveal 260ms var(--ease-out) both; }
 @keyframes chart-reveal { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .performance-chart :is(.chart-line, .chart-average, .chart-baseline, .chart-crosshair, .chart-point, .chart-target) { vector-effect: non-scaling-stroke; }
 .performance-chart .chart-point { fill: var(--chart-ink); stroke: var(--chart-ink); stroke-width: 7px; }
