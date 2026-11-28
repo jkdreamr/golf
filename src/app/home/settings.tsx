@@ -4,6 +4,7 @@ import { createBackup, parseBackup, restoreBackup } from "../../data/backup";
 import { seedDefaults } from "../../data/templates";
 import { columnNames, defaultMapping, exportSheet, importRounds, previewImport, readSheet, type Mapping, type Sheet } from "../../data/spreadsheet";
 import { Dialog, ListRow } from "../common";
+import { IntelligenceSettings } from "../focus/intelligence-settings";
 import { TemplateManager } from "./templates";
 
 export function PrintableSheet({ onClose }: { onClose: () => void }) {
@@ -73,6 +74,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
       <ListRow title="Appearance" detail={theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System"} onClick={() => setSection("Appearance")} />
       {["Templates", "Import", "Export", "Backup & restore"].map((name) => <ListRow key={name} title={name} onClick={() => setSection(name)} />)}
       <ListRow title="Print stat sheet" onClick={onPrint} />
+      <IntelligenceSettings />
       <ListRow title="Storage info" onClick={() => setSection("Storage info")} />
     </div>
     {message && <p role="status" className="notice">{message}</p>}
