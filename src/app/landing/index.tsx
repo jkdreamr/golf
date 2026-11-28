@@ -86,7 +86,7 @@ function CoursePlate({
   const contourRef = useRef<SVGGElement>(null);
 
   useScrollProgress(sectionRef, (progress) => {
-    if (photoRef.current) photoRef.current.style.transform = `translate3d(0, ${((progress - 0.5) * 48).toFixed(1)}px, 0)`;
+    if (photoRef.current) photoRef.current.style.transform = `translate3d(0, ${((progress - 0.5) * 36).toFixed(1)}px, 0)`;
     if (contourRef.current) {
       const reveal = clamp01((progress - 0.05) / 0.8);
       contourRef.current.style.strokeDashoffset = String(0.92 * (1 - reveal));
@@ -97,7 +97,7 @@ function CoursePlate({
     <div className="yardage-course" aria-hidden="true">
       <picture>
         <source media="(max-width: 767px)" srcSet={photo.mobile} />
-        <img ref={photoRef} className={eager ? "yardage-relief__photo" : undefined}
+        <img ref={photoRef}
           src={photo.src} alt="" loading={eager ? "eager" : "lazy"}
           width={photo.width} height={photo.height}
           fetchPriority={eager ? "high" : undefined} decoding="async" />
@@ -124,15 +124,15 @@ function GlassObject({ className, children }: { className?: string; children: Re
 function Hero({ demo, stageRef }: { demo: Demo; stageRef: RefObject<HTMLElement | null> }) {
   return (
     <section className="yardage-hero" ref={stageRef} aria-labelledby="yardage-title">
-      <CoursePlate photo={photos.hero} sectionRef={stageRef} eager contours />
+      <CoursePlate photo={photos.hero} sectionRef={stageRef} eager />
       <div className="yardage-hero__layout yardage-wrap">
         <div className="yardage-intro">
-          <p className="yardage-kicker">Your personal golf journal</p>
           <h1 id="yardage-title" className="yardage-headline">
             <span className="yardage-line"><span>Track less.</span></span>{" "}
             <span className="yardage-line"><span>Understand more.</span></span>{" "}
             <span className="yardage-line"><span>Play better.</span></span>
           </h1>
+          <p className="yardage-kicker">Your golf. Private, free and offline.</p>
           <Actions>
             <a className="yardage-glass yardage-secondary" href="#demo">Try the demo</a>
           </Actions>
@@ -157,11 +157,12 @@ function Hero({ demo, stageRef }: { demo: Demo; stageRef: RefObject<HTMLElement 
 }
 
 function Scene({
-  id, kind, title, photograph, children, contours = false
+  id, kind, title, summary, photograph, children, contours = false
 }: {
   id: string;
   kind: string;
   title: ReactNode;
+  summary?: string;
   photograph: Photograph;
   children: (ref: RefObject<HTMLElement | null>) => ReactNode;
   contours?: boolean;
@@ -177,7 +178,10 @@ function Scene({
       <div ref={frame} className="yardage-scene__frame">
         <CoursePlate photo={photograph} sectionRef={ref} contours={contours} />
         <div className="yardage-scene__layout yardage-wrap">
-          <h2 className="yardage-scene__heading" id={`${id}-title`}>{title}</h2>
+          <div className="yardage-scene__lead">
+            <h2 className="yardage-scene__heading" id={`${id}-title`}>{title}</h2>
+            {summary && <p>{summary}</p>}
+          </div>
           {children(ref)}
         </div>
       </div>
@@ -252,7 +256,6 @@ function FocusDemo() {
           <div className="yardage-demo-label"><span>{attempts ? "Practice session" : "Practice plan"}</span><span>Sample data</span></div>
           <div className="yardage-focus__body">
             <h3 ref={focusTarget} tabIndex={-1}>Up &amp; down challenge</h3>
-            <p>Chip or pitch, then try to hole the first putt.</p>
             <div className="yardage-attempts" aria-hidden="true">
               {Array.from({ length: attemptLimit }, (_, i) => (
                 <span key={i} data-outcome={attempts?.[i] === undefined ? undefined : attempts[i] ? "saved" : "missed"} />
@@ -363,13 +366,13 @@ export function Landing({ onInstall, onPrint }: LandingActions) {
       <LandingNav onInstall={onInstall} />
       <main id="main" className="yardage-landing pin-landing" tabIndex={-1}>
         <Hero demo={demo} stageRef={stageRef} />
-        <Scene id="chapter-scorecard" kind="score" title="Write the round." photograph={photos.scorecard}>
+        <Scene id="chapter-scorecard" kind="score" title="Every round has a shape." summary="Change a score. See the Signature redraw." photograph={photos.scorecard}>
           {(ref) => <ScoreAndSignature demo={demo} sectionRef={ref} />}
         </Scene>
-        <Scene id="chapter-trends" kind="trends" title={<><span className="yardage-wide-title">Read the trend.</span><span className="yardage-small-title">Find the trend.</span></>} photograph={photos.trends} contours>
+        <Scene id="chapter-trends" kind="trends" title="See your game change." summary="Scrub the five-round trend." photograph={photos.trends} contours>
           {(ref) => <Trend sectionRef={ref} />}
         </Scene>
-        <Scene id="chapter-practice" kind="practice" title="Give practice a purpose." photograph={photos.practice}>
+        <Scene id="chapter-practice" kind="practice" title="Make the next round better." summary="Turn a missed green into one drill." photograph={photos.practice}>
           {() => <FocusDemo />}
         </Scene>
         <Scene id="loop" kind="loop" title="Play the long game." photograph={photos.scorecard} contours>

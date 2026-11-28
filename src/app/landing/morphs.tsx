@@ -84,18 +84,20 @@ export function ContoursToChartMorph({ sectionRef }: { sectionRef: RefObject<HTM
 }
 
 const stages = [
-  { name: "Play", title: "Stay in the round.", detail: "Record on the course, even without a signal." },
-  { name: "Record", title: "Keep what you played.", detail: "Log strokes, putts, greens and fairways as you go." },
-  { name: "Understand", title: "See what changed.", detail: "Trace the trend back to the rounds behind it." },
-  { name: "Practice", title: "Work on one shot.", detail: "Take one pattern from the round into a practice session." },
-  { name: "Improve", title: "Play it again.", detail: "See how your next round compares." }
+  { name: "Play", title: "Stay in the round.", detail: "No signal needed." },
+  { name: "Record", title: "Keep what you played.", detail: "Strokes first. Add the rest when ready." },
+  { name: "Understand", title: "See what changed.", detail: "Follow the trend back to a round." },
+  { name: "Practice", title: "Work on one shot.", detail: "Turn a pattern into a drill." },
+  { name: "Improve", title: "Play it again.", detail: "Compare your next round." }
 ];
 const lastStage = stages.length - 1;
+const orbit = { x: 500, y: 248, rx: 390, ry: 180 };
 const orbitNodes = stages.map((_, i) => {
-  const angle = Math.PI + 0.48 + (Math.PI - 0.96) * i / lastStage;
-  return { x: 500 + 528 * Math.cos(angle), y: 305 + 245 * Math.sin(angle) };
+  const angle = Math.PI + 0.26 + (Math.PI - 0.52) * i / lastStage;
+  return { x: orbit.x + orbit.rx * Math.cos(angle), y: orbit.y + orbit.ry * Math.sin(angle) };
 });
-const orbitPath = `M ${orbitNodes[0].x} ${orbitNodes[0].y} A 528 245 0 0 1 ${orbitNodes[lastStage].x} ${orbitNodes[lastStage].y}`;
+const orbitStart = orbitNodes[0];
+const arcTo = (node: typeof orbitStart) => `M ${orbitStart.x} ${orbitStart.y} A ${orbit.rx} ${orbit.ry} 0 0 1 ${node.x} ${node.y}`;
 
 export function OrbitalLoop({ sectionRef, onInstall }: { sectionRef: RefObject<HTMLElement | null>; onInstall: () => void }) {
   const [active, setActive] = useState(0);
@@ -129,9 +131,10 @@ export function OrbitalLoop({ sectionRef, onInstall }: { sectionRef: RefObject<H
     <div className="yardage-loop">
       <div className="yardage-orbit">
         <svg viewBox="0 0 1000 250" preserveAspectRatio="none" className="yardage-orbit__track" aria-hidden="true" focusable="false">
-          <path d={orbitPath} />
+          <ellipse cx={orbit.x} cy={orbit.y - 5} rx={orbit.rx} ry={orbit.ry} className="yardage-orbit__ring" />
+          <path d={arcTo(orbitNodes[lastStage])} />
           {active > 0 && (
-            <path className="yardage-orbit__active" d={`M ${orbitNodes[0].x} ${orbitNodes[0].y} A 528 245 0 0 1 ${current.x} ${current.y}`} />
+            <path className="yardage-orbit__active" d={arcTo(current)} />
           )}
           {orbitNodes.map(({ x, y }, i) => <circle key={i} cx={x} cy={y} r={i === active ? 8 : 3} />)}
         </svg>
@@ -153,7 +156,6 @@ export function OrbitalLoop({ sectionRef, onInstall }: { sectionRef: RefObject<H
         </div>
       </div>
       <div className="yardage-loop__close">
-        <p>Private, free, and works offline.</p>
         <div className="yardage-actions">
           <a ref={openRef} className="button button--primary yardage-primary" href="#home">Open app</a>
           <button className="yardage-glass yardage-secondary" type="button" onClick={onInstall}>

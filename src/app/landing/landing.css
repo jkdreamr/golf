@@ -7,7 +7,7 @@
   --landing-edge: light-dark(rgb(255 255 255 / 84%), rgb(255 255 255 / 31%));
   --landing-highlight: light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 15%));
   --landing-on-photo: #fff;
-  --landing-photo-shadow: 0 1px 4px #000, 0 3px 24px rgb(0 0 0 / 72%);
+  --landing-photo-shadow: 0 1px 3px rgb(0 0 0 / 52%), 0 4px 24px rgb(0 0 0 / 38%);
   --landing-gutter: clamp(24px, 5.8vw, 112px);
   --landing-top: max(env(safe-area-inset-top), 12px);
   --landing-radius: var(--radius-xl, 30px);
@@ -42,8 +42,8 @@
   pointer-events: none;
 }
 .yardage-nav__bar {
-  width: min(100%, 925px);
-  min-height: 60px;
+  width: min(100%, 780px);
+  min-height: 55px;
   margin-inline: auto;
   border-radius: 100px;
   display: flex;
@@ -139,14 +139,14 @@
 .yardage-course {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background: #252b23;
+  z-index: 0;
+  background: #263729;
   overflow: hidden;
   pointer-events: none;
 }
 .yardage-course picture { position: absolute; inset: -25px 0; }
 .yardage-course img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.yardage-course::after { position: absolute; inset: 0; content: ""; background: rgb(0 0 0 / 16%); }
+.yardage-course::after { position: absolute; inset: 0; content: ""; }
 .yardage-contours {
   position: absolute;
   z-index: 1;
@@ -159,34 +159,38 @@
 .yardage-hero,
 .yardage-scene__frame { position: relative; isolation: isolate; color: var(--landing-on-photo); }
 
-.yardage-hero .yardage-course img { object-position: 49% 32%; filter: brightness(1.15) saturate(1.06); }
-.yardage-hero .yardage-course::after { background: rgb(0 0 0 / 5%); }
+.yardage-hero .yardage-course img { object-position: 50% 30%; filter: brightness(1.18) saturate(1.04); }
+.yardage-hero .yardage-course::after {
+  background: linear-gradient(90deg, rgb(12 23 16 / 59%), rgb(14 30 21 / 19%) 46%, transparent 72%);
+}
 .yardage-hero__layout {
   position: relative;
+  z-index: 1;
   min-height: 100svh;
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.7fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, .72fr);
   align-items: center;
   column-gap: clamp(20px, 4vw, 65px);
   padding-block: max(100px, calc(var(--landing-top) + 72px)) 95px;
 }
-.yardage-intro { align-self: center; padding-bottom: 4svh; color: var(--landing-on-photo); }
+.yardage-intro { align-self: center; padding-bottom: 2svh; color: var(--landing-on-photo); }
 .yardage-kicker {
-  margin: 0 0 clamp(12px, 2vw, 20px);
-  font-size: clamp(1rem, 1.6vw, 1.35rem);
-  font-weight: 620;
+  margin: 0 0 24px;
+  font-size: clamp(1rem, 1.3vw, 1.28rem);
+  font-weight: 540;
   text-shadow: var(--landing-photo-shadow);
 }
 .yardage-headline {
-  margin: 0 0 clamp(24px, 3vw, 42px);
+  margin: 0 0 clamp(15px, 1.8vw, 25px);
   color: inherit;
-  font-size: clamp(3.1rem, 5.85vw, 7.6rem);
+  font-size: clamp(3.1rem, 5.95vw, 8rem);
   letter-spacing: -0.072em;
   line-height: .97;
   font-weight: 660;
   text-shadow: 0 3px 30px rgb(0 0 0 / 45%), 0 1px 8px rgb(0 0 0 / 60%);
 }
 .yardage-line { display: block; }
+.yardage-line:last-child { color: #edf1e9; }
 .yardage-line > span { display: inline-block; animation: yardage-reveal 500ms var(--ease-out) both; }
 .yardage-line:nth-child(2) > span { animation-delay: 55ms; }
 .yardage-line:nth-child(3) > span { animation-delay: 110ms; }
@@ -225,8 +229,13 @@
   color: var(--landing-secondary);
   text-align: end;
 }
-.yardage-recorder { width: min(100%, 395px); justify-self: end; }
-.yardage-recorder .yardage-object { border-radius: 35px; }
+.yardage-recorder { width: min(100%, 390px); justify-self: center; }
+.yardage-recorder .yardage-object {
+  border: 1px solid var(--landing-edge);
+  outline: 1px solid rgb(255 255 255 / 32%);
+  outline-offset: 5px;
+  border-radius: 32px;
+}
 .yardage-recorder .yardage-demo-label { margin: 0 18px; padding: 16px 0 11px; border-bottom: 1px solid var(--line); }
 .yardage-recorder .pin-instrument { height: auto; padding: 8px 14px 14px; gap: 8px; }
 .yardage-recorder .pin-hole-body { gap: 12px; }
@@ -245,33 +254,39 @@
   display: grid;
 }
 .yardage-scene__layout {
+  position: relative;
+  z-index: 1;
   min-height: 100%;
   display: grid;
   align-content: center;
-  gap: 24px;
+  align-items: center;
+  gap: clamp(22px, 4vw, 65px);
   padding-block: max(99px, calc(var(--landing-top) + 74px)) 72px;
 }
+.yardage-scene__lead { min-width: 0; }
 .yardage-scene__heading {
-  z-index: 1;
   max-width: 13ch;
   margin: 0;
   color: var(--landing-on-photo);
-  font-size: clamp(3.05rem, 6.3vw, 7.5rem);
+  font-size: clamp(3.05rem, 5.35vw, 6.8rem);
   font-weight: 670;
   letter-spacing: -.07em;
   line-height: .96;
   text-wrap: balance;
   text-shadow: var(--landing-photo-shadow);
 }
-.yardage-small-title { display: none; }
-.yardage-scene--score .yardage-course img { object-position: 50% 70%; }
-.yardage-scene--score .yardage-course::after { background: rgb(0 0 0 / 12%); }
-.yardage-scene--score .yardage-scene__heading { max-width: none; }
+.yardage-scene__lead p { margin: 13px 0 0; font-size: clamp(1rem, 1.35vw, 1.26rem); text-shadow: var(--landing-photo-shadow); }
+.yardage-scene--score .yardage-scene__layout { grid-template-columns: minmax(0, .68fr) minmax(0, 1.32fr); }
+.yardage-scene--score .yardage-course img { object-position: 50% 61%; }
+.yardage-scene--score .yardage-course::after,
+.yardage-scene--practice .yardage-course::after {
+  background: linear-gradient(90deg, rgb(9 19 13 / 64%), transparent 74%);
+}
 
 .yardage-score {
-  width: min(100%, 1080px);
+  width: min(100%, 1010px);
   display: grid;
-  grid-template-columns: minmax(0, 2.45fr) minmax(240px, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(168px, 1fr);
   align-items: stretch;
   padding: clamp(16px, 2.4vw, 32px);
   justify-self: end;
@@ -334,9 +349,11 @@
   gap: clamp(24px, 5vw, 88px);
   align-items: center;
 }
-.yardage-scene--trends .yardage-scene__heading { grid-column: 2; grid-row: 1; }
+.yardage-scene--trends .yardage-scene__lead { grid-column: 2; grid-row: 1; }
 .yardage-scene--trends .yardage-course img { object-position: 55% 56%; }
-.yardage-scene--trends .yardage-course::after { background: rgb(0 0 0 / 20%); }
+.yardage-scene--trends .yardage-course::after {
+  background: linear-gradient(270deg, rgb(9 19 13 / 60%), transparent 72%);
+}
 .yardage-trend-object { grid-column: 1; grid-row: 1; position: relative; padding: clamp(16px, 2.4vw, 32px); }
 .yardage-trend { --plot-height: clamp(198px, 24vw, 340px); }
 .yardage-trend__reading { display: flex; gap: 17px; align-items: center; min-height: 87px; }
@@ -377,14 +394,13 @@
   gap: clamp(23px, 4.6vw, 80px);
 }
 .yardage-scene--practice .yardage-course img { object-position: 62% 51%; }
-.yardage-scene--practice .yardage-course::after { background: rgb(0 0 0 / 19%); }
 .yardage-focus-stage { display: grid; align-items: end; }
 .yardage-source,
 .yardage-focus-object { position: relative; grid-area: 1 / 1; border-radius: var(--landing-radius); }
 .yardage-source {
-  width: 83%;
+  width: 76%;
   align-self: start;
-  margin: -116px 0 0 12px;
+  margin: -102px 0 0 48px;
   padding: clamp(16px, 2vw, 26px);
   background: color-mix(in srgb, var(--landing-card) 94%, transparent);
   color: var(--landing-ink);
@@ -403,7 +419,7 @@
   padding: clamp(16px, 2.4vw, 32px);
   background: color-mix(in srgb, var(--landing-card) 94%, transparent);
 }
-.yardage-focus .yardage-demo-label { margin-bottom: clamp(15px, 2.8vw, 42px); border-bottom: 1px solid var(--line); }
+.yardage-focus .yardage-demo-label { margin-bottom: clamp(13px, 1.4vw, 23px); border-bottom: 1px solid var(--line); }
 .yardage-focus__body { display: grid; justify-items: start; gap: 10px; }
 .yardage-focus h3 { margin: 0; font-size: clamp(1.6rem, 3vw, 3.2rem); letter-spacing: -.06em; font-weight: 665; line-height: 1.02; }
 .yardage-focus h3:focus { outline: none; }
@@ -421,18 +437,19 @@
   .yardage-focus-object { width: min(100%, 710px); }
 }
 
-.yardage-scene--loop { --scene-travel: clamp(550px, 120svh, 1180px); }
+.yardage-scene--loop { --scene-travel: clamp(420px, 85svh, 790px); }
 .yardage-scene--loop .yardage-scene__layout { justify-items: center; text-align: center; gap: clamp(12px, 2.2svh, 25px); }
 .yardage-scene--loop .yardage-scene__heading { max-width: none; }
 .yardage-scene--loop .yardage-course img { object-position: 90% 82%; scale: 1.18; }
-.yardage-scene--loop .yardage-course::after { background: rgb(0 0 0 / 36%); }
-.yardage-scene--loop .yardage-contours { width: 85vw; opacity: .58; }
+.yardage-scene--loop .yardage-course::after { background: radial-gradient(ellipse at 50% 45%, rgb(9 20 14 / 68%), rgb(9 20 14 / 29%) 76%); }
+.yardage-scene--loop .yardage-contours { width: 85vw; opacity: .36; }
 .yardage-loop { width: min(100%, 1060px); display: grid; gap: 8px; justify-items: center; }
 .yardage-orbit { position: relative; width: 100%; height: clamp(258px, 31svh, 385px); color: var(--landing-on-photo); }
 .yardage-orbit__track,
 .yardage-orbit__tabs { position: absolute; inset: 0; width: 100%; height: 100%; }
 .yardage-orbit__track { overflow: visible; pointer-events: none; fill: none; stroke: rgb(255 255 255 / 70%); stroke-width: 1.2; }
 .yardage-orbit__track circle { fill: #fff; stroke: rgb(255 255 255 / 90%); }
+.yardage-orbit__ring { stroke: rgb(255 255 255 / 27%); stroke-dasharray: 3 8; }
 .yardage-orbit__track .yardage-orbit__active { stroke: #fff; stroke-width: 2.3; }
 .yardage-orbit__tabs { pointer-events: none; }
 .yardage-orbit__tabs button {
@@ -472,7 +489,6 @@
 .yardage-orbit__panel h3 { margin: 0; font-size: clamp(1.6rem, 3vw, 3rem); line-height: 1; letter-spacing: -.065em; font-weight: 650; }
 .yardage-orbit__panel p { margin: 8px 0 0; font-size: 1rem; font-weight: 510; text-wrap: balance; }
 .yardage-loop__close { display: grid; gap: 13px; justify-items: center; }
-.yardage-loop__close p { margin: 0; font-weight: 570; text-shadow: var(--landing-photo-shadow); }
 
 .yardage-footer { background: var(--landing-group); }
 .yardage-footer__layout { display: flex; gap: 14px 32px; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 90px; padding-block: 13px; }
@@ -508,12 +524,11 @@
     padding-block: max(80px, calc(var(--landing-top) + 68px)) 66px;
   }
   .yardage-intro { padding: 0; }
-  .yardage-kicker { margin-bottom: 10px; }
-  .yardage-headline { margin-bottom: 19px; font-size: clamp(2.6rem, 10.2vw, 4.45rem); }
-  .yardage-hero .yardage-course img { object-position: 53% 55%; }
-  .yardage-hero .yardage-course::after { background: rgb(0 0 0 / 13%); }
+  .yardage-kicker { margin-bottom: 16px; }
+  .yardage-headline { margin-bottom: 11px; font-size: clamp(2.6rem, 10.2vw, 4.45rem); }
+  .yardage-hero .yardage-course img { object-position: 48% 48%; }
+  .yardage-hero .yardage-course::after { background: linear-gradient(180deg, rgb(11 23 16 / 51%), transparent 55%); }
   .yardage-contours { width: 118%; inset: -8% -18% auto auto; }
-  .yardage-hero .yardage-contours { opacity: .72; }
   .yardage-recorder { justify-self: center; width: min(100%, 405px); }
   .yardage-recorder .yardage-object { border-radius: var(--landing-radius); }
   .yardage-recorder .pin-hole-body { gap: 8px; }
@@ -522,6 +537,7 @@
   .yardage-down { bottom: max(13px, env(safe-area-inset-bottom)); }
   .yardage-scene { --scene-travel: clamp(100px, 24svh, 205px); }
   .yardage-scene__layout,
+  .yardage-scene--score .yardage-scene__layout,
   .yardage-scene--trends .yardage-scene__layout,
   .yardage-scene--practice .yardage-scene__layout {
     grid-template-columns: minmax(0, 1fr);
@@ -530,10 +546,14 @@
     padding-block: max(80px, calc(var(--landing-top) + 68px)) 83px;
   }
   .yardage-scene__heading { font-size: clamp(2.55rem, 9.5vw, 4.8rem); text-wrap: pretty; }
-  .yardage-scene--trends .yardage-scene__heading,
+  .yardage-scene__lead p { margin-top: 9px; }
+  .yardage-scene--trends .yardage-scene__lead,
   .yardage-trend-object { grid-row: auto; grid-column: 1; }
-  .yardage-wide-title { display: none; }
-  .yardage-small-title { display: inline; }
+  .yardage-scene--score .yardage-course::after,
+  .yardage-scene--trends .yardage-course::after,
+  .yardage-scene--practice .yardage-course::after {
+    background: linear-gradient(180deg, rgb(9 19 13 / 58%), rgb(9 19 13 / 7%) 72%);
+  }
   .yardage-score { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .yardage-score__card { padding: 0; }
   .yardage-score .scorecard__label { display: none; }
@@ -549,29 +569,26 @@
   .yardage-signature .yardage-demo-label strong { font-size: 1.9rem; }
   .yardage-score-morph { width: 112px; max-height: 104px; }
   .yardage-trend__reading { min-height: 64px; }
-  .yardage-scene--practice .yardage-scene__layout { gap: 107px; }
-  .yardage-focus-object { width: 100%; translate: 0 calc(23px - var(--scene-progress) * 40px); }
+  .yardage-focus-stage { margin-top: 65px; }
+  .yardage-focus-stage[data-session="true"] { margin-top: 0; }
+  .yardage-focus-object { width: 100%; translate: 0 calc(16px - var(--scene-progress) * 23px); }
   .yardage-source {
-    width: calc(100% - 20px);
-    margin: -92px 0 0 10px;
-    translate: 0 calc(15px + var(--scene-progress) * 97px);
+    width: calc(100% - 40px);
+    margin: -67px 0 0 20px;
+    translate: 0 calc(3px + var(--scene-progress) * 80px);
   }
   .yardage-scene--practice .yardage-course img { object-position: 55% 50%; }
   .yardage-scene--loop { --scene-travel: 72svh; }
   .yardage-scene--loop .yardage-scene__layout { padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)); }
   .yardage-scene--loop .yardage-scene__heading { padding-inline: 12px; }
-  .yardage-orbit { height: clamp(240px, 39svh, 340px); }
-  .yardage-orbit__tabs {
-    inset: 0 0 auto;
-    height: auto;
-    display: grid;
-    grid-template-columns: .75fr 1fr 1.25fr 1fr 1fr;
-    align-items: center;
-    gap: 3px;
+  .yardage-orbit { height: clamp(220px, 33svh, 300px); }
+  .yardage-orbit__tabs button {
+    translate: -50% -50%;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: .78rem;
   }
-  .yardage-orbit__tabs button { position: static; translate: none; min-width: 0; padding: 0 3px; font-size: clamp(.75rem, 3vw, .875rem); }
-  .yardage-orbit__track { height: calc(100% - 64px); top: 48px; }
-  .yardage-orbit__panel { width: min(85%, 350px); bottom: 19%; }
+  .yardage-orbit__panel { width: min(69%, 340px); bottom: 24%; }
   .yardage-orbit__panel p { font-size: .92rem; }
   .yardage-footer__layout { gap: 0 8px; }
   .yardage-credits { order: 3; margin: 9px 12px; }
@@ -593,4 +610,9 @@
   .yardage-score-morph, .yardage-trend-morph, .yardage-source { display: none; }
   .yardage-focus-object, .yardage-signature > :not(.yardage-demo-label) { translate: none; scale: 1; opacity: 1; }
   .yardage-scene--practice .yardage-scene__layout { gap: clamp(18px, 4vw, 65px); }
+  .yardage-focus-stage { margin-top: 0; }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .yardage-glass { background: var(--landing-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
