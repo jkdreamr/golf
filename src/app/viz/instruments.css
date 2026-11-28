@@ -251,7 +251,7 @@
 .viz-wedge-missing { display: flex; flex-wrap: wrap; }
 .viz-wedge-missing svg { width: 12px; height: 12px; fill: none; stroke: var(--ink-secondary); stroke-dasharray: 1.4 1.2; }
 .viz-wedge-track { position: relative; height: 48px; }
-.viz-wedge-rail { display: block; width: 100%; height: 100%; }
+.viz-wedge-rail { display: block; width: 100%; height: 100%; pointer-events: none; }
 .viz-wedge-mark {
   position: absolute; top: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px;
   display: grid; place-items: center; padding: 0; background: transparent; color: var(--ink-secondary);

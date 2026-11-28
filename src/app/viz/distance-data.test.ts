@@ -19,6 +19,7 @@ describe("Carry distributions", () => {
     const scale = yardScale([150], 4);
     expect(scale.x(150)).toBeGreaterThan(scale.x(145));
     expect(yardScale([57, 253], 5, true).ticks.filter((_, i, ticks) => i === 0 || i === ticks.length - 1)).toEqual([40, 270]);
+    expect(yardScale([19.2, 19.8], 5, true).ticks.at(-1)).toBe(20);
   });
 
   it("reports only positive middle-half overlap and preserves the median gap", () => {

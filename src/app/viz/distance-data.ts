@@ -31,7 +31,7 @@ export function yardScale(values: readonly number[], targetTicks: number, tight 
   let high = Math.max(...values);
   if (!Number.isFinite(high)) return { x: (_value: number) => 50, ticks: [] };
   if (tight) {
-    const pad = Math.max((high - low) * .05, 1);
+    const pad = high === low ? 1 : (high - low) * .05;
     low = Math.max(0, Math.floor((low - pad) / 10) * 10);
     high = Math.ceil((high + pad) / 10) * 10;
   } else if (high - low < 10) { low = Math.max(0, low - 5); high += 5; }
