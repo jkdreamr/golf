@@ -25,6 +25,11 @@ export const eventLane = (event: TimelineEvent) => event.kind === "round" ? "rou
 export const eventScore = (event: TimelineEvent) => event.kind === "round" && Number.isFinite(event.scoreToPar) ? event.scoreToPar! : null;
 export const scoreText = (score: number) => score === 0 ? "E" : score > 0 ? `+${score}` : `−${Math.abs(score)}`;
 
+export function recentRoundAverage(rows: readonly DatedEvent[], cursor: DatedEvent) {
+  const scores = rows.slice(0, rows.indexOf(cursor) + 1).flatMap((event) => eventScore(event) ?? []).slice(-5);
+  return scores.length ? { mean: scores.reduce((sum, score) => sum + score, 0) / scores.length, count: scores.length } : null;
+}
+
 export function dateEvents(events: readonly TimelineEvent[]) {
   return events.flatMap((event) => {
     const time = new Date(/^\d{4}-\d{2}-\d{2}$/.test(event.date) ? `${event.date}T00:00:00` : event.date).getTime();

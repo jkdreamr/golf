@@ -91,6 +91,11 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   await choose.selectOption("Distance atlas");
   await page.getByLabel("Compare with").selectOption("6i");
   await expect(page.getByRole("region", { name: "Distance atlas" })).toContainText("between medians");
+  const atlas = page.getByRole("region", { name: "Distance atlas" });
+  const six = atlas.getByRole("button", { name: /^6i,/ });
+  await six.click();
+  await expect(six).toHaveAttribute("aria-pressed", "true");
+  await expect(atlas).toContainText("Gap to 7i");
   if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath("distance-atlas.png"), animations: "disabled", scale: "css" });
   await choose.selectOption("Wedge matrix");
   await page.getByRole("button", { name: /^SW, Half/ }).click();
@@ -190,8 +195,8 @@ test("scrubs and pans the timeline, then opens a gallery journal entry", async (
   await expect(scrub).toHaveValue("0");
   await scrub.press("ArrowRight");
   await expect(scrub).toHaveValue("1");
-  await timeline.getByLabel("Activity type").selectOption("lesson");
-  const latest = DEMO_JOURNAL.filter(({ kind }) => kind === "lesson").sort((a, b) => a.date.localeCompare(b.date)).at(-1)!;
+  await timeline.getByRole("group", { name: "Activity type" }).getByRole("button", { name: "Journal" }).click();
+  const latest = [...DEMO_JOURNAL].sort((a, b) => a.date.localeCompare(b.date)).at(-1)!;
   await expect(scrub).toHaveAttribute("aria-valuetext", new RegExp(latest.title));
   await scrub.press("Enter");
   await expect(page.getByRole("dialog", { name: latest.title })).toBeVisible();

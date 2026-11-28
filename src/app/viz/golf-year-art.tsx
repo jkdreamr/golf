@@ -28,6 +28,7 @@ export function YearDial({ year, rows, month, select, reveal, svgRef }: {
   year: number; rows: YearMonth[]; month: number | null; select: (month: number) => void; reveal: boolean; svgRef: Ref<SVGSVGElement>;
 }) {
   const maxActivity = Math.max(1, ...rows.map(({ records }) => records.length));
+  const hasUnknown = rows.some(({ records }) => records.some((record) => record.kind === "round" && roundBand(record.toPar) === 0));
   return <svg ref={svgRef} className="viz-year-dial" viewBox={`0 0 ${size} ${size}`}
     role="group" aria-label={`Golf activity in ${year} by month`} data-reveal={reveal}>
     <g aria-hidden="true">
@@ -63,9 +64,9 @@ export function YearDial({ year, rows, month, select, reveal, svgRef }: {
         </g>
       </g>;
     })}
-    <g className="viz-year-radial-key" role="img" aria-label="Score to par rings from inside out: unknown, 18 over or more, 10 to 17 over, 4 to 9 over, even to 3 over, under par">
-      {scoreRings.map((radius, i) => <text key={radius} x={center + (i % 2 ? 6 : -6)} y={center - radius}
-        textAnchor={i % 2 ? "start" : "end"} dominantBaseline="central">{scoreLabels[i]}</text>)}
+    <g className="viz-year-radial-key" role="img" aria-label={`Score to par rings from inside out: ${hasUnknown ? "unknown, " : ""}18 over or more, 10 to 17 over, 4 to 9 over, even to 3 over, under par`}>
+      {scoreRings.map((radius, i) => (i > 0 || hasUnknown) && <text key={radius} x={center + 5} y={center - radius}
+        dominantBaseline="central">{scoreLabels[i]}</text>)}
     </g>
   </svg>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateEvents, eventLane, eventScore, eventType, fitWindow, flagLabel, monthTicks, nearestEvent, windowSpan } from "./timeline-data";
+import { dateEvents, eventLane, eventScore, eventType, fitWindow, flagLabel, monthTicks, nearestEvent, recentRoundAverage, windowSpan } from "./timeline-data";
 
 const open = () => undefined;
 
@@ -25,6 +25,15 @@ describe("Timeline data", () => {
     expect(fitWindow(history, 20, -1)).toEqual({ start: 10, end: 30 });
     expect(fitWindow(history, 60, 30)).toEqual(history);
     expect(dateEvents([])).toEqual([]);
+  });
+
+  it("averages only the last five recorded rounds through the cursor", () => {
+    const rows = dateEvents([null, 24, 0, 4, 8, null, 12, 16, 30].map((scoreToPar, i) => ({
+      key: String(i), kind: "round", date: `2026-04-0${i + 1}`, title: "Round", scoreToPar, open
+    })));
+    expect(recentRoundAverage(rows, rows[0])).toBeNull();
+    expect(recentRoundAverage(rows, rows[2])).toEqual({ mean: 12, count: 2 });
+    expect(recentRoundAverage(rows, rows[7])).toEqual({ mean: 8, count: 5 });
   });
 
   it("uses calendar months and limits flag labels to two words", () => {

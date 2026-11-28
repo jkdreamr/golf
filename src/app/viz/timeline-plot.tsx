@@ -60,16 +60,18 @@ export function TimelinePlot({ rows, visible, selected, view, width, select, foc
     const hit = nearestEvent(visible, view.start + (point.x - left) / (right - left) * (view.end - view.start), selected?.key);
     return hit ? rows.indexOf(hit) : null;
   });
-  const labelKeys = new Set<string>();
-  let lastLabel = -Infinity;
   const flags = visible.filter((event) => eventType(event) === "lesson" || eventType(event) === "equipment");
-  const activeFlagX = selected && flags.includes(selected) ? x(selected.time) : null;
-  for (const flag of flags) {
-    const pos = x(flag.time);
-    if (flag === selected || (pos - lastLabel > 85 && (activeFlagX === null || Math.abs(pos - activeFlagX) > 85))) {
-      labelKeys.add(flag.key);
-      lastLabel = pos;
-    }
+  const journal = visible.filter((event) => eventLane(event) === "journal");
+  const labels = new Map<string, { text: string; anchor: "start" | "end"; x: number; low: number; high: number }>();
+  const priority = selected && journal.includes(selected) ? [selected, ...journal.filter((entry) => entry !== selected)] : journal;
+  for (const entry of priority) {
+    const text = flagLabel(entry.title);
+    const width = text.length * 5.7 + 5;
+    const pos = x(entry.time);
+    const anchor = pos + width > right ? "end" : "start";
+    const low = anchor === "end" ? pos - width : pos;
+    const high = low + width;
+    if (![...labels.values()].some((label) => low < label.high && high > label.low)) labels.set(entry.key, { text, anchor, x: pos, low, high });
   }
   return <svg className="viz-timeline-plot" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" data-testid="timeline-plot"
     {...pointer} onPointerDown={(event) => {
@@ -98,13 +100,13 @@ export function TimelinePlot({ rows, visible, selected, view, width, select, foc
       {trace && <path className="viz-timeline-trace" d={trace} />}
       {visible.map((event) => {
         const px = x(event.time), py = pointY(event);
+        const label = labels.get(event.key);
         switch (eventLane(event)) {
           case "round": return <circle key={event.key} className="viz-timeline-round" data-unknown={eventScore(event) === null} cx={px} cy={py} r="3.5" />;
           case "practice": return <line key={event.key} className="viz-timeline-practice" x1={px} x2={px} y1={py - 6} y2={py + 6} />;
           case "journal": return <g className="viz-timeline-journal" key={event.key}>
             {flags.includes(event) ? <path d={`M${px},${py}v-14h8l-3,3 3,3h-8`} /> : <circle cx={px} cy={py} r="2.6" />}
-            {labelKeys.has(event.key) && <text x={px > right - 90 ? Math.min(right, px + 2) : px} y={py - 20}
-              textAnchor={px > right - 90 ? "end" : "start"}>{flagLabel(event.title)}</text>}
+            {label && <text x={label.x} y={py - 20} textAnchor={label.anchor}>{label.text}</text>}
           </g>;
         }
       })}
