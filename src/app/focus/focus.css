@@ -20,8 +20,7 @@
   gap: var(--space-1);
 }
 
-.focus-recap { grid-column: 1; margin-block-start: var(--space-4); }
-.focus-note-saved { grid-column: 1; margin-block-start: var(--space-4); }
+.focus-note-saved { margin-block-end: var(--space-4); }
 .focus-note-saved a { color: var(--accent-strong); }
 
 .focus-heading .focus-reading-label {

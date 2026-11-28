@@ -174,6 +174,9 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
 
   const sheetTitle = panel?.kind === "start" ? startGoal?.title : panel?.kind === "choose" ? "Change goal"
     : panel?.kind === "target" ? "Customize target" : "Focus actions";
+  const savedNote = noteSaved && <div className="focus-note-saved" role="status">
+    Quick note saved. <a href={routeHref("journal")}>View Journal</a>
+  </div>;
 
   return <div className={`page-content focus-page${activeGoal && active ? " focus-page--active" : ""}${canPractice ? " focus-page--practice" : ""}`}>
     {activeGoal && active ? <>
@@ -188,6 +191,7 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
           </div>
           <h1>{activeGoal.title}</h1>
         </header>
+        {savedNote}
         {!panel && error && <p role="alert" className="focus-error">{error}</p>}
         <GoalReading goal={activeGoal} animate={animate} onAnimationEnd={() => setAnimate(false)} />
         <FocusTrend key={`trend-${activeGoal.id}`} points={points} goal={activeGoal} target={active.target} selected={selected} onSelect={setSelectedId} />
@@ -197,7 +201,10 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
             <div><strong>{activeGoal.nextAction.title}</strong><p className="focus-secondary">{activeGoal.nextAction.detail}</p></div>
             {canPractice && <div className="focus-practice-action"><Button title="Start practice (S)" aria-keyshortcuts="S" onClick={practice} disabled={pending}>Start practice</Button></div>}
           </div>
-          <Button tone="quiet" onClick={() => setPanel({ kind: "rationale" })}>Why this focus</Button>
+          <div className="focus-top-tools">
+            <Button tone="quiet" onClick={() => setPanel({ kind: "rationale" })}>Why this focus</Button>
+            <Button tone="quiet" onClick={recap}>Recap</Button>
+          </div>
         </section>
         <ScorecardControls proposal={proposal} activeRequests={requests.filter((request) => request.status === "approved")} rounds={rounds}
           busy={pending} onDecide={decide} onRetire={(request) => void run(async () => { await retireScorecardRequest(request.id); })} />
@@ -208,12 +215,14 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
       <SourceInspector point={selected} onAsk={ask} />
     </> : <div className="focus-picker">
       <header className="page-heading focus-picker-heading"><h1>Focus</h1>
-        <Button tone="quiet" onClick={quickNote}>Quick note</Button>
+        <div className="focus-top-tools">
+          <Button tone="quiet" onClick={quickNote}>Quick note</Button>
+          <Button tone="quiet" onClick={recap}>Recap</Button>
+        </div>
       </header>
+      {savedNote}
       <GoalList suggested={suggested} selectable={selectable} onSelect={choose} />
     </div>}
-    {noteSaved && <div className="focus-note-saved" role="status"><span>Quick note saved.</span> <a href={routeHref("journal")}>View Journal</a></div>}
-    <div className="focus-recap"><Button tone="quiet" onClick={recap}>Recap</Button></div>
     {panel?.kind === "note" && <QuickNote rounds={rounds} onClose={close} onSaved={() => { close(); setNoteSaved(true); }} />}
     {panel?.kind === "recap" && <IntelligenceReading kind="recap" onClose={close} />}
     {panel?.kind === "rationale" && activeGoal && <IntelligenceReading kind="rationale" focus={activeGoal} onClose={close} />}
