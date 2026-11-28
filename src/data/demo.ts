@@ -1,4 +1,12 @@
 import type { HoleRecord, PracticeSession, Round } from "../domain/types";
+import { demoDb } from "./database";
+
+export async function seedDemo() {
+  return demoDb.transaction("rw", [demoDb.rounds, demoDb.practiceSessions], async () => {
+    if (!(await demoDb.rounds.count())) await demoDb.rounds.bulkAdd(DEMO_ROUNDS);
+    if (!(await demoDb.practiceSessions.count())) await demoDb.practiceSessions.bulkAdd(DEMO_PRACTICE);
+  });
+}
 
 const holesFor = (scores: number[], pars: number[], fir: Array<boolean | null>, gir: Array<boolean | null>, putts: number[]): HoleRecord[] =>
   scores.map((score, index) => {

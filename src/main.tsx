@@ -5,8 +5,8 @@ import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Round } from "./domain/types";
-import { db } from "./data/database";
-import { DEMO_PRACTICE, DEMO_ROUNDS } from "./data/demo";
+import { db, demoDb } from "./data/database";
+import { DEMO_ROUNDS, seedDemo } from "./data/demo";
 import { seedDefaults } from "./data/templates";
 import { applyHoleChanges } from "./data/rounds";
 import { PerformanceExplorer, SampleChart } from "./app/analytics";
@@ -68,7 +68,9 @@ function App() {
   const practiceSessions = useLiveQuery(() => isPersonal ? db.practiceSessions.orderBy("startedAt").reverse().toArray() : [], [isPersonal]) ?? [];
   const loadedRounds = useLiveQuery(() => isPersonal ? db.rounds.orderBy("startedAt").reverse().toArray() : [], [isPersonal]);
   const rounds = isPersonal ? loadedRounds ?? [] : [];
-  const round = (page === "demo" ? DEMO_ROUNDS : rounds).find((item) => item.id === route.recordId);
+  const demoRounds = useLiveQuery(() => page === "demo" ? demoDb.rounds.orderBy("startedAt").toArray() : [], [page]) ?? [];
+  const demoPractice = useLiveQuery(() => page === "demo" ? demoDb.practiceSessions.toArray() : [], [page]) ?? [];
+  const round = (page === "demo" ? demoRounds : rounds).find((item) => item.id === route.recordId);
   const { needRefresh: [needsRefresh], offlineReady: [offlineReady], updateServiceWorker } = useRegisterSW();
 
   useEffect(() => {
@@ -80,6 +82,9 @@ function App() {
   useEffect(() => {
     if (isPersonal) void seedDefaults().catch(() => setStorageError(true));
   }, [isPersonal]);
+  useEffect(() => {
+    if (page === "demo") void seedDemo().catch(() => setStorageError(true));
+  }, [page]);
 
   useEffect(() => {
     setInspected(undefined);
@@ -129,7 +134,7 @@ function App() {
   const onStartRound = () => setDialog("round");
   const onPrint = () => setDialog("print");
   const active = rounds.filter((item) => item.status === "in-progress");
-  const complete = rounds.filter((item) => item.status === "complete" && item.holes.some((hole) => hole.played));
+  const complete = rounds.filter((item) => item.status === "complete" && (item.aggregate || item.holes.some((hole) => hole.played)));
   function openRound(item: Round) {
     location.hash = routeHref(page === "record" || page === "landing" ? "game" : page, { round: item.id });
   }
@@ -138,7 +143,7 @@ function App() {
   const main = <main className="app-main" id="main" tabIndex={-1}>
     {(!round || round.status === "complete") && page !== "data" && <a className="icon-button pin-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
     {round && page !== "demo" ? <RoundRecorder key={round.id} initialRound={round} onDone={closeRound} onBack={closeRound} /> : <>
-      {route.recordId && !round && (loadedRounds || page === "demo") && <div className="page-content"><EmptyState title="Round not found." action={<button className="button button--secondary" onClick={closeRound}>Back</button>} /></div>}
+      {route.recordId && !round && (page === "demo" ? demoRounds.length > 0 : loadedRounds) && <div className="page-content"><EmptyState title="Round not found." action={<button className="button button--secondary" onClick={closeRound}>Back</button>} /></div>}
       {!route.recordId && page === "record" && <div className="page-content"><div className="page-heading"><h1>Record</h1></div><button className="button button--primary" onClick={onStartRound}>Record a Round</button></div>}
       {page === "home" && <Home rounds={rounds} sessions={practiceSessions} onStart={onStartRound} onRound={openRound} />}
       {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />}
@@ -148,7 +153,7 @@ function App() {
       {page === "demo" && <><div className="page-content demo-workspace">
         <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#home" className="button button--secondary">Start with Your Own Data</a></div>
         <DemoScorecard key={round?.id ?? "default"} round={round} />
-      </div><PerformanceExplorer rounds={DEMO_ROUNDS} practiceSessions={DEMO_PRACTICE} isDemo onStartRound={onStartRound} onInspectRound={setInspected} /></>}
+      </div><PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo onStartRound={onStartRound} onInspectRound={setInspected} /></>}
     </>}
   </main>;
 

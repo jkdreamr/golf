@@ -78,7 +78,7 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
     {selected && <Dialog title={selected.title} className="pin-sheet" onClose={() => setSelected(null)}><p>{selected.detail}</p>{selected.body && <p>{selected.body}</p>}</Dialog>}
     {showNote && <Dialog title="New journal entry" className="pin-sheet" onClose={onNoteClose}><form className="form-stack" onSubmit={(event) => void saveNote(event)}>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <label className="field"><span>Type</span><select name="kind"><option value="note">Note</option><option value="equipment">Equipment change</option><option value="lesson">Swing thought</option></select></label>
+      <label className="field"><span>Type</span><select name="kind"><option value="note">Note</option><option value="equipment">Equipment</option><option value="lesson">Lesson</option><option value="swing-thought">Swing thought</option><option value="goal">Goal</option></select></label>
       <label className="field"><span>Title</span><input name="title" required maxLength={100} /></label>
       <label className="field"><span>Note</span><textarea name="body" rows={4} maxLength={4000} /></label>
       <div className="dialog__actions"><button className="button button--quiet" type="button" onClick={onNoteClose}>Cancel</button><button className="button button--primary" type="submit">Save Entry</button></div>

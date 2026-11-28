@@ -74,7 +74,7 @@ export function PracticePage({ resumeId, onResumeExit }: { resumeId?: string; on
   }
 
   function resume(session: PracticeSession) {
-    const routine = routines.find((item) => item.id === session.routineId) ?? null;
+    const routine = session.routineSnapshot === undefined ? routines.find((item) => item.id === session.routineId) ?? null : session.routineSnapshot;
     setActiveRoutine(routine);
     setActiveSession(session);
   }
@@ -83,7 +83,7 @@ export function PracticePage({ resumeId, onResumeExit }: { resumeId?: string; on
     return (
       <PracticeRunner
         session={activeSession}
-        routine={activeRoutine ?? routines.find((routine) => routine.id === activeSession.routineId) ?? null}
+        routine={activeSession.routineSnapshot === undefined ? activeRoutine ?? routines.find((routine) => routine.id === activeSession.routineId) ?? null : activeSession.routineSnapshot}
         previous={completed.filter((session) => session.routineId === activeSession.routineId)}
         onSessionChange={setActiveSession}
         onFinish={async () => {
@@ -146,7 +146,7 @@ function CreateRoutineDialog({ routine, onClose }: { routine?: PracticeRoutine; 
         unit: drillKinds.find((item) => item.id === kind)?.unit ?? "",
         notes: "",
         settings: { reps: 5, attempts: 10, min: 80, max: 200, ...(startingDrill?.kind === kind ? startingDrill.settings : {}), distances: distances.join(",") }
-      }]
+      }, ...(routine?.drills.slice(1) ?? [])]
     };
     try {
       if (routine && !routine.isSystem) await db.routines.update(routine.id, { ...changes, updatedAt: new Date().toISOString() });

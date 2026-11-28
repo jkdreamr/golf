@@ -1,0 +1,85 @@
+import Dexie from "dexie";
+import { afterEach, describe, expect, it } from "vitest";
+import type { Course, JournalEntry, PracticeRoutine, PracticeSession, Round, Setting, StatTemplate } from "../domain/types";
+import { summarizePerformance, getScoreToPar } from "../stats/engine";
+import { createBackup, restoreBackup } from "./backup";
+import { db, demoDb, PinDatabase } from "./database";
+import { DEMO_ROUNDS, seedDemo } from "./demo";
+import { startPractice } from "./practice";
+import { schemaV2 } from "./schema";
+
+const timestamp = "2025-01-23T12:00:00.000Z";
+const dates = { createdAt: timestamp, updatedAt: timestamp };
+const drill = { id: "putt", name: "Three feet", kind: "putting-ladder", target: 3, unit: "ft", notes: "", settings: { reps: 3 } } as const;
+const routine: PracticeRoutine = { id: "routine", name: "Updated program", category: "Putting", description: "", drills: [drill, { ...drill, id: "lag", kind: "lag-putting", target: 27 }], isSystem: false, ...dates };
+const session: PracticeSession = { id: "session", routineId: routine.id, routineName: "Original name", startedAt: timestamp, completedAt: null, attempts: [], notes: "Keep this note", ...dates };
+const round: Round = { ...DEMO_ROUNDS[0], id: "legacy-round", tags: ["competition"] };
+const course: Course = { id: "course", name: "Pines", normalizedName: "pines", location: "", tees: [{ id: "tee", name: "White", pars: [null, 4], yardages: [250, null] }], ...dates };
+const note: JournalEntry = { id: "note", kind: "lesson", title: "Legacy lesson", body: "Keep the label", date: timestamp, tags: ["old"], roundId: round.id, practiceSessionId: null, ...dates };
+const template: StatTemplate = { id: "template", name: "Test", description: "", isSystem: false, fields: [], ...dates };
+const setting: Setting = { key: "goal:scoring", value: 0, updatedAt: timestamp };
+const data = { rounds: [round], courses: [course], routines: [routine], practiceSessions: [session], journalEntries: [note], templates: [template], settings: [setting] };
+
+describe("foundation storage migration", () => {
+  const databases: PinDatabase[] = [];
+  afterEach(async () => { await Promise.all(databases.splice(0).map((database) => database.delete())); });
+
+  it("upgrades actual schema v2 data without losing any existing fields", async () => {
+    const name = "pin-v2-fixture-" + crypto.randomUUID();
+    const legacy = new Dexie(name);
+    legacy.version(2).stores(schemaV2);
+    await legacy.open();
+    await Promise.all(Object.entries(data).map(([table, rows]) => legacy.table(table).bulkAdd(rows)));
+    legacy.close();
+    const next = new PinDatabase(name);
+    databases.push(next);
+    await next.open();
+    expect(next.verno).toBe(3);
+    const exported = await createBackup(next);
+    expect(exported.data).toEqual({ ...data, practiceSessions: [{ ...session, routineSnapshot: { ...routine, name: session.routineName } }], preferences: [] });
+    await next.routines.update(routine.id, { drills: [] });
+    expect((await next.practiceSessions.get(session.id))?.routineSnapshot?.drills).toEqual(routine.drills);
+  });
+
+  it("converts a v1 backup and round-trips v2 aggregate facts and preferences", async () => {
+    const next = new PinDatabase("pin-v1-backup-fixture-" + crypto.randomUUID());
+    databases.push(next);
+    await restoreBackup({ format: "pin-local-backup", version: 1, exportedAt: timestamp, data }, next);
+    expect((await createBackup(next)).data).toEqual({ ...data, practiceSessions: [{ ...session, routineSnapshot: { ...routine, name: session.routineName } }], preferences: [] });
+    const aggregate: Round = {
+      ...round, id: "totals", holes: [], status: "complete", holeCount: 9, aggregate: {
+        holesPlayed: 9, strokes: 39, par: 36, putts: 0, penalties: null, fairways: { hits: 1, recorded: 3 }, greens: { hits: 0, recorded: 4 }
+      }
+    };
+    await next.rounds.put(aggregate);
+    await next.preferences.put({ key: "player", recentCourseIds: [course.id], favoriteRoutineIds: [routine.id], filters: { range: "5r" } });
+    const backup = await createBackup(next);
+    await restoreBackup(backup, next);
+    expect((await createBackup(next)).data).toEqual(backup.data);
+    expect((await next.rounds.get(aggregate.id))?.holes).toEqual([]);
+    expect(getScoreToPar(aggregate)).toBe(3);
+    expect(summarizePerformance([aggregate])).toMatchObject({
+      holesPlayed: 9, scoring: { total: 39, recorded: 9 }, putts: { total: 0, recorded: 9 },
+      penalties: { average: null }, fairways: { hits: 1, recorded: 3 }, greens: { hits: 0, recorded: 4 }, scrambling: { percentage: null }
+    });
+  });
+
+  it("captures practice focus and two drills independently of later routine edits", async () => {
+    databases.push(db);
+    await db.routines.put(routine);
+    const started = await startPractice(routine, "Pace");
+    await db.routines.update(routine.id, { name: "Changed", drills: [] });
+    expect(await db.practiceSessions.get(started.id)).toMatchObject({ focus: "Pace", routineSnapshot: routine });
+  });
+
+  it("keeps demo fixtures out of personal backups and personal restores out of demo", async () => {
+    databases.push(db, demoDb);
+    await db.open();
+    await seedDemo();
+    expect(await demoDb.rounds.count()).toBe(40);
+    const backup = await createBackup();
+    expect(backup.data.rounds).toEqual([]);
+    await restoreBackup(backup);
+    expect(await demoDb.rounds.count()).toBe(40);
+  });
+});

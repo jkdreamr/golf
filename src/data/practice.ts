@@ -12,12 +12,14 @@ export async function createRoutine(input: Omit<PracticeRoutine, "id" | "created
   return routine;
 }
 
-export async function startPractice(routine: PracticeRoutine): Promise<PracticeSession> {
+export async function startPractice(routine: PracticeRoutine, focus: string | null = null): Promise<PracticeSession> {
   const now = new Date().toISOString();
   const session: PracticeSession = {
     id: id(),
     routineId: routine.id,
     routineName: routine.name,
+    routineSnapshot: structuredClone(routine),
+    focus,
     startedAt: now,
     completedAt: null,
     attempts: [],

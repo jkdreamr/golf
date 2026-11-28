@@ -47,7 +47,7 @@ describe("versioned local backups", () => {
 
     const backup = await createBackup(source);
     expect(backup.format).toBe("pin-local-backup");
-    expect(backup.version).toBe(1);
+    expect(backup.version).toBe(2);
     await restoreBackup(backup, destination);
 
     expect(await destination.rounds.toArray()).toEqual([makeRound("source-round")]);

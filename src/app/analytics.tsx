@@ -56,7 +56,8 @@ function valueForRound(round: Round, metric: MetricId): { value: number | null; 
 
 function scoringToPar(rounds: Round[]) {
   const scored = rounds.flatMap((round) => round.holes.filter((hole) => hole.played && hole.score !== null));
-  return scored.length > 0 && scored.every((hole) => hole.par !== null);
+  const aggregates = rounds.flatMap((round) => round.aggregate && round.aggregate.strokes !== null ? [round.aggregate] : []);
+  return scored.length + aggregates.length > 0 && scored.every((hole) => hole.par !== null) && aggregates.every((fact) => fact.par !== null);
 }
 
 function scoringPoint(round: Round, toPar: boolean) {

@@ -39,6 +39,16 @@ export type RoundClassification = "casual" | "competitive" | "tournament";
 export type RoundStatus = "in-progress" | "complete" | "abandoned";
 export type RoundEntryMode = "hole" | "table";
 
+export interface AggregateRoundFacts {
+  holesPlayed: number;
+  strokes: number | null;
+  par: number | null;
+  putts: number | null;
+  penalties: number | null;
+  fairways?: { hits: number; recorded: number };
+  greens?: { hits: number; recorded: number };
+}
+
 export interface Round {
   id: string;
   courseId: string | null;
@@ -56,6 +66,7 @@ export interface Round {
   templateName: string;
   templateFields: StatField[];
   holes: HoleRecord[];
+  aggregate?: AggregateRoundFacts;
   notes: string;
   tags: string[];
   createdAt: string;
@@ -134,12 +145,14 @@ export interface PracticeSession {
   startedAt: string;
   completedAt: string | null;
   attempts: PracticeAttempt[];
+  routineSnapshot?: PracticeRoutine | null;
+  focus?: string | null;
   notes: string;
   createdAt: string;
   updatedAt: string;
 }
 
-export type JournalKind = "round" | "practice" | "note" | "equipment" | "lesson";
+export type JournalKind = "round" | "practice" | "note" | "equipment" | "lesson" | "swing-thought" | "goal";
 
 export interface JournalEntry {
   id: string;
@@ -160,6 +173,13 @@ export interface Setting {
   updatedAt: string;
 }
 
+export interface Preferences {
+  key: "player";
+  recentCourseIds: string[];
+  favoriteRoutineIds: string[];
+  filters: Record<string, OptionalValue>;
+}
+
 export interface RoundStartInput {
   courseName: string;
   entryMode?: RoundEntryMode;
@@ -178,7 +198,7 @@ export interface RoundStartInput {
 
 export interface BackupPayload {
   format: "pin-local-backup";
-  version: 1;
+  version: 2;
   exportedAt: string;
   data: {
     rounds: Round[];
@@ -188,5 +208,6 @@ export interface BackupPayload {
     practiceSessions: PracticeSession[];
     journalEntries: JournalEntry[];
     settings: Setting[];
+    preferences: Preferences[];
   };
 }

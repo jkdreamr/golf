@@ -73,21 +73,39 @@ export function summarizePerformance(rounds: Round[]): PerformanceSummary {
   const scoring = numeric(scoredHoles.map((hole) => hole.score), holes.length);
   const putts = numeric(puttHoles.map((hole) => hole.putts), holes.length);
   const penalties = numeric(penaltyHoles.map((hole) => hole.penalties), holes.length);
+  const facts = rounds.flatMap((round) => round.aggregate ? [round.aggregate] : []);
+  function withTotals(summary: NumberSummary, metric: "strokes" | "putts" | "penalties"): NumberSummary {
+    let { total, recorded, eligible } = summary;
+    for (const fact of facts) {
+      eligible += fact.holesPlayed;
+      if (fact[metric] !== null) { total += fact[metric]; recorded += fact.holesPlayed; }
+    }
+    return { total, recorded, eligible, average: recorded ? total / recorded : null };
+  }
+  const fairwayTallies = facts.flatMap((fact) => fact.fairways ? [fact.fairways] : []);
+  const greenTallies = facts.flatMap((fact) => fact.greens ? [fact.greens] : []);
+  const fairwayCount = fairwayTallies.reduce((total, tally) => total + tally.recorded, 0);
+  const greenCount = greenTallies.reduce((total, tally) => total + tally.recorded, 0);
+  const holesPlayed = holes.length + facts.reduce((total, fact) => total + fact.holesPlayed, 0);
 
   return {
     rounds: rounds.length,
     completedRounds: rounds.filter((round) => round.status === "complete").length,
-    holesPlayed: holes.length,
-    scoring,
-    fairways: rate(fairwayHits, fairwayRecorded.length, fairwayEligible.length),
-    greens: rate(greensHit, greensRecorded.length, holes.length),
+    holesPlayed,
+    scoring: withTotals(scoring, "strokes"),
+    fairways: rate(fairwayTallies.reduce((total, tally) => total + tally.hits, fairwayHits), fairwayRecorded.length + fairwayCount, fairwayEligible.length + fairwayCount),
+    greens: rate(greenTallies.reduce((total, tally) => total + tally.hits, greensHit), greensRecorded.length + greenCount, holesPlayed),
     scrambling: rate(scrambleSaves, scrambleOutcomes.length, missedGreens.length),
-    putts,
-    penalties
+    putts: withTotals(putts, "putts"),
+    penalties: withTotals(penalties, "penalties")
   };
 }
 
 export function getScoreToPar(round: Round): number | null {
+  if (round.aggregate) {
+    const { strokes, par } = round.aggregate;
+    return strokes === null || par === null ? null : strokes - par;
+  }
   const scored = round.holes.filter((hole) => hole.played && isNumber(hole.score) && isNumber(hole.par));
   if (scored.length === 0) return null;
   return scored.reduce((total, hole) => total + (hole.score as number) - (hole.par as number), 0);

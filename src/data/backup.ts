@@ -1,24 +1,27 @@
-import type { BackupPayload, Course, JournalEntry, PracticeRoutine, PracticeSession, Round, Setting, StatTemplate } from "../domain/types";
+import type { BackupPayload, Course, JournalEntry, PracticeRoutine, PracticeSession, Preferences, Round, Setting, StatTemplate } from "../domain/types";
 import { db, type PinDatabase } from "./database";
+import { snapshotLegacySession } from "./schema";
 
-const tables = ["rounds", "courses", "templates", "routines", "practiceSessions", "journalEntries", "settings"] as const;
+const legacyTables = ["rounds", "courses", "templates", "routines", "practiceSessions", "journalEntries", "settings"] as const;
+const tables = [...legacyTables, "preferences"] as const;
 
 export async function createBackup(database: PinDatabase = db): Promise<BackupPayload> {
-  const [rounds, courses, templates, routines, practiceSessions, journalEntries, settings] = await database.transaction("r", tables.map((table) => database.table(table)), () => Promise.all([
+  const [rounds, courses, templates, routines, practiceSessions, journalEntries, settings, preferences] = await database.transaction("r", tables.map((table) => database.table(table)), () => Promise.all([
     database.rounds.toArray(),
     database.courses.toArray(),
     database.templates.toArray(),
     database.routines.toArray(),
     database.practiceSessions.toArray(),
     database.journalEntries.toArray(),
-    database.settings.toArray()
+    database.settings.toArray(),
+    database.preferences.toArray()
   ]));
 
   return {
     format: "pin-local-backup",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
-    data: { rounds, courses, templates, routines, practiceSessions, journalEntries, settings }
+    data: { rounds, courses, templates, routines, practiceSessions, journalEntries, settings, preferences }
   };
 }
 
@@ -50,35 +53,46 @@ const holeRecords = (value: unknown) => records(value, (hole) => Number.isIntege
   && isRecord(hole.customValues) && Object.values(hole.customValues).every(scalar) && text(hole.note)
   && [null, "hit", "left", "right", "short", "long", "other"].includes(hole.fairway as string | null)
   && [null, "left", "right", "short", "long", "other"].includes(hole.approachMiss as string | null));
+const count = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
+const optionalCount = (value: unknown) => value === null || count(value);
+const validTally = (value: unknown, max: number) => value === undefined || (isRecord(value) && count(value.hits) && count(value.recorded) && value.hits <= value.recorded && value.recorded <= max);
+const validAggregate = (facts: unknown, limit: number) => isRecord(facts) && count(facts.holesPlayed) && facts.holesPlayed > 0 && facts.holesPlayed <= limit
+  && [facts.strokes, facts.par, facts.putts, facts.penalties].every(optionalCount) && validTally(facts.fairways, facts.holesPlayed) && validTally(facts.greens, facts.holesPlayed);
+const validRoutine = (row: Record<string, unknown>) => [row.name, row.category, row.description].every(text) && typeof row.isSystem === "boolean"
+  && records(row.drills, (drill) => text(drill.id) && text(drill.name) && text(drill.kind) && isRecord(drill.settings));
 
 const validateRows: Record<typeof tables[number], (row: Record<string, unknown>) => boolean> = {
   rounds: (row) => [row.courseName, row.teeName, row.templateId, row.templateName, row.notes].every(text) && strings(row.tags)
     && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt)) && (row.holeCount === 9 || row.holeCount === 18)
     && ["casual", "competitive", "tournament"].includes(String(row.classification)) && ["in-progress", "complete", "abandoned"].includes(String(row.status))
     && typeof row.tournamentMode === "boolean" && statFields(row.templateFields)
-    && isArray(row.holes) && row.holes.length === row.holeCount && holeRecords(row.holes)
-    && row.holes.every((hole, index) => isRecord(hole) && hole.number === index + 1),
+    && isArray(row.holes) && (row.aggregate === undefined
+      ? row.holes.length === row.holeCount && holeRecords(row.holes) && row.holes.every((hole, index) => isRecord(hole) && hole.number === index + 1)
+      : row.status === "complete" && row.holes.length === 0 && validAggregate(row.aggregate, row.holeCount)),
   courses: (row) => [row.name, row.normalizedName, row.location].every(text) && records(row.tees, (tee) => text(tee.id) && text(tee.name)
     && isArray(tee.pars) && tee.pars.every(nullableNumber) && isArray(tee.yardages) && tee.yardages.every(nullableNumber)),
   templates: (row) => text(row.name) && text(row.description) && typeof row.isSystem === "boolean" && statFields(row.fields),
-  routines: (row) => [row.name, row.category, row.description].every(text) && typeof row.isSystem === "boolean"
-    && records(row.drills, (drill) => text(drill.id) && text(drill.name) && text(drill.kind) && isRecord(drill.settings)),
+  routines: validRoutine,
   practiceSessions: (row) => text(row.routineName) && text(row.notes) && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt))
+    && (row.focus === undefined || row.focus === null || text(row.focus))
+    && (row.routineSnapshot === undefined || row.routineSnapshot === null || (isRecord(row.routineSnapshot) && text(row.routineSnapshot.id) && validRoutine(row.routineSnapshot)))
     && records(row.attempts, (attempt) => text(attempt.id) && text(attempt.drillId) && nullableBoolean(attempt.made) && nullableNumber(attempt.value)
       && text(attempt.target) && text(attempt.unit) && validDate(attempt.createdAt) && (attempt.measurements === undefined || isRecord(attempt.measurements))),
   journalEntries: (row) => text(row.title) && text(row.body) && text(row.kind) && validDate(row.date) && strings(row.tags),
-  settings: (row) => scalar(row.value)
+  settings: (row) => scalar(row.value),
+  preferences: (row) => row.key === "player" && strings(row.recentCourseIds) && strings(row.favoriteRoutineIds)
+    && isRecord(row.filters) && Object.values(row.filters).every(scalar)
 };
 
 export function parseBackup(value: unknown): BackupPayload {
-  if (!isRecord(value) || value.format !== "pin-local-backup" || value.version !== 1 || !isRecord(value.data)) {
+  if (!isRecord(value) || value.format !== "pin-local-backup" || (value.version !== 1 && value.version !== 2) || !isRecord(value.data)) {
     throw new Error("This is not a supported Pin backup.");
   }
 
-  for (const table of tables) {
+  for (const table of value.version === 1 ? legacyTables : tables) {
     const keys = new Set<string>();
     const isValid = records(value.data[table], (row) => {
-      const key = table === "settings" ? row.key : row.id;
+      const key = table === "settings" || table === "preferences" ? row.key : row.id;
       if (typeof key !== "string" || !key || keys.has(key)) return false;
       keys.add(key);
       return validateRows[table](row);
@@ -87,18 +101,21 @@ export function parseBackup(value: unknown): BackupPayload {
   }
 
   const data = value.data;
+  const routines = data.routines as PracticeRoutine[];
+  const routineLookup = new Map(routines.map((routine) => [routine.id, routine]));
   return {
     format: "pin-local-backup",
-    version: 1,
+    version: 2,
     exportedAt: typeof value.exportedAt === "string" ? value.exportedAt : new Date(0).toISOString(),
     data: {
       rounds: data.rounds as Round[],
       courses: data.courses as Course[],
       templates: data.templates as StatTemplate[],
-      routines: data.routines as PracticeRoutine[],
-      practiceSessions: data.practiceSessions as PracticeSession[],
+      routines,
+      practiceSessions: (data.practiceSessions as PracticeSession[]).map((session) => snapshotLegacySession(session, routineLookup.get(session.routineId ?? ""))),
       journalEntries: data.journalEntries as JournalEntry[],
-      settings: data.settings as Setting[]
+      settings: data.settings as Setting[],
+      preferences: value.version === 1 ? [] : data.preferences as Preferences[]
     }
   };
 }
@@ -114,7 +131,8 @@ export async function restoreBackup(value: unknown, database: PinDatabase = db):
       database.routines.bulkPut(backup.data.routines),
       database.practiceSessions.bulkPut(backup.data.practiceSessions),
       database.journalEntries.bulkPut(backup.data.journalEntries),
-      database.settings.bulkPut(backup.data.settings)
+      database.settings.bulkPut(backup.data.settings),
+      database.preferences.bulkPut(backup.data.preferences)
     ]);
   });
 }

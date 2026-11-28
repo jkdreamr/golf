@@ -607,7 +607,10 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
       setSyncState("Could not finish");
     }
   }
-  if (!hole) return <section className="page-content"><InlineNotice tone="warning">No hole data</InlineNotice><button className="button" onClick={onBack}>Back</button></section>;
+  if (!hole) return <section className="page-content">
+    <div className="page-heading"><button className="text-button" onClick={onBack}>Back</button><h1>{round.courseName}</h1></div>
+    {round.aggregate ? <div className="pin-group"><div className="pin-row"><strong>{round.aggregate.strokes ?? "—"}</strong><span>Strokes · {round.aggregate.holesPlayed} holes</span></div><p className="pin-row">Round totals only</p></div> : <InlineNotice tone="warning">No hole data</InlineNotice>}
+  </section>;
 
   const scorecard = <LivingScorecard round={round} selectedHole={selectedHole} onSelectHole={setSelectedHole} onMetricChange={setMetric} metric={metric} compact />;
   const hero = <div className="pin-review__hero"><strong>{summary.scoring.recorded ? mode === "finish" ? <FinishScore score={summary.scoring.total} /> : summary.scoring.total : "–"}</strong><span><SignedScore score={getScoreToPar(round)} /></span></div>;
