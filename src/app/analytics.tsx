@@ -23,7 +23,9 @@ interface ChartPoint {
 function metricOptions(rounds: Round[]): MetricOption[] {
   const custom = new Map<string, string>();
   for (const round of rounds) for (const field of round.templateFields) {
-    if (field.kind === "number" || field.kind === "rating" || field.kind === "boolean") custom.set(field.id, field.label);
+    if (field.kind === "number" || field.kind === "rating" || field.kind === "boolean") {
+      custom.set(field.id, field.kind === "number" && field.unit ? `${field.label} (${field.unit})` : field.label);
+    }
   }
   return [
     { id: "scoring", label: "Strokes / hole", unit: "number" },

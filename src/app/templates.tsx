@@ -29,7 +29,7 @@ export function TemplateManager() {
     event.preventDefault();
     if (!editor) return;
     const fields = editor.fields.map((field) => ({
-      ...field, label: field.label.trim(), choices: [...new Set(field.choices.map((item) => item.trim()).filter(Boolean))],
+      ...field, label: field.label.trim(), unit: field.unit.trim(), choices: [...new Set(field.choices.map((item) => item.trim()).filter(Boolean))],
       min: field.kind === "rating" ? 1 : null, max: field.kind === "rating" ? 5 : null
     }));
     if (!editor.name.trim() || fields.some((field) => !field.label || (field.kind === "category" && !field.choices.length))) {
@@ -38,7 +38,12 @@ export function TemplateManager() {
     }
     setBusy(true);
     try {
-      await db.templates.put({ ...editor, name: editor.name.trim(), fields, updatedAt: new Date().toISOString() });
+      const previous = await db.templates.get(editor.id);
+      const versionedFields = fields.map((field) => {
+        const original = previous?.fields.find((item) => item.id === field.id);
+        return field.kind === "number" && original && original.unit.trim() !== field.unit ? { ...field, id: crypto.randomUUID() } : field;
+      });
+      await db.templates.put({ ...editor, name: editor.name.trim(), fields: versionedFields, updatedAt: new Date().toISOString() });
       setEditor(null);
     } catch {
       setError("This template could not be saved.");

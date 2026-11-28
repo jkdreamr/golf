@@ -212,6 +212,35 @@ test("template changes do not rename historical statistics", async ({ page }) =>
   await expect(page.getByLabel("Renamed Field", { exact: true })).toHaveCount(0);
 });
 
+test("changing a template unit keeps old and new trends separate", async ({ page }) => {
+  await page.goto("/#data");
+  await button(page, "New Template").click();
+  await page.getByLabel("Template Name").fill("Distances");
+  await page.getByLabel("Label", { exact: true }).fill("Carry");
+  await page.getByLabel("Unit (optional)").fill("yd");
+  await button(page, "Save Template").click();
+  await startRound(page, "Yard Round", "Distances");
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await page.getByRole("spinbutton", { name: /Carry/ }).fill("100");
+  await button(page, "Finish Round").click();
+  await page.getByRole("link", { name: "Data", exact: true }).click();
+  await page.locator(".journal-row").filter({ hasText: "Distances" }).getByRole("button", { name: "Edit Template" }).click();
+  await page.getByLabel("Unit (optional)").fill("m");
+  await button(page, "Save Template").click();
+  await startRound(page, "Metric Round", "Distances");
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await page.getByRole("spinbutton", { name: /Carry/ }).fill("91");
+  await button(page, "Finish Round").click();
+  await page.getByText("More Metrics", { exact: true }).click();
+  await expect(button(page, /^Carry/)).toHaveCount(2);
+  for (const [unit, value] of [["yd", "100"], ["m", "91"]]) {
+    await button(page, `Carry (${unit})`).click();
+    const chart = page.getByRole("slider", { name: "Select Round on Chart" });
+    await expect(chart).toHaveAttribute("aria-valuemax", "0");
+    await expect(chart).toHaveAttribute("aria-valuetext", new RegExp(`: ${value}\\.00$`));
+  }
+});
+
 test("XLSX import previews mappings, preserves zero and false, deduplicates, and exports", async ({ page }) => {
   const book = utils.book_new();
   utils.book_append_sheet(book, utils.aoa_to_sheet([
