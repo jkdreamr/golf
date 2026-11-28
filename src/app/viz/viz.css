@@ -77,11 +77,13 @@
 .viz-signature__art .viz-signature__selection { fill: var(--accent-soft); }
 .viz-signature__baseline { stroke: var(--line-strong); stroke-width: .8; stroke-dasharray: 2 2; }
 .viz-signature__art [data-known] .viz-signature__baseline { stroke-dasharray: none; }
-.viz-signature__edge, .viz-signature__contour { stroke: var(--accent-strong); stroke-linecap: round; }
+.viz-signature__edge, .viz-signature__contour { stroke: var(--ink-secondary); stroke-linecap: round; }
+.viz-signature__art [data-score="over"] .viz-signature__edge { stroke: var(--negative); }
+.viz-signature__art [data-score="under"] .viz-signature__edge { stroke: var(--accent-strong); }
 .viz-signature__edge { stroke-width: 1.6; }
 .viz-signature__contour { stroke-opacity: .75; stroke-width: .95; }
 .viz-signature__unpaired { stroke: var(--ink-secondary); stroke-width: 1.3; stroke-dasharray: 2 2; }
-.viz-signature__tip { fill: var(--surface); stroke: var(--accent-strong); stroke-width: 1.1; }
+.viz-signature__tip { fill: var(--surface); stroke: var(--ink-secondary); stroke-width: 1.1; }
 .viz-signature__art text { fill: var(--ink-secondary); font-size: 11px; }
 .viz-signature__art [data-selected] text, .viz-signature__center text { fill: var(--ink); font-weight: 650; }
 .viz-signature__center text:last-child { font-size: 23px; }
@@ -98,9 +100,13 @@
 }
 .viz-signature figcaption .button { flex-shrink: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .viz-signature__art [data-reveal] { animation: viz-sector-reveal 170ms var(--ease-out) var(--viz-delay) both; }
+  .viz-signature__art [data-reveal] :is(path, circle) { animation: viz-sector-reveal var(--duration-sheet) var(--ease-out) both; }
+  .viz-signature__art [data-reveal] text { animation: viz-scorecard-fold var(--duration-sheet) var(--ease-out) both; }
 }
 @keyframes viz-sector-reveal { from { opacity: 0; } }
+@keyframes viz-scorecard-fold {
+  from { transform: translate(var(--viz-from-x), var(--viz-from-y)); }
+}
 
 .viz-memory__heading { margin-block: var(--space-2) var(--space-4); }
 .viz-memory__heading p { margin: 0; font-size: var(--text-label); color: var(--ink-secondary); }
@@ -122,10 +128,12 @@
 .viz-memory__selected { fill: var(--accent-soft); }
 .viz-memory__zero, .viz-memory__unknown { stroke: var(--line-strong); vector-effect: non-scaling-stroke; }
 .viz-memory__even { fill: var(--ink-secondary); }
-.viz-memory__over { fill: var(--accent-strong); }
-.viz-memory__under { fill: var(--ink-secondary); }
-.viz-memory__visit-over { fill: var(--accent-strong); opacity: .8; }
+.viz-memory__over { fill: var(--ink-secondary); }
+.viz-memory[data-to-par] .viz-memory__over { fill: var(--negative); }
+.viz-memory__under { fill: var(--accent-strong); }
+.viz-memory__visit-over { fill: var(--negative); opacity: .8; }
 .viz-memory__visit-under, .viz-memory__visit-even { fill: none; stroke: var(--ink-secondary); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.viz-memory__visit-under { stroke: var(--accent-strong); }
 
 @media (min-width: 760px) {
   .viz-gallery__nav { grid-template-columns: repeat(3, minmax(138px, max-content)); }

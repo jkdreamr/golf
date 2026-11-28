@@ -55,17 +55,21 @@ async function savePng(round: Round, sectors: ReturnType<typeof signatureSectors
   const theme = getComputedStyle(document.documentElement);
   const ink = theme.getPropertyValue("--ink").trim();
   const paper = theme.getPropertyValue("--surface").trim();
-  const accent = theme.getPropertyValue("--accent-strong").trim();
+  const secondary = theme.getPropertyValue("--ink-secondary").trim();
+  const over = theme.getPropertyValue("--negative").trim();
+  const under = theme.getPropertyValue("--accent-strong").trim();
   pen.fillStyle = paper; pen.fillRect(0, 0, 1080, 1080);
   pen.fillStyle = ink; pen.font = "600 36px system-ui";
   pen.fillText("Pin · Round signature", 72, 99);
   pen.save(); pen.translate(159, 142); pen.scale(762 / 360, 762 / 360);
-  for (const { edge, spine, contours, baseline, tip } of sectors) {
-    pen.strokeStyle = accent;
+  for (const { relative, edge, spine, contours, baseline, tip } of sectors) {
+    pen.strokeStyle = secondary;
     const outline = edge ?? spine;
     pen.lineWidth = .8; pen.globalAlpha = .35; pen.stroke(new Path2D(baseline));
     pen.globalAlpha = 1; pen.lineWidth = 2.1;
+    if (relative !== null && relative !== 0) pen.strokeStyle = relative > 0 ? over : under;
     if (outline) pen.stroke(new Path2D(outline));
+    pen.strokeStyle = secondary;
     pen.lineWidth = 1.2;
     for (const contour of contours) pen.stroke(new Path2D(contour));
     if (tip) { pen.beginPath(); pen.arc(tip[0], tip[1], 1.8, 0, tau); pen.stroke(); }
@@ -123,8 +127,12 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
     }))}>
     {!thumb && <path d={current.highlight} className="viz-signature__selection" />}
     {sectors.map((sector, i) => <g key={sector.number} data-known={sector.known || undefined}
-      data-selected={!thumb && activeIndex === i || undefined} data-reveal={animate && sector.known || undefined}
-      style={animate ? { "--viz-delay": `${Math.min(i, 17) * 11}ms` } as CSSProperties : undefined}>
+      data-score={sector.relative === null ? undefined : sector.relative > 0 ? "over" : sector.relative < 0 ? "under" : "even"}
+      data-selected={!thumb && activeIndex === i || undefined} data-reveal={!thumb && animate && sector.known || undefined}
+      style={animate ? {
+        "--viz-from-x": `${center + ((i % 9) - 4) * 23 - sector.label[0]}px`,
+        "--viz-from-y": `${center + (i < 9 ? -13 : 13) - sector.label[1]}px`
+      } as CSSProperties : undefined}>
       <path d={sector.baseline} className="viz-signature__baseline" />
       {sector.edge && <path d={sector.edge} className="viz-signature__edge" />}
       {sector.spine && <path d={sector.spine} className="viz-signature__unpaired" />}

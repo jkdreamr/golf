@@ -24,7 +24,7 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
   const metric = usePar ? "Average to par" : "Average strokes";
   const sequences = holes.map(({ recorded }) => [...recorded].sort((a, b) =>
     Date.parse(a.round.startedAt) - Date.parse(b.round.startedAt)).slice(-12));
-  return <div className="viz-memory">
+  return <div className="viz-memory" data-to-par={usePar || undefined}>
     <div className="viz-memory__heading">
       <p>{record.courseName} · {record.teeName} tees</p>
       <div className="viz-memory__reading" aria-live="polite">
