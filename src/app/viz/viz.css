@@ -50,7 +50,7 @@
 .viz-terrain .chart__reading { display: none; }
 .viz-terrain .performance-chart { height: 290px; max-height: none; }
 .viz-terrain .chart-wrap--single .performance-chart { height: 160px; }
-.viz-terrain .chart-line { stroke-width: 1.5px; animation: chart-reveal 600ms cubic-bezier(.23, 1, .32, 1) both; }
+.viz-terrain .chart-line { stroke-width: 1.5px; stroke-dasharray: none; animation: none; }
 .viz-terrain-dates { display: flex; justify-content: space-between; padding-inline: 2.75%; color: var(--ink-secondary); font-size: var(--text-label); }
 .viz-terrain-panel { border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
 .viz-terrain-panel :is(h2, p, dl, dd) { margin: 0; }
@@ -72,8 +72,12 @@
   .viz-terrain .performance-chart { height: 480px; }
   .viz-terrain-panel { border-block-start: 0; border-inline-start: 1px solid var(--line); padding: var(--space-3) 0 0 var(--space-5); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .viz-terrain .chart-line { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .viz-terrain .chart-line { animation: viz-terrain-draw 600ms cubic-bezier(.23, 1, .32, 1); }
+}
+@keyframes viz-terrain-draw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
 }
 
 .viz-legend {
