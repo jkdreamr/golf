@@ -16,13 +16,15 @@ export default defineConfig(({ mode }) => ({
               name: "Pin — Know your game",
               short_name: "Pin",
               description: "A private, local-first golf performance journal.",
-              start_url: "/",
+              id: "/",
+              start_url: "/#home",
               display: "standalone",
               background_color: "#f8f8f5",
               theme_color: "#f8f8f5",
               icons: [
                 { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-                { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }
+                { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+                { src: "/icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
               ]
             },
             workbox: {

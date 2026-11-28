@@ -88,6 +88,7 @@ export function PerformanceExplorer({
   isDemo = false,
   onStartRound,
   onRound,
+  onInspectRound,
   active = []
 }: {
   rounds: Round[];
@@ -95,6 +96,7 @@ export function PerformanceExplorer({
   isDemo?: boolean;
   onStartRound: () => void;
   onRound?: (round: Round) => void;
+  onInspectRound?: (round: Round | undefined) => void;
   active?: Round[];
 }) {
   const options = metricOptions(rounds);
@@ -118,10 +120,11 @@ export function PerformanceExplorer({
   const pointsFor = (items: Round[]) => items.map((round) => ({ round, ...(metric === "scoring" ? scoringPoint(round, toPar) : valueForRound(round, metric)) })).filter((point): point is ChartPoint => point.value !== null);
   const chartPoints = pointsFor(ranged);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const inspectIndex = (index: number | null) => { setActiveIndex(index); if (index !== null) onInspectRound?.(chartPoints[index]?.round); };
   const [sheet, setSheet] = useState("");
   const safeIndex = Math.min(activeIndex ?? chartPoints.length - 1, Math.max(0, chartPoints.length - 1));
   const summary = summarizePerformance(ranged);
-  function changeMetric(next: string) { setMetric(next); setActiveIndex(null); setGoalInput(""); setSheet(""); }
+  function changeMetric(next: string) { setMetric(next); setActiveIndex(null); onInspectRound?.(undefined); setGoalInput(""); setSheet(""); }
   const previous = range === "1y" ? inPeriod(cutoff - yearInMs, cutoff) : ordered.length >= 2 * windowSize ? ordered.slice(-2 * windowSize, -windowSize) : [];
   const recentAverage = weightedAverage(range === "all" ? pointsFor(ordered.slice(-windowSize)) : chartPoints);
   const previousAverage = weightedAverage(pointsFor(previous));
@@ -169,7 +172,7 @@ export function PerformanceExplorer({
     {rounds.length === 0 ? <EmptyState title="Your first round starts here" action={<button className="button button--primary" onClick={onStartRound}>Record a Round</button>} /> : <>
     <section className="pin-analytics">
       <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
-        {chartPoints.length ? <Chart key={metric + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
+        {chartPoints.length ? <Chart key={metric + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={inspectIndex} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
         <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" aria-pressed={range === id} key={id} onClick={() => { setRange(id); setActiveIndex(null); }}>{label}</button>)}</div>
       </div>
       <div className="pin-game-side">

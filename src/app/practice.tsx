@@ -53,11 +53,11 @@ function PersonalRecords({ sessions }: { sessions: PracticeSession[] }) {
   );
 }
 
-export function PracticePage() {
+export function PracticePage({ resumeId, onResumeExit }: { resumeId?: string; onResumeExit?: () => void } = {}) {
   const storedRoutines = useLiveQuery(() => db.routines.orderBy("name").toArray(), []);
   const sessions = useLiveQuery(() => db.practiceSessions.orderBy("startedAt").reverse().toArray(), []) ?? [];
   const routines = storedRoutines ?? [];
-  const [activeSession, setActiveSession] = useState<PracticeSession | null>(null);
+  const [sessionOverride, setActiveSession] = useState<PracticeSession | null>(null);
   const [activeRoutine, setActiveRoutine] = useState<PracticeRoutine | null>(null);
   const [editing, setEditing] = useState<PracticeRoutine | "new" | null>(null);
   const unfinished = sessions.filter((session) => session.completedAt === null);
@@ -65,6 +65,7 @@ export function PracticePage() {
   const [historyId, setHistoryId] = useState("");
   const [sheet, setSheet] = useState("");
   const [sessionDetail, setSessionDetail] = useState<PracticeSession | null>(null);
+  const activeSession = sessionOverride ?? unfinished.find((session) => session.id === resumeId);
 
   async function begin(routine: PracticeRoutine) {
     const session = await startPractice(routine);
@@ -82,15 +83,16 @@ export function PracticePage() {
     return (
       <PracticeRunner
         session={activeSession}
-        routine={activeRoutine}
+        routine={activeRoutine ?? routines.find((routine) => routine.id === activeSession.routineId) ?? null}
         previous={completed.filter((session) => session.routineId === activeSession.routineId)}
         onSessionChange={setActiveSession}
         onFinish={async () => {
           await finishPractice(activeSession.id);
           setActiveSession(null);
           setActiveRoutine(null);
+          onResumeExit?.();
         }}
-        onExit={() => { setActiveSession(null); setActiveRoutine(null); }}
+        onExit={() => { setActiveSession(null); setActiveRoutine(null); onResumeExit?.(); }}
       />
     );
   }
