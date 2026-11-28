@@ -23,7 +23,7 @@ Import the components and prop types from `src/app/viz`.
 - The Pudding and Apple Charts: make the unit and scope explicit, and keep an ordinary reading and table beside the more expressive visual.
 - Robinhood and TradingView: retain a crosshair and a clear selected source, with date-proportional round spacing and an immediate response to keyboard or touch. No sound or device-haptics promises.
 - Taste and Uizze: engrave the data itself, not decorative backgrounds; keep one focal plate with quiet navigation and use different desktop and phone compositions for the signature.
-- Emil: use direct manipulation without easing the cursor behind the input, and reserve the staggered reveal for completion. Reduced motion disables the signature reveal. The terrain inherits the existing range and cursor behavior.
+- Emil: use direct manipulation without easing the cursor behind the input, and reserve the scorecard fold for completion. Reduced motion disables the signature reveal. The terrain inherits the existing range and cursor behavior.
 - Vercel: expose meaningful slider values and source tables, use tabular numerals, visible focus and native controls for actions and disclosure.
 
 ## In the app
