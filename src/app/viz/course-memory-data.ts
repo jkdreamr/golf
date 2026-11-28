@@ -1,5 +1,12 @@
 import type { CourseMemoryLayout } from "./data";
 
+export function memoryScale(values: readonly (number | null)[]) {
+  const measured = values.flatMap((value) => value === null ? [] : [value]);
+  const low = Math.min(0, ...measured), high = Math.max(0, ...measured);
+  const y = (value: number) => high === low ? 51 : 19 + 61 * (high - value) / (high - low);
+  return { y, seam: y(0) };
+}
+
 export function memoryGlyph(par: number | null, yards: number | null, longest: number) {
   const knownPar = par !== null && Number.isFinite(par) && par > 0;
   const measured = yards !== null && Number.isFinite(yards) && yards > 0 && longest > 0;

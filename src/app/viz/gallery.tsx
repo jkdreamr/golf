@@ -77,7 +77,7 @@ export function VizGallery({ onInspect }: { onInspect: (round: Round | undefined
       <RoundSignature key={round.id} round={round} size={600} />
     </section>}
     {!instrument && style === "Course memory" && <section className="viz-gallery__plate" aria-label="Course memory">
-      <header>
+      <header className="viz-gallery__course-heading">
         <h2>Strokes by hole</h2>
         <label className="viz-gallery__course">Course layout
           <select value={layoutIndex} onChange={(event) => setLayoutIndex(Number(event.target.value))}>

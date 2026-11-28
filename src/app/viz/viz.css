@@ -43,6 +43,11 @@
   color: var(--ink);
   background: var(--surface);
 }
+@media (min-width: 900px) {
+  .viz-gallery__course-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+  .viz-gallery__course { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+  .viz-gallery__course select { max-width: 100%; }
+}
 .viz-terrain { container: viz-terrain / inline-size; display: grid; gap: var(--space-3); }
 .viz-terrain-layout { display: grid; gap: var(--space-3); align-items: start; }
 .viz-terrain-plot { --chart-ink: var(--ink); min-width: 0; border-radius: var(--radius-sm); padding-inline-start: 2.75rem; }
@@ -168,9 +173,9 @@
 .viz-memory__unknown { stroke: var(--ink-secondary); stroke-dasharray: 2 2; }
 .viz-memory__stem { stroke: var(--chart-ink); opacity: .62; }
 .viz-memory__dot { stroke: var(--chart-ink); stroke-width: 6px; stroke-linecap: round; }
-.viz-memory__visit { stroke: var(--chart-ink); stroke-width: 3px; stroke-linecap: round; opacity: .38; }
-.viz-memory__visit[data-result="-1"] { opacity: .23; }
-.viz-memory__visit[data-result="1"] { opacity: .62; }
+.viz-memory__visit { stroke: var(--chart-ink); stroke-width: 2px; stroke-linecap: round; opacity: .25; }
+.viz-memory__visit[data-result="-1"] { opacity: .16; }
+.viz-memory__visit[data-result="1"] { opacity: .38; }
 .viz-memory__panel { border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); min-width: 0; }
 .viz-memory__panel :is(h3, h4, p, dd, dl) { margin: 0; }
 .viz-memory__panel h3 { font-size: var(--text-body); letter-spacing: 0; }

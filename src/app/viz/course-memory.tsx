@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { formatDate, formatNumber } from "../common";
-import { memoryGlyph, memoryVisits } from "./course-memory-data";
+import { memoryGlyph, memoryScale, memoryVisits } from "./course-memory-data";
 import type { CourseMemoryLayout } from "./data";
 import { svgPoint, useScrub } from "./scrub";
 import { VizData } from "./viz-data";
@@ -12,7 +12,6 @@ export interface CourseMemoryProps {
 
 const reading = (value: number | null, relative: boolean, precision = 2) =>
   value === null ? "Not recorded" : (relative && value > 0 ? "+" : "") + formatNumber(value, precision);
-const seam = 57;
 
 export function CourseMemory({ layout }: CourseMemoryProps) {
   const [holeNumber, setHoleNumber] = useState<number | null>(null);
@@ -22,7 +21,7 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
   const current = holes.find((hole) => hole.holeNumber === holeNumber) ?? lead ?? holes[0];
   const selected = Math.max(0, holes.indexOf(current));
   const scrub = useScrub(holes.length, selected, (i) => setHoleNumber(holes[i].holeNumber));
-  const maximum = holes.reduce((highest, { value }) => Math.max(highest, Math.abs(value ?? 0)), 1);
+  const { y, seam } = memoryScale(holes.map(({ value }) => value));
   const metric = usePar ? "Average to par" : "Average strokes";
   const sequences = useMemo(() => holes.map(({ recorded }) => memoryVisits(recorded, usePar)), [holes, usePar]);
   const longest = record.holes.reduce((max, { yardage }) => yardage !== null && Number.isFinite(yardage) ? Math.max(max, yardage) : max, 0);
@@ -50,15 +49,15 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
               const { value, holeNumber } = hole;
               const shape = layoutHoles.get(holeNumber);
               const glyph = memoryGlyph(shape?.par ?? null, shape?.yardage ?? null, longest);
-              const y = seam - (value ?? 0) / maximum * 29;
+              const height = y(value ?? 0);
               const index = rowIndex * 9 + i;
               return <g key={hole.holeNumber} transform={`translate(${i * 24} 0)`}>
                 {hole === current && <rect width="24" height="102" rx="2" className="viz-memory__selected" />}
                 <rect className="viz-memory__glyph" data-unknown={!glyph.knownPar} x={12 - glyph.width / 2} y="8" width={glyph.width} height="5" rx="2.5" />
                 {value === null ? <path d={`M9 ${seam}h6`} className="viz-memory__unknown" /> :
                   <g className="viz-memory__mark" style={{ "--memory-delay": `${index * 24}ms`, "--memory-seam": `${seam}px` } as CSSProperties}>
-                    <path className="viz-memory__stem" d={`M12 ${seam}V${y}`} />
-                    <path className="viz-memory__dot" d={`M12 ${y}h.001`} />
+                    <path className="viz-memory__stem" d={`M12 ${seam}V${height}`} />
+                    <path className="viz-memory__dot" d={`M12 ${height}h.001`} />
                   </g>}
                 {sequences[index].recent.map(({ round, value: visit }, j) => {
                   const cx = 5 + j % 4 * 4.6, cy = 86 + Math.floor(j / 4) * 6;
