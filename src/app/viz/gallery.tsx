@@ -1,0 +1,63 @@
+import { useState } from "react";
+import { DEMO_ROUNDS } from "../../data/demo";
+import { holePatterns } from "../../stats/explorer";
+import type { Round } from "../../domain/types";
+import { formatDate } from "../common";
+import { weightedAverage } from "../ui/chart";
+import { CourseMemory } from "./course-memory";
+import { scoringTerrain } from "./data";
+import { RoundSignature } from "./round-signature";
+import { SeasonTerrain } from "./season-terrain";
+
+const styles = ["Season terrain", "Round signature", "Course memory"] as const;
+const { points, toPar } = scoringTerrain(DEMO_ROUNDS, (date) => formatDate(date, { month: "short", day: "numeric" }));
+const layouts = holePatterns(DEMO_ROUNDS).sort((a, b) => b.roundCount - a.roundCount);
+
+export function VizGallery({ onInspect }: { onInspect: (round: Round | undefined) => void }) {
+  const [style, setStyle] = useState<(typeof styles)[number]>(styles[0]);
+  const [index, setIndex] = useState<number | null>(null);
+  const [roundId, setRoundId] = useState<string | null>(null);
+  const [layoutIndex, setLayoutIndex] = useState(0);
+  const round = DEMO_ROUNDS.find(({ id }) => id === roundId) ?? DEMO_ROUNDS.at(-1)!;
+  return <div className="page-content viz-gallery">
+    <header className="page-heading viz-gallery__heading">
+      <h1>Yardage book</h1>
+      <p>Visualization gallery · Sample rounds</p>
+    </header>
+    <nav className="viz-gallery__nav" aria-label="Choose visualization">
+      {styles.map((name) => <button key={name} type="button" aria-pressed={style === name}
+        onClick={() => { setStyle(name); onInspect(name === "Course memory" ? undefined : round); }}>{name}</button>)}
+    </nav>
+    {style === "Season terrain" && <section className="viz-gallery__plate" aria-label="Season terrain">
+      <SeasonTerrain points={points} unit="number" target={null} heading="Scoring across the season"
+        basis={toPar ? "To par per 18" : "Strokes per 18"} toPar={toPar} displayScale={18} lowerIsBetter showAverage
+        aggregate={index === null ? weightedAverage(points) : undefined} activeIndex={index ?? points.length - 1}
+        onActiveIndexChange={setIndex} onInspectPoint={(id) => {
+          setRoundId(id);
+          onInspect(DEMO_ROUNDS.find((item) => item.id === id));
+        }} />
+      <p className="viz-legend">Ridge: recorded rounds · Dashed line: 3-round weighted average</p>
+      <button className="text-button" type="button" onClick={() => { setStyle("Round signature"); onInspect(round); }}>See round signature</button>
+    </section>}
+    {style === "Round signature" && <section className="viz-gallery__plate viz-gallery__plate--signature" aria-label="Round signature">
+      <header>
+        <h2>{round.courseName}</h2>
+        <p>{formatDate(round.startedAt)} · {round.teeName} tees</p>
+      </header>
+      <RoundSignature key={round.id} round={round} size={600} />
+    </section>}
+    {style === "Course memory" && <section className="viz-gallery__plate" aria-label="Course memory">
+      <header>
+        <h2>Where strokes add up</h2>
+        <label className="viz-gallery__course">Course and layout
+          <select value={layoutIndex} onChange={(event) => setLayoutIndex(Number(event.target.value))}>
+            {layouts.map(({ key, record, roundCount }, i) => <option key={key} value={i}>
+              {record.courseName} · {record.teeName} · {roundCount} rounds
+            </option>)}
+          </select>
+        </label>
+      </header>
+      <CourseMemory key={layouts[layoutIndex].key} layout={layouts[layoutIndex]} />
+    </section>}
+  </div>;
+}
