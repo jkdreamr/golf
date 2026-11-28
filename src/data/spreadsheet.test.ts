@@ -63,4 +63,17 @@ describe("spreadsheet import", () => {
     await expect(importRounds(preview.rounds)).resolves.toEqual({ added: 2, skipped: 0 });
     await expect(importRounds(previewImport(sheet, defaultMapping(sheet.headers)).rounds)).resolves.toEqual({ added: 0, skipped: 2 });
   });
+
+  it("joins an untagged hole to the only identified round with matching details", () => {
+    const head = [...headers, "Pin Round ID"];
+    const tagged = [...row, "pin:saved-round"];
+    const untagged = [row[0], row[1], row[2], 9, 2, 5];
+    for (const rows of [[tagged, untagged], [untagged, tagged]]) {
+      const preview = previewImport({ headers: head, rows }, defaultMapping(head));
+      expect(preview.errors).toEqual([]);
+      expect(preview.rounds).toHaveLength(1);
+      expect(preview.rounds[0].id).toBe("saved-round");
+      expect(preview.rounds[0].holes.slice(0, 2).map((hole) => hole.score)).toEqual([4, 5]);
+    }
+  });
 });

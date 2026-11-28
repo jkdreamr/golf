@@ -7,6 +7,7 @@ export type Cell = string | number | boolean | null;
 export type Mapping = Record<Column, number>;
 export type Sheet = { headers: string[]; rows: Cell[][] };
 type ImportedRound = Round & { hasSpreadsheetId: boolean };
+type RoundMetadata = Pick<Round, "courseName" | "startedAt" | "teeName" | "holeCount">;
 
 export function defaultMapping(headers: string[]): Mapping {
   return Object.fromEntries(columnNames.map((name) => [name, headers.findIndex((header) => header.trim().toLowerCase() === name.toLowerCase())])) as Mapping;
@@ -32,7 +33,7 @@ function optionalInteger(cell: Cell, lower: number, upper: number): number | nul
   return value;
 }
 
-export function roundKey(round: Pick<Round, "courseName" | "startedAt" | "teeName" | "holeCount">): string {
+function roundKey(round: RoundMetadata): string {
   return JSON.stringify([round.courseName.trim().toLowerCase(), round.startedAt, round.teeName.trim().toLowerCase(), round.holeCount]);
 }
 
@@ -50,7 +51,9 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Importe
   const fields = sheet.headers.flatMap((label, index): Array<{ index: number; field: StatField }> => used.has(index) ? [] : [{
     index, field: { id: `import:${index}:${label}`, label, kind: "text", unit: "", choices: [], min: null, max: null }
   }]);
-  const errors: string[] = [];
+  const errors = new Map<number, string>();
+  const parsedRows: Array<{ index: number; metadata: RoundMetadata; id: string; hole: HoleRecord }> = [];
+  const idsByKey = new Map<string, Set<string>>();
   const groups = new Map<string, ImportedRound>();
   const now = new Date().toISOString();
   if (["Course", "Date", "Hole", "Score"].some((col) => mapping[col as Column] < 0)) return { rounds: [], errors: ["Map Course, Date, Hole and Score. Score cells may be blank when unknown."] };
@@ -73,13 +76,9 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Importe
       const fairway = String(cell("Fairway") ?? "").trim().toLowerCase() as HoleRecord["fairway"];
       if (fairway && !["hit", "left", "right", "short", "long", "other"].includes(fairway)) throw new Error("Fairway must be hit, left, right, short, long, other, or blank.");
       const startedAt = date.toISOString();
-      const metadata = { courseName, startedAt, teeName, holeCount } as const;
+      const metadata: RoundMetadata = { courseName, startedAt, teeName, holeCount };
       const rawId = String(cell("Pin Round ID") ?? "").trim();
       const id = rawId.startsWith("pin:") ? rawId.slice(4) : rawId;
-      const key = id ? `pin:${id}` : roundKey(metadata);
-      const existing = groups.get(key);
-      if (existing && roundKey(existing) !== roundKey(metadata)) throw new Error("Conflicting round details for this Pin Round ID.");
-      if (existing?.holes[number - 1].played) throw new Error("Duplicate hole in this round.");
       const hole: HoleRecord = {
         number, played: true, par: optionalInteger(cell("Par"), 3, 6), yardage: null, score: optionalInteger(cell("Score"), 1, 99),
         putts: optionalInteger(cell("Putts"), 0, 99), penalties: optionalInteger(cell("Penalties"), 0, 99),
@@ -88,24 +87,49 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Importe
         note: String(cell("Note") ?? "")
       };
       if (hole.score !== null && hole.putts !== null && hole.putts > hole.score) throw new Error("Putts cannot exceed strokes.");
-      const round: ImportedRound = existing ?? {
-        id: id || crypto.randomUUID(), hasSpreadsheetId: Boolean(id),
-        courseId: null, courseName, teeId: null, teeName, holeCount, startedAt, completedAt: startedAt,
-        status: "complete", classification: "casual", tournamentMode: false, templateId: "imported", templateName: "Imported",
-        templateFields: fields.map(({ field }) => field),
-        holes: Array.from({ length: holeCount }, (_, i) => ({
-          number: i + 1, played: false, par: null, yardage: null, score: null, putts: null, penalties: null, greenInRegulation: null,
-          fairway: null, approachMiss: null, customValues: {}, note: ""
-        })),
-        notes: "", tags: [], createdAt: now, updatedAt: now
-      };
-      round.holes[number - 1] = hole;
-      groups.set(key, round);
+      parsedRows.push({ index, metadata, id, hole });
+      if (id) {
+        const key = roundKey(metadata);
+        const ids = idsByKey.get(key) ?? new Set<string>();
+        ids.add(id);
+        idsByKey.set(key, ids);
+      }
     } catch (cause) {
-      errors.push(`Row ${index + 2}: ${cause instanceof Error ? cause.message : "Invalid cells."}`);
+      errors.set(index, cause instanceof Error ? cause.message : "Invalid cells.");
     }
   });
-  return { rounds: [...groups.values()], errors };
+  for (const { index, metadata, id: rowId, hole } of parsedRows) {
+    const details = roundKey(metadata);
+    const candidates = idsByKey.get(details);
+    const id = rowId || (candidates?.size === 1 ? [...candidates][0] : "");
+    const key = id ? `pin:${id}` : details;
+    const existing = groups.get(key);
+    if (existing && roundKey(existing) !== details) {
+      errors.set(index, "Conflicting round details for this Pin Round ID.");
+      continue;
+    }
+    if (existing?.holes[hole.number - 1].played) {
+      errors.set(index, "Duplicate hole in this round.");
+      continue;
+    }
+    const round: ImportedRound = existing ?? {
+      id: id || crypto.randomUUID(), hasSpreadsheetId: Boolean(id),
+      ...metadata, courseId: null, teeId: null, completedAt: metadata.startedAt,
+      status: "complete", classification: "casual", tournamentMode: false, templateId: "imported", templateName: "Imported",
+      templateFields: fields.map(({ field }) => field),
+      holes: Array.from({ length: metadata.holeCount }, (_, i) => ({
+        number: i + 1, played: false, par: null, yardage: null, score: null, putts: null, penalties: null, greenInRegulation: null,
+        fairway: null, approachMiss: null, customValues: {}, note: ""
+      })),
+      notes: "", tags: [], createdAt: now, updatedAt: now
+    };
+    round.holes[hole.number - 1] = hole;
+    groups.set(key, round);
+  }
+  return {
+    rounds: [...groups.values()],
+    errors: [...errors.entries()].sort(([a], [b]) => a - b).map(([index, error]) => `Row ${index + 2}: ${error}`)
+  };
 }
 
 export async function importRounds(rounds: ImportedRound[]): Promise<{ added: number; skipped: number }> {
