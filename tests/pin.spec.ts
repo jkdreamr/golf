@@ -278,7 +278,7 @@ test("adding a tee starts with a blank course card", async ({ page }) => {
 
 const drills = [
   ["Putting ladder", "Made"],
-  ["Lag putting", "Made"],
+  ["Lag putting", "Inside 3 ft"],
   ["Up & down challenge", "Made"],
   ["Wedge distance matrix", "Save Carry", /Measured Carry/],
   ["Random approach challenge", "Made"],
@@ -294,6 +294,10 @@ test("all six practice drills record and undo a result", async ({ page }) => {
     await button(page, new RegExp("^" + routine)).click();
     const dialog = page.getByRole("dialog", { name: routine });
     expect(await dialog.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
+    if (routine === "Lag putting") {
+      await expect(dialog.getByText("Target: 3 ft from the cup")).toBeVisible();
+      await expect(button(page, "Outside")).toBeVisible();
+    }
     if (input) await page.getByRole("spinbutton", { name: input }).fill("70");
     await button(page, action).click();
     await expect(page.locator(".v3-attempt-dots [data-result]")).toHaveCount(1);

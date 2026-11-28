@@ -253,8 +253,8 @@ function PracticeRunner({
 
   const dots = drill.kind === "putting-ladder" ? Array.from({ length: Math.min(repsPerDistance, 15) }, (_, i) => attempts.at(attempts.length - attempts.length % repsPerDistance + i)) : attempts.slice(-15);
   const attemptDots = <div className="v3-attempt-dots" aria-label="Attempt results">{dots.map((attempt, i) => <i key={attempt?.id ?? i} data-result={attempt?.made === true ? "made" : attempt?.made === false ? "missed" : attempt ? "logged" : undefined} aria-label={attempt?.made === true ? "Made" : attempt?.made === false ? "Missed" : attempt ? "Recorded" : "Not recorded"} />)}</div>;
-  function target(value: number, unit: string) {
-    return <div className="practice-target"><strong>{value}<small> {unit}</small></strong>{attemptDots}</div>;
+  function target(value: number, unit: string, detail?: string) {
+    return <div className="practice-target"><strong>{value}<small> {unit}</small></strong>{detail && <span>{detail}</span>}{attemptDots}</div>;
   }
 
   function renderDrill() {
@@ -263,7 +263,8 @@ function PracticeRunner({
     }
     if (drill.kind === "lag-putting") {
       const distance = distances[attempts.length % distances.length] ?? 20;
-      return <div className="practice-focus practice-focus--putting">{target(distance, "ft")}<div className="attempt-actions">{quickResult("Made", true, distance, "ft", `${distance} ft · inside`)}{quickResult("Missed", false, distance, "ft", `${distance} ft · outside`)}</div></div>;
+      const radius = `${drill.target ?? 3} ft`;
+      return <div className="practice-focus practice-focus--putting">{target(distance, "ft", `Target: ${radius} from the cup`)}<div className="attempt-actions">{quickResult(`Inside ${radius}`, true, distance, "ft", `${distance} ft · inside`)}{quickResult("Outside", false, distance, "ft", `${distance} ft · outside`)}</div></div>;
     }
     if (drill.kind === "up-and-down") {
       return <div className="practice-focus practice-focus--shortgame">{target(Math.max(0, 10 - attempts.length), "to go")}<div className="attempt-actions">{quickResult("Made", true, null, "", `Attempt ${currentAttemptNumber}`)}{quickResult("Missed", false, null, "", `Attempt ${currentAttemptNumber}`)}</div></div>;
