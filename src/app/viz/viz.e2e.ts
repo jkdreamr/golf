@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { DEMO_PRACTICE, DEMO_ROUNDS } from "../../data/demo";
 
 test("the gallery links measured rounds, signature holes, and course visits", async ({ page, context, hasTouch }, info) => {
   if (info.project.metadata.standalone) {
@@ -12,7 +13,7 @@ test("the gallery links measured rounds, signature holes, and course visits", as
     }
   };
   const chart = page.getByRole("slider", { name: "Select round on chart" });
-  await expect(chart).toHaveAttribute("aria-valuemax", "39");
+  await expect(chart).toHaveAttribute("aria-valuemax", String(DEMO_ROUNDS.length - 1));
   await chart.press("Home");
   await expect(chart).toHaveAttribute("aria-valuenow", "0");
   await chart.press("ArrowRight");
@@ -20,13 +21,13 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   const plot = chart.locator("svg");
   if (hasTouch) await plot.tap({ position: { x: 24, y: 85 } });
   else await plot.click({ position: { x: 24, y: 85 } });
-  await expect(chart).toHaveAttribute("aria-valuenow", "39");
+  await expect(chart).toHaveAttribute("aria-valuenow", String(DEMO_ROUNDS.length - 1));
   await chart.press("End");
   await capture("season-terrain");
   const roundData = page.getByRole("button", { name: "Round data" });
   await roundData.click();
   await expect(roundData).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(41);
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(DEMO_ROUNDS.length + 1);
   await roundData.click();
   await page.getByRole("button", { name: "See round signature" }).click();
   const signature = page.getByRole("slider", { name: "Select signature hole" });
@@ -38,7 +39,7 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await page.evaluate(() => window.scrollTo(0, 0));
   await capture("round-signature");
   await page.getByRole("button", { name: "Signature data" }).click();
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(19);
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(DEMO_ROUNDS.at(-1)!.holeCount + 1);
   await page.getByRole("button", { name: "Course memory", exact: true }).click();
   await capture("course-memory");
   const hole = page.getByRole("slider", { name: "Select course hole" });
@@ -60,7 +61,9 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   await choose.selectOption("Putting profile");
   const profile = page.getByRole("region", { name: "Putting profile" });
   await profile.getByRole("combobox", { name: "Distance", exact: true }).selectOption("12");
-  await expect(profile).toContainText("70/70 outcomes recorded");
+  const attempts = DEMO_PRACTICE.flatMap(({ attempts }) => attempts);
+  const ladder = attempts.filter(({ drillId, value }) => drillId === "drill-putting-ladder" && value === 12);
+  await expect(profile).toContainText(`${ladder.filter(({ made }) => made !== null).length}/${ladder.length} outcomes recorded`);
   await profile.getByRole("button", { name: "On course" }).click();
   await expect(profile).toContainText("holed in one");
   await profile.getByRole("button", { name: "Putting data" }).click();
@@ -71,7 +74,10 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath("distance-atlas.png"), animations: "disabled", scale: "css" });
   await choose.selectOption("Wedge matrix");
   await page.getByRole("button", { name: /^SW, Half/ }).click();
-  await expect(page.getByRole("region", { name: "Wedge matrix" })).toContainText("4/4 carry measurements");
+  const wedges = attempts.filter(({ measurements }) => measurements.club === "SW" && measurements.swing === "Half");
+  await expect(page.getByRole("region", { name: "Wedge matrix" })).toContainText(
+    `${wedges.filter(({ measurements }) => typeof measurements.carry === "number").length}/${wedges.length} carry measurements`
+  );
   await choose.selectOption("Practice pulse");
   await page.getByRole("slider", { name: "Select attempt" }).press("Home");
   await expect(page.getByRole("slider", { name: "Select attempt" })).toHaveAttribute("aria-valuetext", /^Attempt 1 of 20:/);
