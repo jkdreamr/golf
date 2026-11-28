@@ -5,6 +5,7 @@ const size = 540;
 const center = size / 2;
 const turn = Math.PI * 2;
 const scoreRings = [142, 154, 167, 180, 193, 206];
+const scoreLabels = ["Unknown", "+18 and up", "+10–17", "+4–9", "0–3", "Under par"];
 const practiceRing = 119;
 const eventRing = 222;
 const polar = (angle: number, radius: number) => [center + Math.sin(angle) * radius, center - Math.cos(angle) * radius];
@@ -26,6 +27,7 @@ function Mark({ record }: { record: YearRecord }) {
 export function YearDial({ year, rows, month, select, reveal, svgRef }: {
   year: number; rows: YearMonth[]; month: number | null; select: (month: number) => void; reveal: boolean; svgRef: Ref<SVGSVGElement>;
 }) {
+  const maxActivity = Math.max(1, ...rows.map(({ records }) => records.length));
   return <svg ref={svgRef} className="viz-year-dial" viewBox={`0 0 ${size} ${size}`}
     role="group" aria-label={`Golf activity in ${year} by month`} data-reveal={reveal}>
     <g aria-hidden="true">
@@ -45,20 +47,26 @@ export function YearDial({ year, rows, month, select, reveal, svgRef }: {
       const from = monthAngle(year, i), to = monthAngle(year, i + 1);
       const [x, y] = polar((from + to) / 2, 250);
       return <g key={i} data-current={month === i} data-muted={month !== null && month !== i}
-        role="button" aria-label={months[i]} aria-pressed={month === i} tabIndex={0}
+        role="button" aria-label={months[i]} aria-description={`${row.records.length} activities`} aria-pressed={month === i} tabIndex={0}
         onClick={() => select(i)} onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
           select(i);
         }}>
         <path className="viz-year-sector" d={sector(from + .008, to - .008)} data-no-export="" />
-        <path className="viz-year-month-rule" d={arc(from + .028, to - .028, 236)} />
+        {row.records.length > 0 && <path className="viz-year-activity-arc" d={arc(from + .028, to - .028, 236)}
+          style={{ strokeWidth: 5 * row.records.length / maxActivity }} />}
+        <path className="viz-year-month-rule" d={arc(from + .028, to - .028, 242)} data-no-export="" />
         <g className="viz-year-month-ink" aria-hidden="true">
           {row.records.map((record) => <Mark key={`${record.kind}-${record.id}`} record={record} />)}
           <text className="viz-year-month-label" x={x} y={y} textAnchor="middle" dominantBaseline="central">{months[i].slice(0, 3)}</text>
         </g>
       </g>;
     })}
+    <g className="viz-year-radial-key" role="img" aria-label="Score to par rings from inside out: unknown, 18 over or more, 10 to 17 over, 4 to 9 over, even to 3 over, under par">
+      {scoreRings.map((radius, i) => <text key={radius} x={center + (i % 2 ? 6 : -6)} y={center - radius}
+        textAnchor={i % 2 ? "start" : "end"} dominantBaseline="central">{scoreLabels[i]}</text>)}
+    </g>
   </svg>;
 }
 
@@ -71,16 +79,12 @@ export async function saveYearCard(svg: SVGSVGElement, year: number, totals: { r
     if (node.hasAttribute("data-no-export")) { node.remove(); return; }
     const style = getComputedStyle(originals[i]);
     node.removeAttribute("style");
-    for (const property of ["fill", "fill-opacity", "stroke", "stroke-opacity", "stroke-width", "stroke-dasharray", "font-size", "font-family", "font-weight"]) {
+    for (const property of ["fill", "fill-opacity", "stroke", "stroke-opacity", "stroke-width", "stroke-dasharray", "stroke-linecap", "paint-order", "font-size", "font-family", "font-weight"]) {
       node.setAttribute(property, style.getPropertyValue(property));
     }
     if (node.classList.contains("viz-year-month-label")) {
       node.setAttribute("fill", getComputedStyle(svg).getPropertyValue("--ink-secondary").trim());
-      node.setAttribute("font-weight", "600");
-    }
-    if (node.classList.contains("viz-year-month-rule")) {
-      node.setAttribute("stroke", getComputedStyle(svg).getPropertyValue("--line-strong").trim());
-      node.setAttribute("stroke-width", "1.2");
+      node.setAttribute("font-weight", "500");
     }
   });
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");

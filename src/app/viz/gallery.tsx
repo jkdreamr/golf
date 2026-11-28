@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { DEMO_JOURNAL, DEMO_ROUNDS } from "../../data/demo";
 import { holePatterns } from "../../stats/explorer";
-import type { Round } from "../../domain/types";
-import { formatDate } from "../common";
+import type { JournalEntry, Round } from "../../domain/types";
+import { Dialog, formatDate } from "../common";
 import { weightedAverage } from "../ui/chart";
 import { CourseMemory } from "./course-memory";
 import { scoringTerrain } from "./data";
 import { RoundSignature } from "./round-signature";
+import { roundFacts } from "./golf-year-data";
 import { SeasonTerrain } from "./season-terrain";
 import { DistanceAtlas, GolfYear, MissCompass, PerformanceTimeline, PracticePulse, PracticeToCourse, PuttingProfile, WedgeMatrix } from "./index";
 import { chartRoundSamples, chartSamples } from "./instrument-fixtures";
@@ -24,6 +25,7 @@ export function VizGallery({ onInspect }: { onInspect: (round: Round | undefined
   const [layoutIndex, setLayoutIndex] = useState(0);
   const [instrument, setInstrument] = useState("");
   const [practiceSample, setPracticeSample] = useState(chartSamples[0]);
+  const [journalSample, setJournalSample] = useState<JournalEntry | null>(null);
   const round = DEMO_ROUNDS.find(({ id }) => id === roundId) ?? DEMO_ROUNDS.at(-1)!;
   return <div className="page-content viz-gallery">
     <header className="page-heading viz-gallery__heading">
@@ -43,13 +45,19 @@ export function VizGallery({ onInspect }: { onInspect: (round: Round | undefined
     {instrument === "Practice pulse" && <PracticePulse key={practiceSample.id} session={practiceSample} />}
     {instrument === "Practice to course" && <PracticeToCourse rounds={chartRoundSamples} sessions={chartSamples} />}
     {instrument === "Performance timeline" && <PerformanceTimeline events={[
-      ...DEMO_ROUNDS.map((round) => ({ key: round.id, kind: "round" as const, date: round.startedAt, title: round.courseName, open: () => {
+      ...DEMO_ROUNDS.map((round) => ({ key: round.id, kind: "round" as const, date: round.startedAt, title: round.courseName, scoreToPar: roundFacts(round).toPar, open: () => {
         setRoundId(round.id); onInspect(round); setInstrument(""); setStyle("Round signature");
       } })),
       ...chartSamples.map((session) => ({ key: session.id, kind: "practice" as const, date: session.startedAt, title: session.routineName, open: () => {
         setPracticeSample(session); setInstrument("Practice pulse");
-      } }))
+      } })),
+      ...DEMO_JOURNAL.flatMap((entry) => entry.kind === "round" || entry.kind === "practice" ? [] : [{
+        key: entry.id, kind: "journal" as const, journalKind: entry.kind, date: entry.date, title: entry.title, open: () => setJournalSample(entry)
+      }])
     ]} />}
+    {journalSample && <Dialog title={journalSample.title} onClose={() => setJournalSample(null)}>
+      <p>{journalSample.body}</p>
+    </Dialog>}
     {instrument === "Golf year" && <GolfYear rounds={chartRoundSamples} sessions={chartSamples} entries={DEMO_JOURNAL} />}
     {!instrument && style === "Season terrain" && <section className="viz-gallery__plate" aria-label="Season terrain">
       <SeasonTerrain points={points} unit="number" target={null} heading="Scoring across the season"

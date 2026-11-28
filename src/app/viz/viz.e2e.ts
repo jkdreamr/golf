@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DEMO_PRACTICE, DEMO_ROUNDS } from "../../data/demo";
+import { DEMO_JOURNAL, DEMO_PRACTICE, DEMO_ROUNDS } from "../../data/demo";
 
 test("the gallery links measured rounds, signature holes, and course visits", async ({ page, context, hasTouch }, info) => {
   if (info.project.metadata.standalone) {
@@ -152,4 +152,47 @@ test("selects compass directions on the plot and traces a miss to its round", as
   await expect(compass.getByRole("table", { name: "Approach data" })).toBeVisible();
   await compass.getByRole("link").first().click();
   await expect(page).toHaveURL(/#demo\?round=demo-round-/);
+});
+
+test("scrubs and pans the timeline, then opens a gallery journal entry", async ({ page, context }, info) => {
+  if (info.project.metadata.standalone) {
+    await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/viz");
+  await page.getByLabel("More instruments").selectOption("Performance timeline");
+  const timeline = page.getByRole("region", { name: "Performance timeline" });
+  const scrub = timeline.getByRole("slider", { name: "Select activity" });
+  const pan = timeline.getByRole("slider", { name: "Pan time window" });
+  await expect(pan).toHaveValue("100");
+  const overview = timeline.getByTestId("timeline-overview");
+  await overview.scrollIntoViewIfNeeded();
+  const box = (await overview.boundingBox())!;
+  await page.mouse.move(box.x + box.width * .9, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .23, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(pan).not.toHaveValue("100");
+  const zoom = timeline.getByRole("slider", { name: "Zoom time window" });
+  const zoomBefore = await zoom.inputValue();
+  await zoom.press("ArrowLeft");
+  await expect(zoom).not.toHaveValue(zoomBefore);
+  const plot = timeline.getByTestId("timeline-plot");
+  const before = await scrub.inputValue();
+  await plot.scrollIntoViewIfNeeded();
+  const surface = (await plot.boundingBox())!;
+  await page.mouse.move(surface.x + surface.width * .8, surface.y + 90);
+  await page.mouse.down();
+  await page.mouse.move(surface.x + 70, surface.y + 90, { steps: 5 });
+  await page.mouse.up();
+  await expect(scrub).not.toHaveValue(before);
+  await scrub.press("Home");
+  await expect(scrub).toHaveValue("0");
+  await scrub.press("ArrowRight");
+  await expect(scrub).toHaveValue("1");
+  await timeline.getByLabel("Activity type").selectOption("lesson");
+  const latest = DEMO_JOURNAL.filter(({ kind }) => kind === "lesson").sort((a, b) => a.date.localeCompare(b.date)).at(-1)!;
+  await expect(scrub).toHaveAttribute("aria-valuetext", new RegExp(latest.title));
+  await scrub.press("Enter");
+  await expect(page.getByRole("dialog", { name: latest.title })).toBeVisible();
 });

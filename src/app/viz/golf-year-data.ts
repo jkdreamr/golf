@@ -16,7 +16,7 @@ function calendar(value: string) {
 
 const measured = (value: number | null): value is number => value !== null && Number.isFinite(value);
 
-function roundFacts(round: Round) {
+export function roundFacts(round: Round) {
   if (round.aggregate) {
     const { strokes, par, holesPlayed } = round.aggregate;
     const score = holesPlayed === round.holeCount && measured(strokes) ? strokes : null;
