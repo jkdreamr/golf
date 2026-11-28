@@ -160,7 +160,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   const path = (await svg.locator(".chart-line").getAttribute("d"))!;
   const stops = path.slice(1).split("C").map((segment) => Number(segment.split(" ").at(-1)!.split(",")[0]));
   expect((stops[1] - stops[0]) / (stops[2] - stops[1])).toBeCloseTo(17 / 16, 6);
-  for (const [range, stroke] of [["5R", positive], ["20R", negative], ["1Y", positive], ["All", positive]]) {
+  for (const [range, stroke] of [["5 rounds", positive], ["20 rounds", negative], ["1 year", positive], ["All", positive]]) {
     await button(page, range).click();
     await expect(svg.locator(".chart-line")).toHaveCSS("stroke", stroke);
   }
@@ -184,7 +184,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await button(page, /^Fairways /).click();
   await expect(button(page, /^Fairways /)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Fairways hit", exact: true })).toBeVisible();
-  await button(page, "5R").click();
+  await button(page, "5 rounds").click();
   const idleStroke = await svg.locator(".chart-line").evaluate((line) => getComputedStyle(line).stroke);
   await chart.press("End");
   await expect(chart).toHaveAttribute("aria-valuenow", "4");
@@ -261,7 +261,7 @@ test("Game compares equivalent scoring windows and keeps tile values on one line
   await expect(page.locator(".chart-line")).not.toHaveAttribute("d", smoothedPath!);
   await button(page, "5-round trend").click();
   await expect(page.getByText("Last 5: −18.0 vs previous 5")).toBeVisible();
-  await button(page, "5R").click();
+  await button(page, "5 rounds").click();
   await expect(page.getByText("Avg. to par per 18 · 5 rounds")).toBeVisible();
   await expect(page.getByText("−18.0 vs previous 5", { exact: true })).toHaveAttribute("data-direction", "better");
   await button(page, "Raw rounds").click();
@@ -273,7 +273,7 @@ test("Game compares equivalent scoring windows and keeps tile values on one line
     await expect(value).toHaveCSS("white-space", "nowrap");
     expect(await value.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   }
-  await button(page, "20R").click();
+  await button(page, "20 rounds").click();
   await expect(page.locator(".pin-delta")).toHaveCount(0);
 });
 
@@ -288,7 +288,7 @@ test("keeps Game filters when returning from a source scorecard", async ({ page 
   await expect(page.getByText("Imported 1 rounds; skipped 0 duplicates.")).toBeVisible();
   await page.getByRole("link", { name: "Game", exact: true }).click();
   const metric = page.getByRole("button", { name: /^Putts/ });
-  const range = page.getByRole("button", { name: "5R", exact: true });
+  const range = page.getByRole("button", { name: "5 rounds", exact: true });
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const course = page.getByRole("combobox", { name: "Course", exact: true });
   await course.selectOption("filter links");
