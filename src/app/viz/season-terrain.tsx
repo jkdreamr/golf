@@ -46,15 +46,18 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
   const y = (scaled: number) => 4 + 90 * (high - scaled) / (high - low);
   const supports = trend.flatMap(({ value }, i): [number, number][] => value === null ? [] : [[x(i), y(value * displayScale)]]);
   const ridge = puttingCurve(supports);
-  const months: { x: number; date: string }[] = [];
+  const months: { x: number; date: string; showYear: boolean }[] = [];
   const first = new Date(dates[0]), last = new Date(dates.at(-1)!);
   const count = (last.getUTCFullYear() - first.getUTCFullYear()) * 12 + last.getUTCMonth() - first.getUTCMonth();
   if (hasDates && count > 0) {
     const step = [1, 2, 3, 6, 12].find((step) => count / step <= 5) ?? Math.ceil(count / 60) * 12;
+    let year: number | undefined;
     for (let month = 1; month <= count; month += step) {
       const time = Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + month, 1);
       const offset = (time - dates[0]) / (dates.at(-1)! - dates[0]);
-      if (offset <= 1) months.push({ x: 3 + offset * 94, date: new Date(time).toISOString() });
+      const date = new Date(time), currentYear = date.getUTCFullYear();
+      if (offset <= 1) months.push({ x: 3 + offset * 94, date: date.toISOString(), showYear: currentYear !== year });
+      year = currentYear;
     }
   }
   const axisLabel = (tick: number) => unit === "percent" ? formatPercent(tick) : label(tick / displayScale, Number.isInteger(tick) ? 0 : 1);
@@ -79,8 +82,8 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
             <path className="viz-terrain-point" data-current="true" d={`M${x(index)},${y(active.value * displayScale)}h.001`} />
           </svg>
         </div>
-        <div className="viz-terrain-dates" aria-hidden="true">{months.map(({ x, date }) =>
-          <span key={date} style={{ left: `${x}%` }}>{formatDate(date, { month: "short", timeZone: "UTC" })}</span>)}</div>
+        <div className="viz-terrain-dates" aria-hidden="true">{months.map(({ x, date, showYear }) =>
+          <span key={date} style={{ left: `${x}%` }}>{formatDate(date, { month: "short", year: showYear ? "2-digit" : undefined, timeZone: "UTC" })}</span>)}</div>
       </div>
       <aside className="viz-terrain-panel" aria-label="Terrain detail">
         <h2>{heading}</h2>
