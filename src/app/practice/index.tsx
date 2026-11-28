@@ -121,7 +121,7 @@ export function PracticePage({ resumeId, onResumeExit }: { resumeId?: string; on
       <div className="pin-group">{unfinished.map((session) => {
         const routine = sessionRoutine(session);
         const plan = routine ? sessionPlan(routine, session) : null;
-        return canResume(session) ? <button key={session.id} type="button" className="pin-row ps-resume" onClick={() => setRunning(session)} aria-label={`Resume ${session.routineName}`}>
+        return canResume(session) ? <button key={session.id} type="button" className="pin-row ps-resume" onClick={() => setRunning(session)}>
           <span className="pin-row__copy"><strong>{session.routineName}</strong><small>{plan ? `${plan.recorded} of ${plan.planned} attempts · started ${shortDate(session.startedAt)}` : ""}</small></span>
           <span className="ps-resume__go">Resume</span>
         </button> : <div key={session.id} className="pin-row">
@@ -136,7 +136,7 @@ export function PracticePage({ resumeId, onResumeExit }: { resumeId?: string; on
         const last = lastUsed.get(routine.id);
         const favorite = favorites.includes(routine.id);
         return <div role="listitem" key={routine.id} className="ps-routine" data-selected={wide && selectedRoutine?.id === routine.id || undefined}>
-          <button type="button" className="pin-row" onClick={() => select({ kind: "routine", id: routine.id })} aria-label={routine.name}>
+          <button type="button" className="pin-row" onClick={() => select({ kind: "routine", id: routine.id })}>
             <span className="pin-row__copy"><strong>{routine.name}</strong><small>{routineSummary(routine)}</small></span>
             {last && <small className="ps-when">{shortDate(last.startedAt)}</small>}
           </button>

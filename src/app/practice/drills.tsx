@@ -222,9 +222,8 @@ function WedgeMatrix({ progress, set, busy, previous, onSelectSet, record }: Pan
         const key = `${club}|${swing}`;
         const item = cellFor(key);
         const setItem = progress.sets.find((s) => s.key === key)!;
-        return <td key={key}><button type="button" aria-pressed={set.key === key} data-done={setItem.done || undefined}
-          aria-label={`${club} ${swing}: ${item?.n ? `average ${fmt(item.mean)} yards from ${item.n}` : "no shots"}`} onClick={() => onSelectSet(key)}>
-          <strong>{fmt(item?.mean ?? null)}</strong><small>{setItem.attempts.length}/{setItem.reps}</small>
+        return <td key={key}><button type="button" aria-pressed={set.key === key} data-done={setItem.done || undefined} onClick={() => onSelectSet(key)}>
+          <span className="sr-only">{club} {swing}, average </span><strong>{fmt(item?.mean ?? null)}</strong><span className="sr-only"> yards, shots </span><small>{setItem.attempts.length}/{setItem.reps}</small>
         </button></td>;
       })}</tr>)}</tbody>
     </table>

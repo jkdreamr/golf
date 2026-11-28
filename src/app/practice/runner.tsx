@@ -119,7 +119,10 @@ export function PracticeRunner({ session, routine, sessions, onSessionChange, on
 
   const index = current ? plan.drills.indexOf(current) : -1;
   const stage = useRef<HTMLElement>(null);
-  useEffect(() => { const id = requestAnimationFrame(() => stage.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(id); }, []);
+  useEffect(() => {
+    const id = setTimeout(() => { if (!stage.current?.contains(document.activeElement)) stage.current?.focus({ preventScroll: true }); }, 30);
+    return () => clearTimeout(id);
+  }, []);
   return <Fullscreen label={finished ? "Practice complete" : routine.name} className="ps-runner" onClose={finished ? () => void done(false) : onPause}>
     <RunnerKeys onUndo={() => void undo()} enabled={!busy && sheet === null} />
     <div className="ps-runner__frame" data-finished={finished || undefined}>
@@ -133,9 +136,8 @@ export function PracticeRunner({ session, routine, sessions, onSessionChange, on
       </header>
       {plan.drills.length > 1 && <nav className="ps-strip" aria-label="Drills">
         {plan.drills.map((item, i) => <button type="button" key={item.drill.id} aria-current={!finished && item === current ? "step" : undefined}
-          data-state={item.done ? "done" : item.skipped ? "skipped" : undefined} onClick={() => void jump(item.drill.id)}
-          aria-label={`${drillTitle(item.drill)}: ${item.attempts.length} of ${item.planned}${item.skipped ? ", skipped" : ""}`}>
-          <span>{i + 1}. {drillTitle(item.drill)}</span>
+          data-state={item.done ? "done" : item.skipped ? "skipped" : undefined} onClick={() => void jump(item.drill.id)}>
+          <span>{i + 1}. {drillTitle(item.drill)}<span className="sr-only">, {item.attempts.length} of {item.planned}{item.skipped ? ", skipped" : ""}</span></span>
           <i aria-hidden="true"><b style={{ transform: `scaleX(${Math.min(1, item.attempts.length / Math.max(1, item.planned))})` }} /></i>
         </button>)}
       </nav>}
@@ -239,8 +241,8 @@ export function AttemptLog({ session, routine, onChange, onClose }: { session: P
       <ol className="pin-group">{group.attempts.map((attempt, i) => <li key={attempt.id}>
         {editing === attempt.id ? <AttemptEditor attempt={attempt} onSave={(patch) => void apply(updatePracticeAttempt(session.id, attempt.id, patch))}
           onDelete={() => void apply(removePracticeAttempt(session.id, attempt.id))} onCancel={() => setEditing(null)} />
-          : <button type="button" className="pin-row" onClick={() => setEditing(attempt.id)} aria-label={`Edit attempt ${i + 1}: ${describeAttempt(attempt)}`}>
-            <span className="ps-log__n">{i + 1}</span><span className="pin-row__copy">{describeAttempt(attempt)}</span>
+          : <button type="button" className="pin-row" onClick={() => setEditing(attempt.id)}>
+            <span className="ps-log__n"><span className="sr-only">Edit attempt </span>{i + 1}</span><span className="pin-row__copy">{describeAttempt(attempt)}</span>
             <i className="ps-log__mark" data-result={attempt.made === true ? "made" : attempt.made === false ? "missed" : "logged"} aria-hidden="true" />
           </button>}
       </li>)}</ol>
