@@ -138,13 +138,16 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
     const toPar = (round: (typeof rounds)[number]) => round.holes.reduce((sum, { score, par }) => sum + score! - par!, 0) / round.holeCount;
     return strokeForChange(toPar(rounds.at(-1)!) - toPar(rounds[0]));
   };
+  const chapters = page.getByRole("navigation", { name: "Landing chapters" });
+  await chapters.getByRole("link", { name: "Trends" }).click();
   const preview = page.getByRole("region", { name: "Interactive Game preview" });
   const { average } = scoringTrend;
   await expect(preview.locator(".chart-line")).toHaveCSS("stroke", strokeForChange(average.at(-1)! - average[0]));
+  await page.locator(".yardage-nav").getByRole("link", { name: "Pin." }).click();
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });
   await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 3");
-  const signature = page.getByRole("region", { name: "Round Signature preview" }).locator("path").first();
+  const signature = page.locator(".yardage-signature path").first();
   const originalSignature = await signature.getAttribute("d");
   expect(originalSignature).toBeTruthy();
   await instrument.getByRole("button", { name: "Increase strokes" }).click();
@@ -152,8 +155,10 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await instrument.getByRole("button", { name: "Next hole" }).click();
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
   const beforeEdit = await signature.getAttribute("d");
+  await chapters.getByRole("link", { name: "Scorecard" }).click();
   await page.getByRole("button", { name: "Add one stroke" }).click();
   await expect(signature).not.toHaveAttribute("d", beforeEdit!);
+  await chapters.getByRole("link", { name: "Practice" }).click();
   const focus = page.getByRole("region", { name: "Interactive Focus preview" });
   await focus.getByRole("button", { name: "Generate practice session" }).click();
   await expect(focus.getByRole("heading", { name: "Up & down challenge" })).toBeFocused();
@@ -161,6 +166,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(focus.getByRole("status")).toContainText("Attempt 2 of 10 · 1 save");
   await focus.getByRole("button", { name: "Reset demo" }).click();
   await expect(focus.getByRole("button", { name: "Generate practice session" })).toBeVisible();
+  await page.locator(".yardage-nav").getByRole("link", { name: "Pin." }).click();
   await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(page.getByText(new RegExp(`^Avg\\. (to par|strokes) per 18 · ${DEMO_ROUNDS.length} rounds$`))).toBeVisible();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(DEMO_ROUNDS.length);
@@ -265,17 +271,11 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
 test("the landing keeps Open app reachable after the mobile hero", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const dock = page.locator(".yardage-dock").getByRole("link", { name: "Open app" });
-  await expect(dock).toHaveCount(0);
-  await page.locator("#chapter-trends").evaluate((scene) => {
-    const frame = scene.firstElementChild!;
-    window.scrollTo({
-      top: window.scrollY + scene.getBoundingClientRect().top + (scene.clientHeight - frame.clientHeight) / 2,
-      behavior: "instant"
-    });
-  });
-  await expect(dock).toBeInViewport();
-  await dock.click();
+  const open = page.locator(".yardage-nav").getByRole("link", { name: "Open app" });
+  await expect(open).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Landing chapters" }).getByRole("link", { name: "Trends" }).click();
+  await expect(open).toBeInViewport();
+  await open.click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 });
 
