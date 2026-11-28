@@ -16,8 +16,9 @@ export function Courses({ onRecord }: { onRecord: () => void }) {
     {courses === undefined ? <Skeleton label="Loading courses" /> : courses.length ? <InsetGroup label="Saved courses">
       {courses.map((item) => <div className="pin-row" key={item.id}><span className="pin-row__copy"><strong>{item.name}</strong>
         <small>{[item.location, ...item.tees.map((tee) => tee.name)].filter(Boolean).join(" · ") || "No tees saved"}</small></span></div>)}
-    </InsetGroup> : <EmptyState title="No saved courses" action={<Button onClick={onRecord}>Record a round</Button>}>Courses are saved when you start a round.</EmptyState>}
-    {layout && <section className="viz-instrument" aria-label="Course memory">
+    </InsetGroup> : !layout && <EmptyState title="No saved courses" action={<Button onClick={onRecord}>Record a round</Button>}>Courses are saved when you start a round.</EmptyState>}
+    {layout && <section className="viz-instrument" aria-labelledby="courses-memory">
+      <header><h2 id="courses-memory">Course memory</h2><p>{layout.roundCount} completed rounds on this layout</p></header>
       <Selector label="Course layout" value={layout.key} onChange={setLayout} options={layouts.map(({ key, record }) =>
         [key, `${record.courseName} · ${record.teeName} · ${record.holeCount} holes`])} />
       <CourseMemory key={layout.key} layout={layout} />

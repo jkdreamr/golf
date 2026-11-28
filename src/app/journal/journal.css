@@ -1,3 +1,4 @@
+.journal-workspace > .segmented-control .segment { min-height: 44px; }
 .journal-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .journal-heading .button { min-height: 44px; }
 .journal-workspace .pin-journal-filters { grid-template-columns: minmax(0,1fr) auto; gap: var(--space-2); }
