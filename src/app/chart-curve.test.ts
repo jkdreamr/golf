@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { monotoneCurve, trendDirection } from "./chart-curve";
+import { datePositions, monotoneCurve, trendDirection } from "./chart-curve";
+
+describe("datePositions", () => {
+  it("gives tied rounds distinct positions without moving unrelated dates", () => {
+    const positions = datePositions([0, 0, 20, 60, 60, 60, 80, 100, 100]);
+    [0, .05, .2, .55, .6, .65, .8, .95, 1].forEach((position, index) => {
+      expect(positions[index]).toBeCloseTo(position, 10);
+    });
+    expect(datePositions([20, 20, 20])).toEqual([0, .5, 1]);
+    expect(datePositions([20])).toEqual([.5]);
+    expect(datePositions([])).toEqual([]);
+  });
+});
 
 describe("monotoneCurve", () => {
   it("hits every recorded reading and does not overshoot between readings", () => {

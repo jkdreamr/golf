@@ -5,7 +5,7 @@ import { getScoreToPar, summarizePerformance } from "../stats/engine";
 import { hidesUnfinishedTournamentStats } from "./round-privacy";
 import { db } from "../data/database";
 import { Dialog, EmptyState, ListRow, SignedScore, formatDate, formatNumber, formatPercent } from "./common";
-import { monotoneCurve, trendDirection } from "./chart-curve";
+import { datePositions, monotoneCurve, trendDirection } from "./chart-curve";
 
 type MetricId = "scoring" | "fir" | "gir" | "scrambling" | "putts" | "penalties" | string;
 type RangeId = "5r" | "20r" | "1y" | "all";
@@ -132,9 +132,7 @@ function Graph({
   const high = maxValue + spread * 0.18;
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
-  const dates = points.map((point) => Date.parse(point.round.startedAt));
-  const span = dates.at(-1)! - dates[0];
-  const positions = dates.map((date) => span ? (date - dates[0]) / span : .5);
+  const positions = datePositions(points.map((point) => Date.parse(point.round.startedAt)));
   const x = (relative: number) => padding.left + relative * plotWidth;
   function relativeAt(index: number) {
     const left = Math.floor(index);

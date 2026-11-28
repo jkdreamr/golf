@@ -1,3 +1,26 @@
+export function datePositions(dates: number[]) {
+  if (dates.length < 2) return dates.map(() => .5);
+  const first = dates[0], last = dates[dates.length - 1];
+  const span = last - first;
+  if (span === 0) return dates.map((_, index) => index / (dates.length - 1));
+  const positions = dates.map(date => (date - first) / span);
+  for (let start = 0; start < dates.length;) {
+    let end = start + 1;
+    while (dates[end] === dates[start]) end++;
+    if (end - start > 1) {
+      const center = positions[start];
+      const before = start === 0 ? Infinity : (dates[start] - dates[start - 1]) / span;
+      const after = end === dates.length ? Infinity : (dates[end] - dates[start]) / span;
+      const offset = Math.min(before, after) / 4;
+      const left = start === 0 ? center : center - offset;
+      const right = end === dates.length ? center : center + offset;
+      for (let i = start; i < end; i++) positions[i] = left + (right - left) * (i - start) / (end - start - 1);
+    }
+    start = end;
+  }
+  return positions;
+}
+
 export function monotoneCurve(values: number[], positions = values.map((_, index) => index)) {
   const widths = positions.slice(1).map((position, index) => position - positions[index]);
   const slopes = widths.map((width, index) => width === 0 ? 0 : (values[index + 1] - values[index]) / width);
