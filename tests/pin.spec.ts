@@ -387,46 +387,51 @@ test("adding a tee starts with a blank course card", async ({ page }) => {
 const drills = [
   ["Putting ladder", "Made"],
   ["Lag putting", "Inside 3 ft"],
-  ["Up & down challenge", "Made"],
-  ["Wedge distance matrix", "Save Carry", /Measured Carry/],
-  ["Random approach challenge", "Made"],
-  ["Club gapping", "Save Measurement", /Carry.*yd/]
+  ["Up & down challenge", "Up and down"],
+  ["Wedge distance matrix", "7"],
+  ["Random approach challenge", "Hit"],
+  ["Club gapping", "7"]
 ] as const;
+
+async function openRoutine(page: Page, name: string) {
+  await page.goto("/#home");
+  await page.goto("/#practice");
+  await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: /^Start/ }).click();
+}
 
 test("all six practice drills record and undo a result", async ({ page }) => {
   await page.goto("/#practice");
-  await expect(page.getByText("Practice instrument", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Six ways to work", { exact: true })).toHaveCount(0);
-  await expect(page.locator(".routine-row__mark, .routine-row__content .eyebrow")).toHaveCount(0);
-  for (const [routine, action, input] of drills) {
-    await button(page, new RegExp("^" + routine)).click();
+  await expect(page.locator(".eyebrow")).toHaveCount(0);
+  for (const [routine, action] of drills) {
+    await openRoutine(page, routine);
     const dialog = page.getByRole("dialog", { name: routine });
     expect(await dialog.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
-    if (routine === "Lag putting") {
-      await expect(dialog.getByText("Target: 3 ft from the cup")).toBeVisible();
-      await expect(button(page, "Outside")).toBeVisible();
-    }
-    if (input) await page.getByRole("spinbutton", { name: input }).fill("70");
+    if (routine === "Lag putting") await expect(dialog.getByText("Holed or inside 3 ft").first()).toBeVisible();
     await button(page, action).click();
-    await expect(page.locator(".pin-attempt-dots [data-result]")).toHaveCount(1);
-    await button(page, "Undo").click();
-    await expect(page.locator(".pin-attempt-dots [data-result]")).toHaveCount(0);
-    await expect(button(page, "Undo")).toBeDisabled();
-    await button(page, "Finish Session").click();
+    if (action === "7") {
+      await button(page, "0").click();
+      await button(page, routine === "Club gapping" ? "Next" : "Save").click();
+      if (routine === "Club gapping") await button(page, "Save without total").click();
+    }
+    const undo = button(page, /^Undo/);
+    await expect(undo).toBeEnabled();
+    await undo.click();
+    await expect(undo).toBeDisabled();
+    await button(page, "Finish").click();
     await button(page, "Done").click();
   }
 });
 
 test("can undo the attempt that automatically completes a drill", async ({ page }) => {
-  await page.goto("/#practice");
-  await button(page, /^Up & down challenge/).click();
-  const made = button(page, "Made");
-  for (let i = 0; i < 10; i++) await made.click();
+  await openRoutine(page, "Up & down challenge");
+  const saved = button(page, "Up and down");
+  for (let i = 0; i < 10; i++) await saved.click();
   await expect(page.getByRole("dialog", { name: "Practice complete" })).toBeVisible();
   await button(page, "Undo last attempt").click();
-  await expect(page.getByRole("status").filter({ hasText: "9 attempts" })).toHaveCount(1);
-  await button(page, "Missed").click();
-  await expect(page.getByText("90%", { exact: true })).toBeVisible();
+  await expect(page.getByText("Attempt 10 of 10")).toBeVisible();
+  await button(page, "Not saved").click();
+  await expect(page.getByText(/saved · 90%/)).toBeVisible();
   await button(page, "Done").click();
 });
 
