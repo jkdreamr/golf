@@ -42,6 +42,8 @@
 .v3-hole-strip button:is([data-score="bogey"],[data-score="double"]) span { background: var(--negative); }
 .v3-hole-strip button[aria-current="step"] span { outline: 1px solid var(--accent); outline-offset: 3px; }
 .v3-instrument__main { display: grid; align-content: center; min-height: 0; touch-action: pan-y; }
+.v3-fullscreen--record .v3-instrument__main { grid-template-rows: minmax(0, 1fr) auto minmax(0, 2fr); }
+.v3-fullscreen--record .v3-hole-body { grid-row: 2; }
 .v3-hole-body { display: grid; gap: clamp(12px, 2.6dvh, 24px); animation: v3-hole-in 180ms var(--ease-out) both; }
 .v3-hole-body[data-direction="previous"] { --hole-slide: -19px; }
 @keyframes v3-hole-in { from { transform: translateX(var(--hole-slide, 19px)); opacity: .55; } to { transform: translateX(0); opacity: 1; } }
@@ -90,6 +92,7 @@
 .v3-game .chart__reading strong, .v3-landing .chart__reading strong { font-size: 64px; line-height: 1; letter-spacing: -.075em; animation: v3-number 160ms var(--ease-out) both; }
 @keyframes v3-number { from { opacity: .55; transform: translateY(3px); } }
 .v3-game .chart-point { stroke-width: 0; }
+.chart-line { stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
 .v3-game :is(.chart-line, .chart-average), .v3-landing :is(.chart-line, .chart-average) { vector-effect: non-scaling-stroke; }
 .v3-game .chart-average, .v3-landing .chart-average { opacity: .42; }
 .v3-delta[data-direction="better"] { color: var(--positive); }
@@ -97,8 +100,9 @@
 .v3-game .range-select { display: grid; grid-template-columns: repeat(4,1fr); padding: 4px; border-radius: 12px; margin-inline: 0; }
 .v3-game .range-select button { min-height: 42px; border: 0; }
 .v3-trend { min-width: 0; }
-.v3-game .performance-summary { display: grid; gap: 6px; grid-template-columns: repeat(2,minmax(0,1fr)); }
-.v3-game .metric-summary { border: 0; background: var(--tint); }
+.v3-game .performance-summary { display: grid; gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 0; border: 0; }
+.v3-game .metric-summary { border: 0; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.v3-game .metric-summary strong { white-space: nowrap; font-size: clamp(1.6rem, 3vw, 2.25rem); font-variant-numeric: tabular-nums; }
 .v3-game .metric-summary[aria-pressed="true"] { color: var(--accent-strong); background: var(--accent-soft); }
 .v3-chart-empty { display: grid; gap: 8px; min-height: 220px; align-content: center; }
 .v3-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; background: var(--tint); color: var(--ink-secondary); }
@@ -144,11 +148,10 @@
 @media (min-width: 721px) {
   .v3-app { grid-template-columns: 220px minmax(0,1fr); }
   .v3-app .site-header__inner { min-height: 100dvh; }
-  .v3-game .performance-summary { grid-template-columns: repeat(4,minmax(0,1fr)); }
-  .v3-game .metric-summary { min-width: 0; padding: 12px 8px; overflow-wrap: anywhere; }
+  .v3-game .performance-chart { height: 320px; }
 }
 @media (min-width: 1080px) {
-  .v3-analytics { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); }
+  .v3-analytics { grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 28px; align-items: start; }
 }
 @media (max-width: 1080px) {
   .v3-app .demo-workspace { grid-template-columns: minmax(0,1fr); }

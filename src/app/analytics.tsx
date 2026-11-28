@@ -8,6 +8,7 @@ import { Dialog, EmptyState, ListRow, SignedScore, formatDate, formatNumber, for
 
 type MetricId = "scoring" | "fir" | "gir" | "scrambling" | "putts" | "penalties" | string;
 type RangeId = "5r" | "20r" | "1y" | "all";
+const yearInMs = 365 * 24 * 60 * 60 * 1000;
 
 interface MetricOption {
   id: MetricId;
@@ -83,7 +84,8 @@ function Graph({
   target,
   displayScale = 1,
   heading = "Scoring",
-  reading,
+  basis,
+  comparison,
   aggregate,
   toPar = false,
   activeIndex,
@@ -94,7 +96,8 @@ function Graph({
   target: number | null;
   displayScale?: number;
   heading?: string;
-  reading?: React.ReactNode;
+  basis?: string;
+  comparison?: React.ReactNode;
   aggregate?: number | null;
   toPar?: boolean;
   activeIndex: number;
@@ -138,7 +141,11 @@ function Graph({
     <div className={points.length === 1 ? "chart-wrap chart-wrap--single" : "chart-wrap"}>
       <div className="chart__reading" aria-live="polite">
         <h2>{heading}</h2><strong key={heading + shown}>{shown}</strong>
-        <span>{aggregate === undefined && active ? `Single Round: ${pointDate(active)}, ${active.round.courseName}` : `${points.length} ${points.length === 1 ? "round" : "rounds"}`}</span>{reading}
+        <span>{[
+          basis,
+          aggregate === undefined && active ? `Single Round: ${pointDate(active)}, ${active.round.courseName}` : `${points.length} ${points.length === 1 ? "round" : "rounds"}`
+        ].filter(Boolean).join(" · ")}</span>
+        {aggregate !== undefined && comparison}
       </div>
       <div className="chart-control" tabIndex={0} role="slider" aria-label="Select Round on Chart"
         aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={activeIndex}
@@ -167,16 +174,10 @@ function Graph({
         {target !== null && <line x1={padding.left} x2={width - padding.right} y1={y(target)} y2={y(target)} className="chart-target" />}
         <path d={averagePath} className="chart-average" />
         <path d={path} className="chart-line" />
-        {active && <line x1={x(activeIndex)} x2={x(activeIndex)} y1={padding.top} y2={height - padding.bottom} className="chart-crosshair" />}
-        {points.map((point, index) => (
-          <circle
-            key={point.round.id}
-            cx={x(index)}
-            cy={y(point.value)}
-            r={index === activeIndex ? 6 : 3.5}
-            className={index === activeIndex ? "chart-point chart-point--active" : "chart-point"}
-          />
-        ))}
+        {active && <>
+          <line x1={x(activeIndex)} x2={x(activeIndex)} y1={padding.top} y2={height - padding.bottom} className="chart-crosshair" />
+          <circle cx={x(activeIndex)} cy={y(active.value)} r={6} className="chart-point chart-point--active" />
+        </>}
       </svg>
       </div>
     </div>
@@ -188,7 +189,7 @@ export function SampleChart({ rounds }: { rounds: Round[] }) {
   const toPar = scoringToPar(rounds);
   const points = rounds.map((round) => ({ round, ...scoringPoint(round, toPar) }))
     .filter((point): point is ChartPoint => point.value !== null);
-  return <Graph points={points} unit="number" target={null} displayScale={18} toPar={toPar} aggregate={index === null ? weightedAverage(points) : undefined} reading={<small>{toPar ? "To par per 18" : "Strokes per 18"}</small>} activeIndex={Math.min(index ?? points.length - 1, points.length - 1)} onActiveIndexChange={setIndex} />;
+  return <Graph points={points} unit="number" target={null} displayScale={18} toPar={toPar} aggregate={index === null ? weightedAverage(points) : undefined} basis={toPar ? "To par per 18" : "Strokes per 18"} activeIndex={Math.min(index ?? points.length - 1, points.length - 1)} onActiveIndexChange={setIndex} />;
 }
 
 export function PerformanceExplorer({
@@ -213,10 +214,15 @@ export function PerformanceExplorer({
   const [goalInput, setGoalInput] = useState("");
   const unit = options.find((option) => option.id === metric)?.unit ?? "number";
   const goal = typeof storedGoal?.value === "number" ? storedGoal.value : null;
-  const now = isDemo ? new Date(rounds.at(-1)?.startedAt ?? 0).getTime() : Date.now();
-  const cutoff = range === "1y" ? now - 365 * 24 * 60 * 60 * 1000 : 0;
   const ordered = [...rounds].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
-  const ranged = range === "5r" ? ordered.slice(-5) : range === "20r" ? ordered.slice(-20) : ordered.filter((round) => new Date(round.startedAt).getTime() >= cutoff);
+  const now = isDemo ? new Date(ordered.at(-1)?.startedAt ?? 0).getTime() : Date.now();
+  const cutoff = now - yearInMs;
+  const inPeriod = (start: number, end: number) => ordered.filter((round) => {
+    const date = new Date(round.startedAt).getTime();
+    return date >= start && date < end;
+  });
+  const windowSize = range === "20r" ? 20 : 5;
+  const ranged = range === "all" ? ordered : range === "1y" ? inPeriod(cutoff, Infinity) : ordered.slice(-windowSize);
   const toPar = metric === "scoring" && goal === null && scoringToPar(ordered);
   const pointsFor = (items: Round[]) => items.map((round) => ({ round, ...(metric === "scoring" ? scoringPoint(round, toPar) : valueForRound(round, metric)) })).filter((point): point is ChartPoint => point.value !== null);
   const chartPoints = pointsFor(ranged);
@@ -225,15 +231,14 @@ export function PerformanceExplorer({
   const safeIndex = Math.min(activeIndex ?? chartPoints.length - 1, Math.max(0, chartPoints.length - 1));
   const summary = summarizePerformance(ranged);
   function changeMetric(next: string) { setMetric(next); setActiveIndex(null); setGoalInput(""); setSheet(""); }
-  const comparison = pointsFor(ordered);
-  const recentAverage = weightedAverage(comparison.slice(-5));
-  const previous = comparison.slice(-10, -5);
-  const previousAverage = weightedAverage(previous);
+  const previous = range === "1y" ? inPeriod(cutoff - yearInMs, cutoff) : ordered.length >= 2 * windowSize ? ordered.slice(-2 * windowSize, -windowSize) : [];
+  const recentAverage = weightedAverage(range === "all" ? pointsFor(ordered.slice(-windowSize)) : chartPoints);
+  const previousAverage = weightedAverage(pointsFor(previous));
   const scale = metric === "scoring" ? 18 : 1;
   const delta = recentAverage === null || previousAverage === null ? null : (recentAverage - previousAverage) * (unit === "percent" ? 100 : scale);
   const lowerIsBetter = ["scoring", "putts", "penalties"].includes(metric);
   const higherIsBetter = ["fir", "gir", "scrambling"].includes(metric);
-  const deltaReading = delta === null ? null : <small className="v3-delta" data-direction={delta === 0 || !(lowerIsBetter || higherIsBetter) ? undefined : lowerIsBetter === (delta < 0) ? "better" : "worse"}>{delta < 0 ? "−" : delta > 0 ? "+" : ""}{Math.abs(delta).toFixed(1)}{unit === "percent" ? " pp" : ""} vs previous {previous.length}</small>;
+  const deltaReading = delta === null ? null : <small className="v3-delta" data-direction={delta === 0 || !(lowerIsBetter || higherIsBetter) ? undefined : lowerIsBetter === (delta < 0) ? "better" : "worse"}>{range === "all" && "Last 5: "}{delta < 0 ? "−" : delta > 0 ? "+" : ""}{Math.abs(delta).toFixed(1)}{unit === "percent" ? " pp" : ""} vs previous {range === "1y" ? "year" : windowSize}</small>;
   const recentRound = ordered.at(-1);
   const title = options.find((option) => option.id === metric)?.label ?? "Scoring";
   const missCounts = ["left", "right", "short", "long", "other"].map((direction) => ({
@@ -273,7 +278,7 @@ export function PerformanceExplorer({
     {rounds.length === 0 ? <EmptyState title="Your first round starts here" action={<button className="button button--primary" onClick={onStartRound}>Record a Round</button>} /> : <>
     <section className="v3-analytics">
       <div className="v3-trend">
-        {chartPoints.length ? <Graph points={chartPoints} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} reading={metric === "scoring" ? <><small>{toPar ? "To par per 18" : "Strokes per 18"}</small>{deltaReading}</> : deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} /> : <div className="v3-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
+        {chartPoints.length ? <Graph points={chartPoints} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} /> : <div className="v3-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
         <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" className={range === id ? "is-active" : ""} aria-pressed={range === id} key={id} onClick={() => { setRange(id); setActiveIndex(null); }}>{label}</button>)}</div>
       </div>
       <div className="v3-game-side">
