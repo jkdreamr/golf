@@ -133,9 +133,23 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });
   await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 3");
+  const signature = page.getByRole("region", { name: "Round Signature preview" }).locator("path").first();
+  const originalSignature = await signature.getAttribute("d");
+  expect(originalSignature).toBeTruthy();
   await instrument.getByRole("button", { name: "Increase strokes" }).click();
+  await expect(signature).not.toHaveAttribute("d", originalSignature!);
   await instrument.getByRole("button", { name: "Next hole" }).click();
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
+  const beforeEdit = await signature.getAttribute("d");
+  await page.getByRole("button", { name: "Add one stroke" }).click();
+  await expect(signature).not.toHaveAttribute("d", beforeEdit!);
+  const focus = page.getByRole("region", { name: "Interactive Focus preview" });
+  await focus.getByRole("button", { name: "Generate practice session" }).click();
+  await expect(focus.getByRole("heading", { name: "Up & down challenge" })).toBeFocused();
+  await focus.getByRole("button", { name: "Saved par" }).click();
+  await expect(focus.getByRole("status")).toContainText("Attempt 2 of 10 · 1 save");
+  await focus.getByRole("button", { name: "Reset demo" }).click();
+  await expect(focus.getByRole("button", { name: "Generate practice session" })).toBeVisible();
   await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(page.getByText(/^(To par|Strokes) per 18 · 40 rounds$/)).toBeVisible();
   const chart = page.getByRole("slider", { name: "Select Round on Chart" });
@@ -213,6 +227,17 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(svg.locator(".chart-average")).toBeVisible();
   await page.getByRole("link", { name: "Journal" }).click();
   await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
+});
+
+test("the landing keeps Open app reachable after the mobile hero", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const dock = page.locator(".yardage-dock").getByRole("link", { name: "Open app" });
+  await expect(dock).toHaveCount(0);
+  await page.getByRole("heading", { name: "Find the trend." }).scrollIntoViewIfNeeded();
+  await expect(dock).toBeInViewport();
+  await dock.click();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 });
 
 test("Game compares equivalent scoring windows and keeps tile values on one line", async ({ page, colorScheme }) => {
@@ -556,7 +581,7 @@ test("main screens have no WCAG A/AA axe violations or page overflow", async ({ 
   await startRound(page, "Accessibility Course");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
   await finishEarly(page);
-  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Home"], ["", "Your golf journal."]]) {
+  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Home"], ["", "Track less. Understand more. Play better."]]) {
     await page.goto(route ? "/#" + route : "/");
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.locator("main select, main details, main textarea")).toHaveCount(0);

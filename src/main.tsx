@@ -7,13 +7,13 @@ import type { Round } from "./domain/types";
 import { usePracticeSessions, useRounds } from "./data/hooks";
 import { DEMO_ROUNDS, seedDemo } from "./data/demo";
 import { seedDefaults } from "./data/templates";
-import { applyHoleChanges } from "./data/rounds";
-import { defaultGameFilters, PerformanceExplorer, SampleChart } from "./app/game";
-import { Dialog, EmptyState, Icon, ListRow, PinMark } from "./app/common";
+import { defaultGameFilters, PerformanceExplorer } from "./app/game";
+import { Dialog, EmptyState, Icon, ListRow } from "./app/common";
 import { DataPage, InstallGuide, PrintableSheet } from "./app/home/settings";
 import { Journal } from "./app/journal";
+import { Landing } from "./app/landing";
 import { PracticePage } from "./app/practice";
-import { RoundInstrument, RoundRecorder, RoundSetupDialog } from "./app/play";
+import { RoundRecorder, RoundSetupDialog } from "./app/play";
 import { Courses } from "./app/play/courses";
 import { LivingScorecard } from "./app/ui/scorecard";
 import { Home } from "./app/home";
@@ -33,25 +33,6 @@ function DemoScorecard({ round = DEMO_ROUNDS.at(-1)! }: { round?: Round }) {
     <LivingScorecard round={round} selectedHole={hole} onSelectHole={setHole} metric={metric} onMetricChange={setMetric} compact />
     <div className="instrument-footer" aria-live="polite"><strong>Hole {selected.number}</strong><span>Par {selected.par ?? "—"}, {selected.score ?? "—"} strokes, {selected.putts ?? "—"} putts</span></div>
   </section>;
-}
-
-function Landing({ onPrint }: { onPrint: () => void }) {
-  const [round, setRound] = useState(() => ({ ...DEMO_ROUNDS.at(-1)!, holes: DEMO_ROUNDS.at(-1)!.holes.slice(0, 9) }));
-  const [index, setIndex] = useState(0);
-  return <main id="main" className="landing pin-landing" tabIndex={-1}>
-    <section className="pin-landing__hero">
-      <h1>Your golf journal.</h1>
-      <p>Record rounds on the course, build a practice habit, and see how your game changes.</p>
-      <div className="button-row"><a className="button button--primary" href="#home">Open Pin</a><a className="button button--secondary" href="#demo">Try the demo</a></div>
-    </section>
-    <div className="pin-landing__previews">
-      <section className="pin-landing__phone" aria-label="Interactive Record preview">
-        <RoundInstrument round={round} index={index} onSelect={setIndex} onNext={() => setIndex((index + 1) % round.holes.length)} onRecord={(change) => setRound((current) => ({ ...current, holes: current.holes.map((hole, i) => i === index ? applyHoleChanges(hole, change) : hole) }))} preview />
-      </section>
-      <section className="pin-landing__chart" aria-label="Interactive Game preview"><h2>Game</h2><SampleChart rounds={DEMO_ROUNDS} /></section>
-    </div>
-    <footer className="landing-footer"><span><PinMark size={21} /> Pin</span><button className="text-button" onClick={onPrint}>Print a stat sheet</button></footer>
-  </main>;
 }
 
 function App() {
@@ -166,7 +147,7 @@ function App() {
     {storageError && <p className="page-content form-error" role="alert">Pin could not open local storage. Check your browser settings and reload.</p>}
     {needsRefresh && !round && <aside className="pwa-notice"><span>A new version of Pin is ready.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
     {offlineReady && <div className="sr-only" role="status">Pin is ready to open offline.</div>}
-    {page === "landing" ? <><header className="site-header"><div className="site-header__inner"><a href="/" className="brand" aria-label="Pin landing"><span className="brand-mark"><PinMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a></div></header><Landing onPrint={onPrint} /></>
+    {page === "landing" ? <Landing onPrint={onPrint} onInstall={() => void install()} />
       : <Workspace page={page} standalone={standalone} rounds={active} sessions={isPersonal ? practiceSessions : undefined} inspector={round?.status === "complete" ? round : inspected} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <div className="pin-group">{["Home", "Game", "Practice", "Journal", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}
