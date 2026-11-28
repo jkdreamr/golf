@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 const reducedQuery = "(prefers-reduced-motion: reduce)";
 const finePointerQuery = "(hover: hover) and (pointer: fine)";
@@ -29,63 +29,6 @@ export function useFinePointer(): boolean {
 
 export function clamp01(value: number): number {
   return value <= 0 ? 0 : value >= 1 ? 1 : value;
-}
-
-/**
- * Tracks normalized scroll progress [0..1] for a container element.
- * Calls `onProgress` inside requestAnimationFrame without forcing React renders.
- */
-export function useScrollProgress(
-  ref: RefObject<HTMLElement | null>,
-  onProgress: (progress: number) => void,
-  options?: { pinned?: boolean; skipWhenReduced?: boolean }
-) {
-  const pinned = options?.pinned ?? false;
-  const skipWhenReduced = options?.skipWhenReduced ?? false;
-  const callbackRef = useRef(onProgress);
-  callbackRef.current = onProgress;
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const frame = pinned ? element.firstElementChild : null;
-    const reduced = matchMedia(reducedQuery);
-    let raf = 0;
-    let previous = -1;
-
-    function measure() {
-      raf = 0;
-      if (reduced.matches && skipWhenReduced) {
-        previous = -1;
-        return;
-      }
-      const rect = element!.getBoundingClientRect();
-      const travel = frame ? rect.height - frame.getBoundingClientRect().height : rect.height;
-      const progress = reduced.matches || travel < 1 ? 1 : clamp01(-rect.top / travel);
-      if (previous === progress) return;
-      previous = progress;
-      callbackRef.current(progress);
-    }
-
-    function schedule() {
-      if (!raf) raf = requestAnimationFrame(measure);
-    }
-
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule, { passive: true });
-    reduced.addEventListener("change", schedule);
-    const resize = new ResizeObserver(schedule);
-    resize.observe(element);
-    measure();
-
-    return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      reduced.removeEventListener("change", schedule);
-      resize.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [ref, pinned, skipWhenReduced]);
 }
 
 /**
@@ -159,7 +102,7 @@ export function useMagnetic<T extends HTMLElement>(strength = 0.22, maxOffset = 
   return ref;
 }
 
-/** Fine-pointer tilt for large preview objects. The hit area stays on the parent scene. */
+/** The glass and its current face share a tilt on fine pointers. */
 export function useGlassTilt() {
   const ref = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
@@ -174,14 +117,16 @@ export function useGlassTilt() {
     function schedule() {
       if (raf) return;
       raf = requestAnimationFrame(() => {
-        object!.style.transform = next;
+        if (next) object!.style.setProperty("--product-tilt", next);
+        else object!.style.removeProperty("--product-tilt");
         raf = 0;
       });
     }
 
     function onMove(event: PointerEvent) {
-      if (event.pointerType !== "mouse") return;
-      const bounds = object!.getBoundingClientRect();
+      const face = (event.target as Element).closest<HTMLElement>("[data-product]");
+      if (event.pointerType !== "mouse" || !face || object!.dataset.motion !== "scrub") return onLeave();
+      const bounds = face.getBoundingClientRect();
       const x = (clamp01((event.clientX - bounds.left) / bounds.width) - 0.5) * 4;
       const y = (clamp01((event.clientY - bounds.top) / bounds.height) - 0.5) * 4;
       next = `perspective(1200px) rotateX(${-y}deg) rotateY(${x}deg)`;
@@ -189,6 +134,7 @@ export function useGlassTilt() {
     }
 
     function onLeave() {
+      if (!next) return;
       next = "";
       schedule();
     }
@@ -197,7 +143,7 @@ export function useGlassTilt() {
     object.addEventListener("pointerleave", onLeave, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
-      object.style.transform = "";
+      object.style.removeProperty("--product-tilt");
       object.removeEventListener("pointermove", onMove);
       object.removeEventListener("pointerleave", onLeave);
     };
