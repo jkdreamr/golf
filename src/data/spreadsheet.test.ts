@@ -40,6 +40,14 @@ describe("spreadsheet import", () => {
     expect(await db.rounds.count()).toBe(1);
   });
 
+  it("skips a date-only reimport of a live round played on the same local day", async () => {
+    const [round] = previewImport({ headers, rows: [row] }, mapping).rounds;
+    const startedAt = new Date(2025, 2, 5, 23, 45).toISOString();
+    await db.rounds.add({ ...round, startedAt });
+    await expect(importRounds(previewImport({ headers, rows: [row] }, mapping).rounds)).resolves.toEqual({ added: 0, skipped: 1 });
+    expect(await db.rounds.count()).toBe(1);
+  });
+
   it("exports formula-like custom headers as CSV text", async () => {
     const customHeaders = [...headers, " =1+1"];
     const result = previewImport({ headers: customHeaders, rows: [[...row, "=2+2"]] }, defaultMapping(customHeaders));

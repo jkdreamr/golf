@@ -78,7 +78,7 @@ export function DataPage({ rounds, onPrint }: { rounds: Round[]; onPrint: () => 
       }} /></label>
       {sheet && preview && <>
         <div className="form-grid form-grid--two">{columnNames.map((name) => <label className="field" key={name}><span>{name}</span><select value={mapping[name]} onChange={(event) => setMapping({ ...mapping, [name]: Number(event.target.value) })}><option value={-1}>Not mapped</option>{sheet.headers.map((header, index) => <option key={index} value={index}>{header}</option>)}</select></label>)}</div>
-        <p>{preview.rounds.length} rounds from {sheet.rows.length} rows. Rounds matching an existing course, timestamp, tee, and length will be skipped.</p>
+        <p>{preview.rounds.length} rounds from {sheet.rows.length} rows. Duplicates are matched by Pin Round ID, or by course, local date, tee, and length without an ID.</p>
         {preview.rounds.length > 0 && <ul>{preview.rounds.slice(0, 5).map((round) => <li key={round.id}>{round.courseName} · {round.startedAt.slice(0, 10)} · {round.holes.filter((hole) => hole.played).length} holes</li>)}</ul>}
         {preview.errors.length > 0 && <ul className="form-error">{preview.errors.slice(0, 10).map((text) => <li key={text}>{text}</li>)}</ul>}
         <button className="button button--primary" disabled={busy || !preview.rounds.length || !!preview.errors.length} onClick={() => void run(async () => {

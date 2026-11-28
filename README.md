@@ -23,7 +23,7 @@ Use `npm run build && npm run preview` to try the production PWA on localhost. O
 
 ### Importing spreadsheets
 
-Use the first worksheet in an XLSX file or the header row of a CSV. Map **Course**, **Date**, **Hole**, and **Score**. Use one row per played hole and the same course, timestamp, tee, and round length for every row of a round. ISO dates without a time are interpreted in the device's local time zone. Leave unknown outcomes blank. Unmapped columns become custom fields. Invalid or repeated hole rows block import until corrected. Keep the **Pin Round ID** column when reimporting a Pin export; it distinguishes rounds with identical course, timestamp, tee, and length. For sheets without IDs, those four fields are used to skip duplicates.
+Use the first worksheet in an XLSX file or the header row of a CSV. Map **Course**, **Date**, **Hole**, and **Score**. Use one row per played hole and the same course, timestamp, tee, and round length for every row of a round. ISO dates without a time are interpreted in the device's local time zone. Leave unknown outcomes blank. Unmapped columns become custom fields. Invalid or repeated hole rows block import until corrected. Keep the **Pin Round ID** column when reimporting a Pin export; it distinguishes rounds with identical course, date, tee, and length. Without an ID, rounds are matched to saved records by course, local calendar date, tee, and length.
 
 CSV and XLSX are round-hole exports; use JSON for full fidelity, including practice, templates, notes, and settings.
 

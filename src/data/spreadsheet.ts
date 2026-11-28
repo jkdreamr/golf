@@ -33,8 +33,13 @@ function optionalInteger(cell: Cell, lower: number, upper: number): number | nul
   return value;
 }
 
-function roundKey(round: RoundMetadata): string {
-  return JSON.stringify([round.courseName.trim().toLowerCase(), round.startedAt, round.teeName.trim().toLowerCase(), round.holeCount]);
+function roundKey(round: RoundMetadata, when = round.startedAt): string {
+  return JSON.stringify([round.courseName.trim().toLowerCase(), when, round.teeName.trim().toLowerCase(), round.holeCount]);
+}
+
+function localRoundKey(round: RoundMetadata): string {
+  const date = new Date(round.startedAt);
+  return roundKey(round, `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`);
 }
 
 function importDate(raw: string): Date {
@@ -135,11 +140,11 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Importe
 export async function importRounds(rounds: ImportedRound[]): Promise<{ added: number; skipped: number }> {
   return db.transaction("rw", db.rounds, async () => {
     const stored = await db.rounds.toArray();
-    const keys = new Set(stored.map(roundKey));
+    const keys = new Set(stored.map(localRoundKey));
     const ids = new Set(stored.map((round) => round.id));
     const additions: Round[] = [];
     for (const { hasSpreadsheetId, ...round } of rounds) {
-      const key = roundKey(round);
+      const key = localRoundKey(round);
       if (ids.has(round.id) || (!hasSpreadsheetId && keys.has(key))) continue;
       keys.add(key);
       ids.add(round.id);
