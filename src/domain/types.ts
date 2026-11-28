@@ -140,6 +140,11 @@ export interface PracticeAttempt {
   createdAt: string;
 }
 
+export interface PracticeCursor {
+  drillId: string;
+  skipped: string[];
+}
+
 export interface PracticeSession {
   id: string;
   routineId: string | null;
@@ -150,6 +155,7 @@ export interface PracticeSession {
   routineSnapshot?: PracticeRoutine | null;
   routineSnapshotSource?: "recorded" | "legacy-inferred" | "unavailable";
   focus?: string | null;
+  cursor?: PracticeCursor | null;
   notes: string;
   createdAt: string;
   updatedAt: string;
