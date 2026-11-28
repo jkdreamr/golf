@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import "../src/app/home/home.e2e";
 
 test("opens the app, moves through history and inspects a source round", async ({ page }, info) => {
   test.skip(Boolean(info.project.metadata.standalone), "Standalone launch has its own workflow");
