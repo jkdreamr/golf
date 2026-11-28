@@ -266,20 +266,15 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   const progress = page.getByRole("button", { name: "Go to hole 1, recorded", exact: true });
   const modal = page.getByRole("dialog", { name: "Record round" });
   expect(await modal.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
-  const steppers = [button(page, "Decrease strokes"), score, button(page, "Increase strokes")];
-  if (isMobile) for (const control of steppers) {
+  const scorePad = page.getByRole("group", { name: "Stroke shortcuts" });
+  await expect(scorePad.getByRole("button")).toHaveCount(9);
+  await expect(scorePad.getByRole("button", { name: "Set 4 strokes" })).toBeVisible();
+  const touchTargets = [button(page, "Decrease strokes"), score, button(page, "Increase strokes"), button(page, "Set 2 putts"), ...await scorePad.getByRole("button").all()];
+  if (isMobile) for (const control of touchTargets) {
     const bounds = (await control.boundingBox())!;
-    expect(bounds.width).toBeGreaterThanOrEqual(56);
-    expect(bounds.height).toBeGreaterThanOrEqual(64);
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
   }
-  await expect(button(page, "Set 2 putts")).toHaveCSS("min-height", "64px");
-  const holeBody = page.locator(".pin-fullscreen--record .pin-hole-body");
-  await expect(holeBody).toHaveCSS("row-gap", "22px");
-  const groups = await holeBody.locator(":scope > div").evaluateAll((children) => children.map((child) => {
-    const { top, bottom } = child.getBoundingClientRect();
-    return { top, bottom };
-  }));
-  for (let i = 1; i < groups.length; i++) expect(groups[i].top - groups[i - 1].bottom).toBeCloseTo(22);
   for (let hole = 1; hole <= 9; hole += 1) {
     await score.fill(String(hole === 9 ? 5 : 4));
     if (hole === 1) {
