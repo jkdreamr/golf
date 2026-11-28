@@ -201,8 +201,10 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   const point = svg.locator("circle");
   const bounds = (await point.boundingBox())!;
   await chart.press("End");
+  await svg.evaluate((plot) => plot.scrollIntoView({ block: "center", behavior: "instant" }));
+  const plot = (await svg.boundingBox())!;
   const x = bounds.x + bounds.width / 2 + 6;
-  const y = bounds.y + bounds.height / 2;
+  const y = plot.y + plot.height / 2;
   const touch = isMobile && browserName === "chromium" ? await page.context().newCDPSession(page) : null;
   if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   else {
