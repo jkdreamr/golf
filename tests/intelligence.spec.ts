@@ -123,15 +123,18 @@ test("shows an evidence-only Focus rationale and weekly recap", async ({ page },
   await page.getByRole("button", { name: "Start focus" }).click();
   await page.getByRole("button", { name: "Why this focus" }).click();
   const why = page.getByRole("dialog", { name: "Focus rationale" });
-  await expect(why.getByText("Roll putts", { exact: false })).toBeVisible();
+  await expect(why.getByText("20 · 30 · 40 ft", { exact: false })).toBeVisible();
   await shot(page, info, "rationale");
   await why.getByRole("button", { name: "Why this practice" }).click();
-  await expect(page.getByRole("dialog", { name: "Practice rationale" }).getByText("Lag putting records", { exact: false })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Practice rationale" }).getByText("Measure distance left", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("button", { name: "Recap", exact: true }).click();
   const recap = page.getByRole("dialog", { name: "Recap" });
   await recap.getByRole("button", { name: "Prepare recap" }).click();
-  await expect(recap.getByText(/You completed 1 round and recorded 9 holes/)).toBeVisible();
+  const rounds = recap.getByRole("term").filter({ hasText: /^Rounds$/ });
+  await expect(rounds).toBeVisible();
+  await expect(rounds.locator("+ dd > span")).toHaveText("1");
+  await expect(rounds.locator("+ dd > small")).toHaveText("9 holes");
   await expect(recap.getByText("PRIVATE ROUND NOTE", { exact: false })).toHaveCount(0);
   await expect(recap.getByRole("button", { name: /^(Copy|Share) recap$/ })).toBeVisible();
   expect(providerRequests).toBe(0);
@@ -141,7 +144,7 @@ test("shows an evidence-only Focus rationale and weekly recap", async ({ page },
 test("hides AI tools and pauses connection tests during tournament recording", async ({ page }) => {
   await seed(page, "tournament");
   await page.goto("/#focus");
-  await expect(page.getByText("Focus pauses while a tournament round is being recorded.")).toBeVisible();
+  await expect(page.getByText("Focus paused during tournament play.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Quick note" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Recap" })).toHaveCount(0);
   await page.goto("/#settings");

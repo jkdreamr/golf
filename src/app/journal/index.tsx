@@ -101,7 +101,7 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
       <div className="journal-entries">{monthEntries.map((item) => <TimelineRow key={`${item.kind}:${item.id}`} item={item} onOpen={() => item.round ? onRound(item.round) : setSelected(item)} />)}</div>
     </section>)}{limit < items.length && <button className="button button--secondary" onClick={() => setLimit((previous) => previous + 40)}>Show older entries</button>}</div> :
       !entries || !sessions ? <Skeleton label="Loading journal" /> :
-      <EmptyState title={query || kind !== "all" ? "No matching entries." : "No activity yet."} />}
+      <EmptyState title={query || kind !== "all" ? "No matching entries" : "No entries yet"} />}
     {kind === "all" && !query && <RoundBests rounds={rounds} onRound={onRound} />}
     {filterMenu && <Dialog title="Entry type" className="pin-sheet" onClose={() => setFilterMenu(false)}><div className="pin-group">
       {[["all", "All entries"], ...Object.entries(kinds)].map(([value, label]) => <button type="button" key={value} className="pin-row" aria-pressed={kind === value} onClick={() => { setKind(value); setLimit(40); setFilterMenu(false); }}>{label}</button>)}

@@ -12,7 +12,6 @@
 .game-source-actions { justify-content: flex-start; }
 .game-trend-mode { display: flex; gap: var(--space-1); margin-block: var(--space-2); }
 .game-trend-mode .segment { min-height: 44px; font-size: var(--text-label); }
-.chart-raw-points circle { fill: var(--ink-secondary); stroke: var(--ink-secondary); stroke-width: 2px; vector-effect: non-scaling-stroke; opacity: .34; }
 .game-range-overlay { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .game-comparison { border-block-start: 1px solid var(--line); }
 .game-comparison dl { display: grid; gap: var(--space-2); margin-block: 0; }

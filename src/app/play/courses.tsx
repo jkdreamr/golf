@@ -8,6 +8,6 @@ export function Courses({ onRecord }: { onRecord: () => void }) {
     {courses === undefined ? <Skeleton label="Loading courses" /> : courses.length ? <InsetGroup label="Saved courses">
       {courses.map((item) => <div className="pin-row" key={item.id}><span className="pin-row__copy"><strong>{item.name}</strong>
         <small>{[item.location, ...item.tees.map((tee) => tee.name)].filter(Boolean).join(" · ") || "No tees saved"}</small></span></div>)}
-    </InsetGroup> : <EmptyState title="No saved courses" action={<Button onClick={onRecord}>Record a round</Button>}>Courses are saved when you start a round.</EmptyState>}
+    </InsetGroup> : <EmptyState title="No saved courses" action={<Button onClick={onRecord}>Record a round</Button>}>Start a round to save a course.</EmptyState>}
   </div>;
 }

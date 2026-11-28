@@ -34,7 +34,7 @@ export function AskSheet({ rounds, sessions, focus, onClose }: {
     <div className="focus-questions"><Segmented label="Choose a question" options={questions} value={question} onChange={(value) => { setQuestion(value); setStatus("idle"); }} /></div>
     <label className="focus-preview-label" htmlFor="focus-ask-preview">Context preview</label>
     <textarea id="focus-ask-preview" ref={preview} className="focus-preview" readOnly value={prompt} spellCheck={false} />
-    <p className="focus-secondary">Only these results are shared. Nothing is sent by Pin.</p>
+    <p className="focus-secondary">Pin copies this text. It sends nothing.</p>
     <div className="focus-actions">
       <Button onClick={() => void copy()} disabled={status === "copying"}>Copy and open ChatGPT</Button>
       {(status === "copied" || status === "manual") && <a className="focus-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>}

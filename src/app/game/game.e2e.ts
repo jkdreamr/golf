@@ -94,7 +94,7 @@ test("exposes measured breakdowns and opens a practice result from its source", 
   await page.getByRole("button", { name: "Set as practice focus" }).click();
   await expect(page.getByRole("button", { name: "Practice focus set" })).toBeDisabled();
   await page.getByRole("group", { name: "Breakdown source" }).getByRole("button", { name: "Practice" }).click();
-  await expect(page.getByRole("region", { name: "Practice putting by distance" })).toContainText("1 / 1 made");
+  await expect(page.getByRole("region", { name: "Practice putt distance" })).toContainText("1 / 1 made");
   await page.getByText("Source sessions · 1", { exact: true }).click();
   await page.getByRole("link", { name: /Putting ladder/ }).click();
   const source = page.getByRole("dialog", { name: "Putting ladder" });

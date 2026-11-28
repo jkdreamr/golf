@@ -34,7 +34,7 @@ function StartHome({ standalone, onStart, onInstall }: { standalone: boolean; on
         <Icon name="journal" size={20} /><span><strong>Import a spreadsheet</strong><small>CSV or Excel · preview before saving</small></span><Icon name="chevron" size={17} />
       </a>
       <a className="home-row" href="#demo">
-        <Icon name="game" size={20} /><span><strong>Explore the demo</strong><small>Try a scorecard and see how Game works</small></span><Icon name="chevron" size={17} />
+        <Icon name="game" size={20} /><span><strong>Explore the demo</strong><small>Try scorecards and trends</small></span><Icon name="chevron" size={17} />
       </a>
       <a className="home-row" href="#focus">
         <Icon name="practice" size={20} /><span><strong>Choose a focus</strong><small>Pick one thing to work on</small></span><Icon name="chevron" size={17} />
@@ -172,7 +172,7 @@ export function Home({ rounds, sessions, standalone, unavailable, onStart, onRou
           <section className="home-section home-focus">
             <h2>Current focus</h2>
             {focus ? <a className="home-row" href={focus.href}><span><strong>{focus.title}</strong>{focus.body && <small>{focus.body}</small>}</span><Icon name="chevron" size={17} /></a>
-              : <a className="home-row" href="#focus"><span><strong>Choose a focus</strong><small>Pick one thing to work on.</small></span><Icon name="chevron" size={17} /></a>}
+              : <a className="home-row" href="#focus"><span><strong>Choose a focus</strong><small>Pick one skill to work on.</small></span><Icon name="chevron" size={17} /></a>}
             {focus && <a className="text-button" href="#focus">Open Focus</a>}
           </section>
           {favorites.length > 0 && <section className="home-section">
@@ -183,7 +183,7 @@ export function Home({ rounds, sessions, standalone, unavailable, onStart, onRou
         </div>
       </div>}
     {standalone && ready && !unavailable && !hasRecords && !welcomed && <Dialog title="Welcome to Pin" className="pin-sheet" onClose={finishWelcome}>
-      <div className="home-welcome__brand"><ContourMark size={44} /><p>Your golf journal works offline. Rounds and practice stay on this device.</p></div>
+      <div className="home-welcome__brand"><ContourMark size={44} /><p>Works offline. Records stay here.</p></div>
       <div className="home-welcome__actions">
         <Button onClick={() => { finishWelcome(); onStart(); }}>Record a round</Button>
         <a className="button button--secondary" href="#practice" onClick={finishWelcome}>Start a practice test</a>

@@ -172,5 +172,5 @@ export function buildAskContext(
 }
 
 export function formatAskPrompt(ctx: AskContext): string {
-  return "Use only these results; say when data is insufficient; no strokes gained or handicap claims.\n" + JSON.stringify(ctx);
+  return "Use only these results. Flag missing data. No strokes gained or handicap claims. Reply in two short sentences at most. No comma lists.\n" + JSON.stringify(ctx);
 }

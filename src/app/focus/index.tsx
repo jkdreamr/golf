@@ -148,8 +148,8 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
   if (tournament) {
     const round = rounds?.find((record) => isTournamentRecording([record]));
     return <div className="page-content focus-page focus-paused">
-      <p>Focus pauses while a tournament round is being recorded.</p>
-      {round && <a className="focus-link" href={routeHref("record", { round: round.id })}>Back to the round</a>}
+      <p>Focus paused during tournament play.</p>
+      {round && <a className="focus-link" href={routeHref("record", { round: round.id })}>Back to round</a>}
     </div>;
   }
   if (!rounds || !sessions || !state || !requests || !catalogue) {

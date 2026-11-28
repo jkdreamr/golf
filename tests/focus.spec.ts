@@ -97,6 +97,7 @@ test("starts a suggested focus, opens its practice session, and completes it", a
   await expect(reading).toContainText("1.6");
   await expect(reading).toContainText("Last 5 rounds · 90 recorded holes");
   await expect(page.getByRole("slider")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Trend" }).locator(".chart-raw-points circle")).toHaveCount(7);
   await capture(page, info, "active");
   const scenario = page.locator(".focus-scenario");
   const summary = scenario.locator("summary");
@@ -216,12 +217,12 @@ test("lists selectable goals without claiming weaknesses when history is empty",
 
 test("pauses all Focus and Ask features while recording a tournament", async ({ page }) => {
   await seed(page, true);
-  await expect(page.getByText("Focus pauses while a tournament round is being recorded.")).toBeVisible();
+  await expect(page.getByText("Focus paused during tournament play.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Focus readings" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ask ChatGPT" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Suggested from your records" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add to scorecard" })).toHaveCount(0);
-  const resume = page.getByRole("link", { name: "Back to the round" });
+  const resume = page.getByRole("link", { name: "Back to round" });
   await expect(resume).toHaveAttribute("href", "#record?round=tournament-round");
   await resume.click();
   await expect(page.getByRole("dialog", { name: "Record round" })).toBeVisible();

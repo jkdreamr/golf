@@ -16,37 +16,37 @@ interface GoalDefinition {
 export const GOALS = {
   "three-putts": {
     title: "Fewer three-putts", direction: "lower", unit: "three-putts per 18 holes",
-    nextAction: { title: "Practice lag putting", detail: "Roll putts from 20, 30 and 40 feet. Aim to leave each putt within 3 feet." },
+    nextAction: { title: "Practice lag putting", detail: "20 · 30 · 40 ft — finish inside 3 ft" },
     drillKinds: ["lag-putting", "putting-ladder"]
   },
   penalties: {
     title: "Fewer penalties", direction: "lower", unit: "penalties per 18 holes",
-    nextAction: { title: "Pick a safer target", detail: "On the next tee shot with trouble on one side, pick an aiming point that gives that side more room." },
+    nextAction: { title: "Pick safer targets", detail: "Aim away from trouble off the tee." },
     drillKinds: []
   },
   fairways: {
     title: "Hit more fairways", direction: "higher", unit: "proportion",
-    nextAction: { title: "Calibrate a tee club", detail: "Record measured carry for a club you trust off the tee." },
+    nextAction: { title: "Calibrate tee shots", detail: "Measure carry with your usual tee club." },
     drillKinds: ["club-gapping"]
   },
   greens: {
     title: "Hit more greens", direction: "higher", unit: "proportion",
-    nextAction: { title: "Practice changing targets", detail: "Alternate approach distances instead of hitting several shots to the same target." },
+    nextAction: { title: "Vary approach targets", detail: "Change distance after each shot." },
     drillKinds: ["approach-random"]
   },
   scrambling: {
     title: "Save more pars", direction: "higher", unit: "proportion",
-    nextAction: { title: "Try an up-and-down challenge", detail: "Start from different lies around the green and finish each ball before moving on." },
+    nextAction: { title: "Practice scrambling", detail: "Vary your lie. Hole out each ball." },
     drillKinds: ["up-and-down"]
   },
   "lag-putting": {
     title: "Leave shorter second putts", direction: "lower", unit: "ft",
-    nextAction: { title: "Measure your lag-putt leaves", detail: "Repeat the same starting distance and note how far each first putt finishes from the cup." },
+    nextAction: { title: "Measure lag putts", detail: "Same start · measure distance left." },
     drillKinds: ["lag-putting"]
   },
   "wedge-distance": {
     title: "Dial in wedge distance", direction: "lower", unit: "yd",
-    nextAction: { title: "Calibrate one wedge swing", detail: "Repeat one swing length at a fixed target and record the carry, not total distance." },
+    nextAction: { title: "Calibrate a wedge", detail: "One swing length · record carry." },
     drillKinds: ["wedge-matrix"]
   }
 } as const satisfies Record<GoalId, GoalDefinition>;

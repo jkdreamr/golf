@@ -104,6 +104,8 @@ test("mobile workspace keeps glass chrome readable and in place while scrolling"
   await heading.evaluate((title) => window.scrollBy(0, title.getBoundingClientRect().top + 72));
   await expect.poll(async () => Math.abs((await heading.boundingBox())?.y ?? Infinity)).toBeLessThan(16);
   await expect(nav).toHaveCSS("backdrop-filter", "none");
+  const dark = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme === "dark");
+  await expect(nav).toHaveCSS("background-color", dark ? "rgb(44, 44, 46)" : "rgb(255, 255, 255)");
   await expect(nav).toHaveCSS("border-top-width", "1px");
   await expect(chart).toHaveCSS("backdrop-filter", "none");
   await nav.getByRole("button", { name: "Record" }).click();

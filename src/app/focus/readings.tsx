@@ -121,7 +121,7 @@ export function FocusTrend({ points, goal, selected, target, onSelect }: {
     </span>}</div>
     <Chart points={data} unit={goal.recent.unit === "proportion" ? "percent" : "number"} target={target} activeIndex={Math.min(index, data.length - 1)}
       onActiveIndexChange={() => {}} onInspectPoint={onSelect} lowerIsBetter={goal.direction === "lower"}
-      heading="Trend" />
+      heading="Trend" smooth />
   </section>;
 }
 

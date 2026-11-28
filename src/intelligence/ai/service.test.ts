@@ -90,7 +90,7 @@ describe("Pin Intelligence", () => {
       .mockResolvedValueOnce(geminiReply({ kind: "lesson", text: "injected word", from: "2025-02-30", through: null }));
     vi.stubGlobal("fetch", send);
     const focus = evaluateGoal("three-putts", [], [], new Date());
-    expect(await ai.focusRationale(focus)).toMatchObject({ state: "unavailable", value: expect.stringContaining("Roll putts") });
+    expect(await ai.focusRationale(focus)).toMatchObject({ state: "unavailable", value: expect.stringContaining("20 · 30 · 40 ft") });
     expect((await ai.searchToFilters("lessons about wedge", { allowCloudText: true })).value).toMatchObject({ kind: "lesson", text: "wedge" });
   });
 

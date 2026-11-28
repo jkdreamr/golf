@@ -251,7 +251,7 @@ function SessionDetail({ session, sessions, onBack, onResume, onRepeat }: { sess
       {onResume ? <button type="button" className="button button--primary" onClick={onResume}>Resume</button>
         : onRepeat && <button type="button" className="button button--primary" onClick={onRepeat}>Repeat this session</button>}
     </div>}
-    {current.routineSnapshotSource !== "recorded" && <p className="ps-muted">Recorded before Pin saved routine settings with each session. Attempts are shown as logged and are not compared.</p>}
+    {current.routineSnapshotSource !== "recorded" && <p className="ps-muted">Older session · no routine comparison.</p>}
     {plan ? plan.drills.map((item) => <DrillResult key={item.drill.id} progress={item} previous={comparableResults(sessions, item.drill, current.id).filter((result) => result.session.startedAt < current.startedAt)} />)
       : <p>{sessionHeadline(current)}</p>}
     {current.notes && <blockquote className="ps-note">{current.notes}</blockquote>}

@@ -81,7 +81,7 @@ function ProviderSettings({ settings, paused }: { settings: Settings; paused: bo
           }} />
       </label>
     </InsetGroup>
-    <p className="intelligence-secondary">Keys stay in this browser, and configured cloud providers receive verified golf facts or text you explicitly allow.</p>
+    <p className="intelligence-secondary">Keys stay here. Providers receive facts or approved text.</p>
     {paused && <p role="status" className="intelligence-secondary">AI pauses during tournament recording.</p>}
     <section className="intelligence-section" aria-label="Provider setup">
       <div className="field"><label htmlFor="pin-ai-provider" className="field__label">Provider</label>
@@ -96,11 +96,11 @@ function ProviderSettings({ settings, paused }: { settings: Settings; paused: bo
         <span>{provider.rate}</span>
         <span>{usedToday} {usedToday === 1 ? "request" : "requests"} today</span>
       </div>
-      {limited && <p className="intelligence-secondary" role="status">Provider quota reached. Pin can use your other configured providers.</p>}
+      {limited && <p className="intelligence-secondary" role="status">Quota reached. Another configured provider can help.</p>}
       {remaining !== undefined && remaining !== null && (!usage?.quota.resetAt || usage.quota.resetAt > Date.now()) &&
         <p className="intelligence-secondary">{remaining} requests remaining{usage?.quota.window === "day" ? " today" : usage?.quota.window === "minute" ? " this minute" : " in the provider’s window"}.</p>}
       {id === "openai" && <p className="intelligence-secondary">OpenAI advises against browser API keys. Use a dedicated, restricted project key only if you accept the exposure and usage costs.</p>}
-      {id === "anthropic" && <p className="intelligence-secondary">Use a dedicated API key. Requests are billed separately from a Claude subscription.</p>}
+      {id === "anthropic" && <p className="intelligence-secondary">Use a dedicated key. API charges are separate.</p>}
       {id === "chrome" && <p className="intelligence-secondary">{chrome === "unavailable" ? "The Prompt API is unavailable in this browser." : chrome === "available" ? "The on-device model is ready." : "Testing may download Chrome’s on-device model."}</p>}
       {provider.keyUrl && !connected && <form className="intelligence-key-form" onSubmit={save}>
         <div className="intelligence-field">

@@ -100,12 +100,12 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     event.preventDefault();
     const invalidPar = pars.slice(0, holeCount).find((par) => typeof par === "number" && (!Number.isInteger(par) || par < 3 || par > 6));
     if (invalidPar !== undefined) {
-      setError("Pars must be whole numbers between 3 and 6. Leave an unknown par blank.");
+      setError("Par: whole numbers 3–6 or blank.");
       return;
     }
     const invalidYardage = yardages.slice(0, holeCount).find((yardage) => typeof yardage === "number" && (!Number.isInteger(yardage) || yardage < 0 || yardage > 900));
     if (invalidYardage !== undefined) {
-      setError("Yardages must be whole numbers between 0 and 900, or blank when unknown.");
+      setError("Yards: whole numbers 0–900 or blank.");
       return;
     }
 

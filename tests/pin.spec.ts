@@ -63,7 +63,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
   await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuenow", "39");
   await page.getByRole("link", { name: "Journal", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
   await context.setOffline(false);
 });
 
@@ -228,7 +228,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await page.getByRole("dialog", { name: "More metrics" }).getByRole("button", { name: "Close dialog" }).click();
   await expect(svg.locator(".chart-average")).toBeVisible();
   await page.getByRole("link", { name: "Journal" }).click();
-  await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
 });
 
 test("the landing keeps Open app reachable after the mobile hero", async ({ page }) => {

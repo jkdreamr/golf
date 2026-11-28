@@ -31,30 +31,36 @@ function addRateLines(facts: ReturnType<typeof summarizePerformance>, evidence: 
 }
 
 export interface RecapRange { from: string; through: string; period: "week" | "season" }
-export function recapEvidence(rounds: Round[], practiceCount: number): EvidenceLine[] {
+export interface RecapStat { id: string; label: string; value: string; detail?: string }
+export function recapEvidence(rounds: Round[], practiceCount: number): RecapStat[] {
   const facts = summarizePerformance(rounds);
-  const evidence: EvidenceLine[] = [];
-  add(evidence, "rounds", `You completed ${noun(rounds.length, "round")} and recorded ${noun(facts.holesPlayed, "hole")}.`, rounds.length > 0);
-  add(evidence, "practice", `You logged ${noun(practiceCount, "practice session")}.`, practiceCount > 0);
-  if (facts.scoring.average !== null) add(evidence, "average", `You averaged ${facts.scoring.average.toFixed(1)} strokes per hole across ${noun(facts.scoring.recorded, "scored hole")}.`);
-  addRateLines(facts, evidence);
-  return evidence;
+  const stats: RecapStat[] = [];
+  if (rounds.length) stats.push({ id: "rounds", label: "Rounds", value: String(rounds.length), detail: noun(facts.holesPlayed, "hole") });
+  if (practiceCount) stats.push({ id: "practice", label: "Practice sessions", value: String(practiceCount) });
+  if (facts.scoring.average !== null) stats.push({ id: "average", label: "Strokes per hole", value: facts.scoring.average.toFixed(1), detail: noun(facts.scoring.recorded, "scored hole") });
+  for (const [id, label, stat] of [["fairways", "Fairways hit", facts.fairways], ["greens", "Greens in regulation", facts.greens], ["scrambling", "Saves", facts.scrambling]] as const) {
+    if (stat.recorded) stats.push({ id, label, value: `${stat.hits}/${stat.recorded}` });
+  }
+  for (const [id, label, stat] of [["putts", "Putts", facts.putts], ["penalties", "Penalty strokes", facts.penalties]] as const) {
+    if (stat.recorded) stats.push({ id, label, value: String(stat.total), detail: noun(stat.recorded, "hole") });
+  }
+  return stats;
 }
 
 export function focusEvidence(focus: GoalEvaluation): EvidenceLine[] {
-  const { recent, sufficiency, baseline } = focus;
+  const { recent, baseline } = focus;
   const lines: EvidenceLine[] = [{ id: "action", text: focus.nextAction.detail }];
-  add(lines, "sample", `${sufficiency.reason}.`, Boolean(sufficiency.reason));
   const reading = (measure: GoalEvaluation["recent"], value: number) => measure.unit === "proportion"
     ? `${Number((value * 100).toFixed(1))}%` : `${Number(value.toFixed(1))} ${measure.unit}`;
-  if (recent.value !== null) add(lines, "recent", `Your recent reading was ${reading(recent, recent.value)}, using ${recent.n} of ${recent.eligible} eligible observations.`);
-  if (baseline.value !== null) add(lines, "baseline", `Your baseline was ${reading(baseline, baseline.value)}, using ${baseline.n} of ${baseline.eligible} eligible observations.`);
+  const unit = focus.id === "lag-putting" || focus.id === "wedge-distance" ? "attempts" : "holes";
+  if (recent.value !== null) add(lines, "recent", `Recent: ${reading(recent, recent.value)} · ${recent.n} of ${recent.eligible} ${unit}`);
+  if (baseline.value !== null) add(lines, "baseline", `Baseline: ${reading(baseline, baseline.value)} · ${baseline.n} of ${baseline.eligible} ${unit}`);
   return lines;
 }
 
 const practiceReasons = {
   "putting-ladder": "The putting ladder records makes by distance.",
-  "lag-putting": "Lag putting records how close your first putt finishes to the hole.",
+  "lag-putting": "Measure distance left after the first putt.",
   "up-and-down": "The up-and-down challenge records how often you get down in two.",
   "wedge-matrix": "Wedge calibration pairs recorded distances with a club and swing length.",
   "approach-random": "The approach challenge varies targets and records results against the chosen criteria.",
@@ -64,9 +70,4 @@ const practiceReasons = {
 export function practiceEvidence(plan: PracticeRoutine): EvidenceLine[] {
   const types = [...new Set(plan.drills.map(({ kind }) => kind))];
   return types.filter((kind) => Object.hasOwn(practiceReasons, kind)).map((kind) => ({ id: kind, text: practiceReasons[kind] }));
-}
-
-export function renderNarrative(lines: EvidenceLine[], order: string[]) {
-  const byId = new Map(lines.map((line) => [line.id, line.text]));
-  return order.flatMap((id) => byId.get(id) ?? []).join(" ");
 }

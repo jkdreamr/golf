@@ -63,7 +63,7 @@ export function InstallGuide({ onClose }: { onClose: () => void }) {
         : mobile ? <><li>Open your browser menu.</li><li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>, if available.</li></>
         : <><li>Look for the install icon in the address bar, or open the browser menu.</li><li>Choose <strong>Install Pin</strong>, if available.</li></>}
     </ol>
-    <p className="settings-note">Open Pin once online before taking it offline.</p>
+    <p className="settings-note">Open Pin online once.</p>
   </Dialog>;
 }
 
@@ -187,7 +187,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
     {section === "Appearance" && <Segmented label="Appearance" options={modes} value={theme ?? "system"} onChange={(mode) => onThemeChange(mode === "system" ? null : mode)} />}
     {section === "Favorite routines" && <FavoriteRoutines />}
     {section === "Templates" && <TemplateManager />}
-    {section === "Storage info" && <p className="settings-note">Records stay on this device. Keep a JSON backup before clearing site data or moving devices.</p>}
+    {section === "Storage info" && <p className="settings-note">Records stay here. Back up before switching devices.</p>}
     {busy && <p role="status">Working…</p>}
     {section === "Import" && <section className="form-stack">
       <label className="field"><span>CSV or XLSX File</span><input disabled={busy} type="file" accept=".csv,.xlsx" onChange={(event) => {
@@ -218,7 +218,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
           const link = document.createElement("a"); link.href = url; link.download = "pin-backup.json"; link.click();
           window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         })}>Download Backup</button>
-      <p>Restoration replaces every record on this device. Export your current data first.</p>
+      <p>Restore replaces all records. Back up first.</p>
       <label className="field"><span>Pin JSON Backup</span><input disabled={busy} type="file" accept=".json" onChange={(event) => {
         const file = event.target.files?.[0]; event.target.value = "";
         if (file) void run(async () => { setBackup(null); setBackup(parseBackup(JSON.parse(await file.text()))); });

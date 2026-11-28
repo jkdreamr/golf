@@ -1,26 +1,31 @@
 /// <reference types="vite-plugin-pwa/client" />
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Round } from "./domain/types";
 import { usePracticeSessions, useRounds } from "./data/hooks";
 import { DEMO_ROUNDS, seedDemo } from "./data/demo";
 import { seedDefaults } from "./data/templates";
-import { FocusPage } from "./app/focus";
-import { defaultGameFilters, PerformanceExplorer } from "./app/game";
+import { defaultGameFilters } from "./app/game/filters";
 import { Dialog, EmptyState, Icon, ListRow } from "./app/common";
-import { DataPage, InstallGuide, PrintableSheet } from "./app/home/settings";
 import { Journal } from "./app/journal";
 import { Landing } from "./app/landing";
-import { PracticePage } from "./app/practice";
 import { RoundRecorder, RoundSetupDialog } from "./app/play";
 import { Courses } from "./app/play/courses";
 import { LivingScorecard } from "./app/ui/scorecard";
+import { Skeleton } from "./app/ui/primitives";
 import { Home } from "./app/home";
 import { isStandalone, routeHref, useRoute } from "./app/shell/router";
 import { Workspace } from "./app/shell/workspace";
 import "./styles/system.css";
+
+const PerformanceExplorer = lazy(() => import("./app/game/explorer").then(({ PerformanceExplorer }) => ({ default: PerformanceExplorer })));
+const PracticePage = lazy(() => import("./app/practice").then(({ PracticePage }) => ({ default: PracticePage })));
+const FocusPage = lazy(() => import("./app/focus").then(({ FocusPage }) => ({ default: FocusPage })));
+const DataPage = lazy(() => import("./app/home/settings").then(({ DataPage }) => ({ default: DataPage })));
+const PrintableSheet = lazy(() => import("./app/home/settings").then(({ PrintableSheet }) => ({ default: PrintableSheet })));
+const InstallGuide = lazy(() => import("./app/home/settings").then(({ InstallGuide }) => ({ default: InstallGuide })));
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -123,6 +128,7 @@ function App() {
 
   const main = <main className="app-main" id="main" tabIndex={-1}>
     {!round && page !== "data" && <a className="icon-button pin-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
+    <Suspense fallback={<div className="page-content"><Skeleton label="Loading" /></div>}>
     {round && page !== "demo" ? <RoundRecorder key={round.id} initialRound={round} onDone={closeRound} onBack={closeRound} /> : <>
       {route.recordId && !round && (page === "demo" ? demoRounds.length > 0 : loadedRounds) && <div className="page-content"><EmptyState title="Round not found." action={<button className="button button--secondary" onClick={closeRound}>Back</button>} /></div>}
       {!route.recordId && page === "record" && <div className="page-content"><div className="page-heading"><h1>Record</h1></div><button className="button button--primary" onClick={onStartRound}>Record a Round</button></div>}
@@ -138,13 +144,14 @@ function App() {
         <DemoScorecard key={round?.id ?? "default"} round={round} />
       </div><PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo filters={demoFilters} onFiltersChange={setDemoFilters} onStartRound={onStartRound} onInspectRound={setInspected} /></>}
     </>}
+    </Suspense>
   </main>;
 
   return <>
     <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to Content</a>
-    {storageError && <p className="page-content form-error" role="alert">Pin could not open local storage. Check your browser settings and reload.</p>}
-    {needsRefresh && !round && <aside className="pwa-notice"><span>A new version of Pin is ready.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
-    {offlineReady && <div className="sr-only" role="status">Pin is ready to open offline.</div>}
+    {storageError && <p className="page-content form-error" role="alert">Storage blocked. Check browser settings and reload.</p>}
+    {needsRefresh && !round && <aside className="pwa-notice"><span>Update available.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
+    {offlineReady && <div className="sr-only" role="status">Ready offline.</div>}
     {page === "landing" ? <Landing onPrint={onPrint} onInstall={() => void install()} />
       : <Workspace page={page} standalone={standalone} rounds={active} sessions={isPersonal ? practiceSessions : undefined} inspector={round?.status === "complete" ? round : page === "game" || page === "demo" ? inspected : undefined} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
@@ -152,8 +159,10 @@ function App() {
       {query.trim() && rounds.filter((item) => item.courseName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8).map((item) => <ListRow key={item.id} title={item.courseName} onClick={() => { setDialog(null); location.hash = routeHref("journal", { round: item.id }); }} />)}</div></Dialog>}
     {dialog === "record" && <Dialog title="What are you recording?" onClose={() => setDialog(null)}><div className="form-stack"><button className="button button--primary" onClick={onStartRound}>Record a Round</button><a className="button button--secondary" href="#practice" onClick={() => setDialog(null)}>Practice Session</a><a href="#journal" className="button button--secondary" onClick={() => setDialog("note")}>Journal entry</a></div></Dialog>}
     {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item) => { setDialog(null); location.hash = routeHref("game", { round: item.id }); }} />}
-    {dialog === "print" && <PrintableSheet onClose={() => setDialog(null)} />}
-    {dialog === "install" && !standalone && <InstallGuide onClose={() => setDialog(null)} />}
+    <Suspense fallback={null}>
+      {dialog === "print" && <PrintableSheet onClose={() => setDialog(null)} />}
+      {dialog === "install" && !standalone && <InstallGuide onClose={() => setDialog(null)} />}
+    </Suspense>
   </>;
 }
 

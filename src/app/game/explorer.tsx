@@ -14,13 +14,10 @@ import { routeHref } from "../shell/router";
 import { GameEvidence } from "./evidence";
 import { Disclosure } from "./disclosure";
 import { useRangeMorph } from "./range-morph";
+import { defaultFilters, type GameFilters, type MetricId } from "./filters";
+import { byRoundDate, chartDatum, scoringPoint, scoringToPar, valueForRound, type ChartPoint } from "./chart-data";
 import "./game.css";
 
-type MetricId = "scoring" | "fir" | "gir" | "scrambling" | "putts" | "penalties" | string;
-type RangeId = "5r" | "20r" | "1y" | "all";
-const defaultFilters = { course: "", tee: "", classification: "", length: "", from: "", through: "" };
-export type GameFilters = typeof defaultFilters & { metric: MetricId; range: RangeId };
-export const defaultGameFilters: GameFilters = { ...defaultFilters, metric: "scoring", range: "all" };
 const yearInMs = 365 * 24 * 60 * 60 * 1000;
 
 interface MetricOption {
@@ -29,10 +26,10 @@ interface MetricOption {
   unit: "number" | "percent";
 }
 
-interface ChartPoint {
-  round: Round;
-  value: number;
-  recorded: number;
+interface MetricOption {
+  id: MetricId;
+  label: string;
+  unit: "number" | "percent";
 }
 
 function metricOptions(rounds: Round[]): MetricOption[] {
@@ -51,47 +48,6 @@ function metricOptions(rounds: Round[]): MetricOption[] {
     { id: "penalties", label: "Penalties / hole", unit: "number" },
     ...[...custom].map(([id, label]) => ({ id, label, unit: rounds.some((round) => round.templateFields.some((field) => field.id === id && field.kind === "boolean")) ? "percent" as const : "number" as const }))
   ];
-}
-
-function valueForRound(round: Round, metric: MetricId): { value: number | null; recorded: number } {
-  const summary = summarizePerformance([round]);
-  const stat = ({ scoring: summary.scoring, fir: summary.fairways, gir: summary.greens, scrambling: summary.scrambling, putts: summary.putts, penalties: summary.penalties } as Record<string, typeof summary.scoring | typeof summary.fairways>)[metric];
-  if (stat) return { value: "average" in stat ? stat.average : stat.percentage, recorded: stat.recorded };
-  const values = round.holes
-    .flatMap((hole) => {
-      const value = hole.customValues[metric];
-      return hole.played && (typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) ? [Number(value)] : [];
-    });
-  return { value: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null, recorded: values.length };
-}
-
-function scoringToPar(rounds: Round[]) {
-  const scored = rounds.flatMap((round) => round.holes.filter((hole) => hole.played && hole.score !== null));
-  const aggregates = rounds.flatMap((round) => round.aggregate && round.aggregate.strokes !== null ? [round.aggregate] : []);
-  return scored.length + aggregates.length > 0 && scored.every((hole) => hole.par !== null) && aggregates.every((fact) => fact.par !== null);
-}
-
-function scoringPoint(round: Round, toPar: boolean) {
-  const stat = valueForRound(round, "scoring");
-  if (!toPar) return stat;
-  const total = getScoreToPar(round);
-  return { value: total === null ? null : total / stat.recorded, recorded: stat.recorded };
-}
-
-function chartDatum(point: ChartPoint) {
-  return { id: point.round.id, timestamp: Date.parse(point.round.startedAt), label: formatDate(point.round.startedAt, { month: "short", day: "numeric" }), detail: point.round.courseName, value: point.value, recorded: point.recorded };
-}
-
-function byRoundDate(a: Round, b: Round) {
-  return Date.parse(a.startedAt) - Date.parse(b.startedAt);
-}
-
-export function SampleChart({ rounds }: { rounds: Round[] }) {
-  const [index, setIndex] = useState<number | null>(null);
-  const toPar = scoringToPar(rounds);
-  const points = [...rounds].sort(byRoundDate).map((round) => ({ round, ...scoringPoint(round, toPar) }))
-    .filter((point): point is ChartPoint => point.value !== null);
-  return <Chart points={points.map(chartDatum)} unit="number" target={null} displayScale={18} toPar={toPar} lowerIsBetter aggregate={index === null ? weightedAverage(points) : undefined} basis={toPar ? "To par per 18" : "Strokes per 18"} activeIndex={Math.min(index ?? points.length - 1, points.length - 1)} onActiveIndexChange={setIndex} />;
 }
 
 export function PerformanceExplorer({

@@ -33,7 +33,7 @@ export function TemplateManager() {
       min: field.kind === "rating" ? 1 : null, max: field.kind === "rating" ? 5 : null
     }));
     if (!editor.name.trim() || fields.some((field) => !field.label || (field.kind === "category" && !field.choices.length))) {
-      setError("Give each field a label and add choices for categorical fields.");
+      setError("Add labels and choices.");
       return;
     }
     setBusy(true);
@@ -51,7 +51,7 @@ export function TemplateManager() {
   }
 
   return <section className="explorer-panel form-stack">
-    <div className="page-heading--row"><div><h2>Stat templates</h2><p>Changes apply to new rounds. Earlier scorecards keep their original fields.</p></div>
+    <div className="page-heading--row"><div><h2>Stat templates</h2><p>Changes apply only to new rounds.</p></div>
       <button className="button button--secondary" onClick={() => open(makeTemplate("", [newField()]))}>New Template</button></div>
     <div>{templates.map((template) => <div key={template.id} className="journal-row"><span>{template.name}</span>
       <button className="button button--quiet" onClick={() => open(template.isSystem ? makeTemplate(`${template.name} copy`, template.fields.map((field) => ({ ...field, id: crypto.randomUUID() }))) : template)}>{template.isSystem ? "Customize a Copy" : "Edit Template"}</button>

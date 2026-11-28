@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type AiResult, useIntelligence } from "../../intelligence/ai";
+import type { RecapStat } from "../../intelligence/ai/evidence";
 import { dateKey } from "../../intelligence/ai/search";
 import { compileFocusPractice } from "../../intelligence/practice-bridge";
 import type { GoalEvaluation } from "../../intelligence/goals";
@@ -10,7 +11,7 @@ export function IntelligenceReading({ kind, focus, onClose }: {
   kind: "rationale" | "recap"; focus?: GoalEvaluation; onClose: () => void;
 }) {
   const { ai, paused } = useIntelligence();
-  const [result, setResult] = useState<AiResult<string>>();
+  const [result, setResult] = useState<AiResult<string | RecapStat[]>>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -20,14 +21,14 @@ export function IntelligenceReading({ kind, focus, onClose }: {
   const label = kind === "recap" ? "Recap" : reading === "practice" ? "Practice rationale" : "Focus rationale";
   const canShare = typeof navigator.share === "function";
 
-  async function generate(action: () => Promise<AiResult<string>>) {
+  async function generate(action: () => Promise<AiResult<string | RecapStat[]>>) {
     const ticket = ++request.current;
     setBusy(true); setError(""); setFeedback("");
     try {
       const response = await action();
       if (request.current === ticket) setResult(response);
     } catch {
-      if (request.current === ticket) setError("Pin could not prepare this reading.");
+      if (request.current === ticket) setError("Couldn’t load this reading.");
     } finally {
       if (request.current === ticket) setBusy(false);
     }
@@ -47,17 +48,18 @@ export function IntelligenceReading({ kind, focus, onClose }: {
   }
 
   async function share() {
-    if (!result?.value) return;
+    if (!Array.isArray(result?.value)) return;
+    const text = result.value.map(({ label, value, detail }) => `${label}: ${value}${detail ? ` · ${detail}` : ""}`).join("\n");
     setError(""); setFeedback("");
     try {
       const title = period === "week" ? "My weekly golf recap" : "My season golf recap";
-      if (canShare) await navigator.share({ title, text: result.value });
+      if (canShare) await navigator.share({ title, text });
       else {
-        await navigator.clipboard.writeText(`${title}\n\n${result.value}`);
+        await navigator.clipboard.writeText(`${title}\n\n${text}`);
         setFeedback("Recap copied.");
       }
     } catch (cause) {
-      if (!(cause instanceof DOMException && cause.name === "AbortError")) setError("Pin could not share this recap. You can select and copy the text.");
+      if (!(cause instanceof DOMException && cause.name === "AbortError")) setError("Couldn’t share this recap.");
     }
   }
 
@@ -66,7 +68,11 @@ export function IntelligenceReading({ kind, focus, onClose }: {
       {kind === "recap" && <Segmented label="Recap range" value={period} options={[{ id: "week", label: "Last 7 days" }, { id: "season", label: "Year to date" }]}
         onChange={(choice) => { request.current++; setBusy(false); setPeriod(choice); setResult(undefined); setError(""); setFeedback(""); }} />}
       {busy ? <p role="status">Preparing…</p> : result && !paused && (
-        result.value ? <p className="intelligence-recap-text">{result.value}</p> : <p>No completed activity in this range.</p>
+        Array.isArray(result.value) ? <dl className="intelligence-recap-stats">
+          {result.value.map(({ id, label, value, detail }) => <div key={id}>
+            <dt>{label}</dt><dd><span>{value}</span>{detail && <small>{detail}</small>}</dd>
+          </div>)}
+        </dl> : result.value ? <p className="intelligence-rationale">{result.value}</p> : <p>No activity in this range.</p>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
       {feedback && <p role="status">{feedback}</p>}

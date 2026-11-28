@@ -132,7 +132,7 @@ export function QuickNote({ rounds, onClose, onSaved }: { rounds: readonly Round
         setLocalDraft(cloud && result.source === "local");
         setDraft(result.value);
       }
-      else setError("Quick note is unavailable. Keep your text and try again.");
+      else setError("Draft unavailable. Try again.");
     } catch { setError("Pin could not prepare the draft."); }
     finally { setBusy(false); }
   }
@@ -165,7 +165,7 @@ export function QuickNote({ rounds, onClose, onSaved }: { rounds: readonly Round
         </label>}
       </> : <>
         <h3 ref={review} tabIndex={-1}>Review draft</h3>
-        {localDraft && <p className="intelligence-secondary" role="status">Cloud unavailable. Draft prepared on this device.</p>}
+        {localDraft && <p className="intelligence-secondary" role="status">Draft prepared on this device.</p>}
         {(openRounds.length > 0 || draft.holes.length > 0) && <label className="field"><span>Apply hole stats to</span>
           <select value={roundId} onChange={(event) => setRoundId(event.currentTarget.value)}>
             <option value="">No round</option>
