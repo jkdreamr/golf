@@ -67,7 +67,6 @@ export function VizGallery({ onInspect }: { onInspect: (round: Round | undefined
           setRoundId(id);
           onInspect(DEMO_ROUNDS.find((item) => item.id === id));
         }} />
-      <p className="viz-legend">Ridge: rounds · Dashes: 3-round weighted average</p>
       <button className="text-button" type="button" onClick={() => { setStyle("Round signature"); onInspect(round); }}>See round signature</button>
     </section>}
     {!instrument && style === "Round signature" && <section className="viz-gallery__plate viz-gallery__plate--signature" aria-label="Round signature">

@@ -19,7 +19,7 @@ describe("Season terrain", () => {
       ]} toPar />);
       const detail = within(view.getByRole("complementary", { name: "Terrain detail" }));
       expect(detail.getByText("Juniper Ridge · Jan 1")).toBeVisible();
-      expect(detail.getByText("—")).toBeVisible();
+      expect(detail.getAllByText("—")).toHaveLength(2);
       expect(view.getByRole("slider")).toHaveAttribute("aria-valuemax", "0");
       expect(view.container.querySelector(".viz-terrain-surface")).toBeNull();
     } finally {

@@ -23,9 +23,12 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await expect(terrain.getByText("Season average")).toBeVisible();
   await expect(terrain.getByText(String(DEMO_ROUNDS.length), { exact: true })).toBeVisible();
   const plot = chart.locator("svg");
+  await expect(plot.locator(".viz-terrain-point:not([data-current])")).toHaveCount(DEMO_ROUNDS.length);
+  await expect(plot.locator(".viz-terrain-ridge")).toHaveAttribute("d", /^M[^C]+C/);
+  await chart.press("End");
   if (hasTouch) await plot.tap({ position: { x: 24, y: 85 } });
   else await plot.click({ position: { x: 24, y: 85 } });
-  await expect(chart).toHaveAttribute("aria-valuenow", String(DEMO_ROUNDS.length - 1));
+  await expect(chart).not.toHaveAttribute("aria-valuenow", String(DEMO_ROUNDS.length - 1));
   await chart.press("End");
   await capture("season-terrain");
   const roundData = page.getByRole("button", { name: "Round data" });

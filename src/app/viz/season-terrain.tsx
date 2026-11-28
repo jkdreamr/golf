@@ -1,27 +1,31 @@
-import type { ComponentProps } from "react";
+import { useMemo, type ComponentProps } from "react";
 import { formatDate, formatNumber, formatPercent } from "../common";
-import { Chart, weightedAverage } from "../ui/chart";
-import type { ChartLandscape } from "../ui/chart";
+import { weightedAverage, type Chart } from "../ui/chart";
+import { datePositions } from "../ui/chart-curve";
 import { RollingNumber } from "./motion";
+import { puttingCurve } from "./putting-data";
+import { svgPoint, useScrub } from "./scrub";
+import { terrainTicks, terrainTrend } from "./terrain-data";
 import { VizData } from "./viz-data";
 import "./viz.css";
 
 export type SeasonTerrainProps = Omit<ComponentProps<typeof Chart>, "landscape">;
 
-function terrain({ path, left, right, bottom, y, low, high }: ChartLandscape) {
-  return <g aria-hidden="true">
-    {[.25, .5, .75].map((fraction) => {
-      const level = y(low + (high - low) * fraction);
-      return <path key={fraction} className="viz-terrain-level" d={`M${left} ${level}H${right}`} />;
-    })}
-    <path d={path + `L${right},${bottom}H${left}Z`} className="viz-terrain-surface" />
-  </g>;
-}
-
 export function SeasonTerrain(props: SeasonTerrainProps) {
   const { points, unit, displayScale = 1, toPar = false, activeIndex, aggregate, onOpenPoint,
-    heading = "Scoring", basis, averageBasis, comparison, precision } = props;
-  const active = points[activeIndex];
+    heading = "Scoring", basis, averageBasis, comparison, precision, showAverage, target, onActiveIndexChange, onInspectPoint } = props;
+  const ordered = useMemo(() => points.map((point, index) => ({ point, index })).sort((a, b) =>
+    (Number.isFinite(a.point.timestamp) ? a.point.timestamp : Infinity) - (Number.isFinite(b.point.timestamp) ? b.point.timestamp : Infinity)), [points]);
+  const rows = useMemo(() => ordered.map(({ point }) => point), [ordered]);
+  const trend = useMemo(() => terrainTrend(rows), [rows]);
+  const index = Math.max(0, ordered.findIndex((row) => row.index === activeIndex));
+  const active = rows[index];
+  const scrub = useScrub(rows.length, index, (i) => {
+    const row = ordered[i];
+    if (!row || row.index === activeIndex) return;
+    onActiveIndexChange(row.index);
+    onInspectPoint?.(row.point.id);
+  });
   const average = weightedAverage(points);
   const value = aggregate === undefined ? active?.value : aggregate;
   const readingBasis = aggregate === undefined ? basis : averageBasis ?? basis;
@@ -31,16 +35,52 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
     return (toPar && scaled > 0 ? "+" : "") + formatted;
   };
   if (!points.length) return <p>No recorded rounds.</p>;
+  const dates = rows.map(({ timestamp }) => timestamp);
+  const hasDates = dates.every((date) => Number.isFinite(date));
+  const positions = datePositions(hasDates ? dates : rows.map((_, i) => i));
+  const axisValues = [...rows.map(({ value }) => value), ...(target === null ? [] : [target])].map((value) => value * displayScale);
+  const min = Math.min(...axisValues), max = Math.max(...axisValues);
+  const pad = Math.max((max - min) * .08, min === max ? (unit === "percent" ? .05 : 1) : 0);
+  const low = min - pad, high = max + pad;
+  const x = (i: number) => 3 + positions[i] * 94;
+  const y = (scaled: number) => 4 + 90 * (high - scaled) / (high - low);
+  const supports = trend.flatMap(({ value }, i): [number, number][] => value === null ? [] : [[x(i), y(value * displayScale)]]);
+  const ridge = puttingCurve(supports);
+  const months: { x: number; date: string }[] = [];
+  const first = new Date(dates[0]), last = new Date(dates.at(-1)!);
+  const count = (last.getUTCFullYear() - first.getUTCFullYear()) * 12 + last.getUTCMonth() - first.getUTCMonth();
+  if (hasDates && count > 0) {
+    const step = [1, 2, 3, 6, 12].find((step) => count / step <= 5) ?? Math.ceil(count / 60) * 12;
+    for (let month = 1; month <= count; month += step) {
+      const time = Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + month, 1);
+      const offset = (time - dates[0]) / (dates.at(-1)! - dates[0]);
+      if (offset <= 1) months.push({ x: 3 + offset * 94, date: new Date(time).toISOString() });
+    }
+  }
+  const axisLabel = (tick: number) => unit === "percent" ? formatPercent(tick) : label(tick / displayScale, Number.isInteger(tick) ? 0 : 1);
   return <div className="viz-terrain">
     <div className="viz-terrain-layout">
-      <div className="viz-terrain-plot">
-        <Chart {...props} onOpenPoint={undefined} comparison={undefined} landscape={points.length > 1 ? terrain : undefined} />
-        {points.length > 1 && <div className="viz-terrain-dates">
-          {[points[0], points.at(-1)!].map(({ id, timestamp, label }) => {
-            const date = new Date(timestamp);
-            return <span key={id}>{Number.isNaN(date.getTime()) ? label : formatDate(date.toISOString(), { month: "short", year: "numeric" })}</span>;
-          })}
-        </div>}
+      <div className="viz-terrain-plot" tabIndex={0} role="slider" aria-label="Select Round on Chart"
+        aria-valuemin={0} aria-valuemax={rows.length - 1} aria-valuenow={index}
+        aria-valuetext={`${active.label}: ${label(active.value)}`} onKeyDown={scrub.key}>
+        <div className="viz-terrain-axes" aria-hidden="true">
+          {terrainTicks(low, high).map((tick) => <span key={tick} style={{ top: `${y(tick)}%` }}>{axisLabel(tick)}</span>)}
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" {...scrub.surface((event) => {
+            const p = svgPoint(event);
+            return p ? positions.reduce((best, _, i) => Math.abs(x(i) - p.x) < Math.abs(x(best) - p.x) ? i : best, index) : null;
+          })}>
+            {terrainTicks(low, high).map((tick) => <path key={tick} className="viz-terrain-level" d={`M0 ${y(tick)}H100`} />)}
+            {months.map(({ x, date }) => <path key={date} className="viz-terrain-level" d={`M${x} 94v3`} />)}
+            {target !== null && <path className="chart-target" d={`M0 ${y(target * displayScale)}H100`} />}
+            {supports.length > 1 && <path className="viz-terrain-surface" d={ridge + `L${supports.at(-1)![0]},94H${supports[0][0]}Z`} />}
+            {supports.length > 1 && <path className="viz-terrain-ridge" pathLength="1" d={ridge} />}
+            {rows.map((point, i) => <path key={point.id} className="viz-terrain-point" d={`M${x(i)},${y(point.value * displayScale)}h.001`} />)}
+            <path className="viz-terrain-cursor" d={`M${x(index)},4V94`} />
+            <path className="viz-terrain-point" data-current="true" d={`M${x(index)},${y(active.value * displayScale)}h.001`} />
+          </svg>
+        </div>
+        <div className="viz-terrain-dates" aria-hidden="true">{months.map(({ x, date }) =>
+          <span key={date} style={{ left: `${x}%` }}>{formatDate(date, { month: "short", timeZone: "UTC" })}</span>)}</div>
       </div>
       <aside className="viz-terrain-panel" aria-label="Terrain detail">
         <h2>{heading}</h2>
@@ -48,9 +88,11 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
           <strong>{value == null ? "—" : <RollingNumber value={value} format={(value) =>
             toPar && value === 0 ? "E" : label(value, aggregate === undefined ? 2 : precision)} />}</strong>
           {readingBasis && <p>{readingBasis}</p>}
-          {active && <p>{active.detail} · {active.label}</p>}
+          <p>{active.detail} · {active.label}</p>
         </div>
         <dl>
+          <div><dt>Trend {trend[index].count > 0 && `· n ${trend[index].count}`}</dt>
+            <dd>{trend[index].value === null ? "—" : label(trend[index].value)}</dd></div>
           <div><dt>Season average</dt><dd>{average === null ? "—" : label(average)}</dd></div>
           <div><dt>Recorded rounds</dt><dd>{points.length}</dd></div>
         </dl>
@@ -61,9 +103,13 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
     </div>
     <VizData label="Round data">
       <table><caption>{props.basis ?? props.heading ?? "Scoring"}</caption>
-        <thead><tr><th scope="col">Date</th><th scope="col">Course</th><th scope="col">Value</th><th scope="col">Recorded</th></tr></thead>
-        <tbody>{points.map((point) => <tr key={point.id}><td>{point.label}</td><td>{point.detail}</td>
-          <td>{label(point.value)}</td><td>{point.recorded}</td></tr>)}</tbody>
+        <thead><tr><th scope="col">Date</th><th scope="col">Course</th><th scope="col">Value</th><th scope="col">Recorded</th>
+          {showAverage && <th scope="col">3-round weighted average</th>}</tr></thead>
+        <tbody>{rows.map((point, i) => {
+          const rolling = showAverage ? weightedAverage(rows.slice(Math.max(0, i - 2), i + 1)) : null;
+          return <tr key={point.id}><td>{point.label}</td><td>{point.detail}</td>
+            <td>{label(point.value)}</td><td>{point.recorded}</td>{showAverage && <td>{rolling === null ? "—" : label(rolling)}</td>}</tr>;
+        })}</tbody>
       </table>
     </VizData>
   </div>;
