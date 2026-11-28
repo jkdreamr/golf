@@ -194,7 +194,7 @@
   margin-block-end: var(--space-1);
 }
 
-.focus-page :is(.focus-more, .focus-practice-action .button, .focus-actions .button, .focus-scorecard-row .button),
+.focus-page :is(.focus-more, .focus-practice-action .button, .focus-scorecard-row .button),
 .focus-sheet :is(.button, .segment) {
   min-height: 44px;
 }
@@ -233,10 +233,28 @@
 }
 
 .focus-scenario summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   min-height: 44px;
   padding-block: var(--space-3);
   color: var(--ink);
   cursor: pointer;
+  list-style: none;
+}
+
+.focus-scenario summary::-webkit-details-marker {
+  display: none;
+}
+
+.focus-scenario summary > svg {
+  flex: none;
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.focus-scenario[open] summary > svg {
+  transform: rotate(90deg);
 }
 
 .focus-scenario ol {
@@ -407,21 +425,44 @@
     padding-inline-end: max(var(--pin-gutter), env(safe-area-inset-right));
   }
 
-  .focus-page--practice .focus-main {
-    padding-block-end: calc(44px + var(--space-4));
+  .focus-page--practice {
+    --focus-practice-button-height: 44px;
+    --focus-practice-resume-offset: 0px;
   }
 
-  .focus-page .focus-heading {
+  [data-has-session] .focus-page--practice {
+    --focus-practice-resume-offset: 54px;
+  }
+
+  .focus-page--practice .focus-main {
+    padding-block-end: calc(1px + var(--focus-practice-button-height) + var(--space-2) + var(--space-3));
+  }
+
+  .focus-page .focus-picker .page-heading,
+  .focus-heading-line {
+    padding-inline-end: 56px;
+  }
+
+  .focus-page .page-heading.focus-heading {
     padding-inline-end: 0;
   }
 
+  .focus-heading-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-block-end: var(--space-2);
+  }
+
   .focus-heading .focus-more {
-    inset-inline-end: 48px;
-    inset-block-start: -6px;
+    position: static;
+    padding-inline: var(--space-2);
+    background: transparent;
+    color: var(--accent-strong);
   }
 
   .focus-heading .focus-reading-label {
-    margin-block-end: var(--space-3);
+    margin-block-end: 0;
   }
 
   .focus-reading-value strong {
@@ -431,18 +472,17 @@
   .focus-practice-action {
     position: fixed;
     z-index: 4;
-    inset-inline: max(var(--pin-gutter), env(safe-area-inset-left)) max(var(--pin-gutter), env(safe-area-inset-right));
-    bottom: calc(68px + env(safe-area-inset-bottom) + 12px);
-    padding-block-start: var(--space-1);
+    inset-inline: 0;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    padding-inline: max(var(--pin-gutter), env(safe-area-inset-left)) max(var(--pin-gutter), env(safe-area-inset-right));
+    padding-block: var(--space-2) calc(var(--space-3) + var(--focus-practice-resume-offset));
+    border-block-start: 1px solid var(--line);
     background: var(--canvas);
-  }
-
-  [data-has-session] .focus-practice-action {
-    bottom: calc(134px + env(safe-area-inset-bottom));
   }
 
   .focus-practice-action .button {
     width: 100%;
+    min-height: var(--focus-practice-button-height);
   }
 }
 
@@ -498,6 +538,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .focus-scenario summary > svg {
+    transition: none;
+  }
+
   @keyframes focus-reading-in {
     from { opacity: 0; }
     to { opacity: 1; }

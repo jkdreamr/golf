@@ -80,7 +80,13 @@ async function startFocus(page: Page) {
 test("starts a suggested focus, opens its practice session, and completes it", async ({ page }, info) => {
   await seed(page);
   const suggested = page.getByRole("list", { name: "Suggested from your records" });
+  const mobile = (page.viewportSize()?.width ?? 0) <= 720;
   await expect(suggested.getByRole("button", { name: /Fewer three-putts/ })).toContainText("8 three-putts in your last 90 recorded holes");
+  if (mobile) {
+    const title = (await page.getByRole("heading", { name: "Focus", exact: true }).boundingBox())!;
+    const settings = (await page.getByRole("link", { name: "Settings", exact: true }).boundingBox())!;
+    expect(title.x + title.width).toBeLessThan(settings.x);
+  }
   await capture(page, info, "goals");
   await startFocus(page);
   const reading = page.getByRole("region", { name: "Focus readings" });
@@ -90,6 +96,25 @@ test("starts a suggested focus, opens its practice session, and completes it", a
   await expect(reading).toContainText("Last 5 rounds · 90 recorded holes");
   await expect(page.getByRole("slider")).toBeVisible();
   await capture(page, info, "active");
+  const scenario = page.locator(".focus-scenario");
+  const summary = scenario.locator("summary");
+  const chevron = summary.locator("svg");
+  await expect(chevron).toHaveCSS("transform", "none");
+  await summary.click();
+  await expect(scenario.getByText("Each three-putt avoided saves exactly one stroke.")).toBeVisible();
+  await expect(chevron).toHaveCSS("transform", "matrix(0, 1, -1, 0, 0, 0)");
+  await summary.click();
+  if (mobile) {
+    const more = (await page.getByRole("button", { name: "More", exact: true }).boundingBox())!;
+    const settings = (await page.getByRole("link", { name: "Settings", exact: true }).boundingBox())!;
+    expect(settings.x - (more.x + more.width)).toBeGreaterThan(44);
+    for (const name of ["Add to scorecard", "Not now"]) {
+      expect((await page.getByRole("button", { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    const dock = (await page.locator(".focus-practice-action").boundingBox())!;
+    expect(dock.x).toBe(0);
+    expect(dock.width).toBe(page.viewportSize()?.width);
+  }
   if ((page.viewportSize()?.width ?? 0) >= 1200) {
     const inspector = page.getByRole("complementary", { name: "Focus source record inspector" });
     await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#journal?round=focus-round-7");
@@ -103,10 +128,16 @@ test("starts a suggested focus, opens its practice session, and completes it", a
   await expect(page.getByRole("heading", { name: "Fewer three-putts practice" })).toBeVisible();
   await page.goto("/#focus");
   await expect(page.getByRole("link", { name: "Resume active practice" })).toBeAttached();
-  if ((page.viewportSize()?.width ?? 0) <= 720) {
+  if (mobile) {
     const action = (await page.getByRole("button", { name: "Start practice" }).boundingBox())!;
     const player = (await page.getByRole("link", { name: "Resume active practice" }).boundingBox())!;
     expect(action.y + action.height).toBeLessThan(player.y);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(async () => {
+      const lastRow = (await page.getByRole("button", { name: "Ask ChatGPT", exact: true }).boundingBox())!;
+      const dock = (await page.locator(".focus-practice-action").boundingBox())!;
+      return dock.y - (lastRow.y + lastRow.height);
+    }).toBeGreaterThan(0);
   }
   await page.getByRole("button", { name: "More", exact: true }).click();
   const actions = page.getByRole("dialog", { name: "Focus actions" });

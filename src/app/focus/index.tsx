@@ -174,8 +174,11 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
     {activeGoal && active ? <>
       <div className="focus-main">
         <header className="page-heading focus-heading">
-          <div><p className="focus-reading-label">Focus</p><h1>{activeGoal.title}</h1></div>
-          <Button tone="quiet" className="focus-more" title="More (M)" aria-keyshortcuts="M" onClick={more}>More</Button>
+          <div className="focus-heading-line">
+            <p className="focus-reading-label">Focus</p>
+            <Button tone="quiet" className="focus-more" title="More (M)" aria-keyshortcuts="M" onClick={more}>More</Button>
+          </div>
+          <h1>{activeGoal.title}</h1>
         </header>
         {!panel && error && <p role="alert" className="focus-error">{error}</p>}
         <GoalReading goal={activeGoal} animate={animate} onAnimationEnd={() => setAnimate(false)} />

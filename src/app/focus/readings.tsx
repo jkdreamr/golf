@@ -170,7 +170,10 @@ export function Scenario({ active, goal }: { active: ActiveFocus; goal: GoalEval
   const scenario = threePuttScenario(goal.recent, target);
   if (scenario.strokesPer18 === null) return null;
   return <details className="focus-scenario">
-    <summary>If you averaged {decimal.format(target)} per 18, you’d save {decimal.format(scenario.strokesPer18)} {scenario.strokesPer18 === 1 ? "stroke" : "strokes"} per 18</summary>
+    <summary>
+      <span>If you averaged {decimal.format(target)} per 18, you’d save {decimal.format(scenario.strokesPer18)} {scenario.strokesPer18 === 1 ? "stroke" : "strokes"} per 18</span>
+      <Icon name="chevron" size={16} />
+    </summary>
     <ol>{scenario.arithmetic.map((step) => <li key={step}>{step}</li>)}</ol>
     {scenario.assumptions.map((assumption) => <p key={assumption}>{assumption}</p>)}
   </details>;
