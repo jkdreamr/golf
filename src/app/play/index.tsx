@@ -553,9 +553,11 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
           else if (round.status === "complete") void close();
           else void finish();
         }}>
-        {round.templateId !== "essential" && <NumberEntry label="Penalties" value={hole.penalties} min={0} max={99} onChange={(penalties) => record({ penalties })} />}
-        {round.templateFields.map((field) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]}
-          onChange={(value) => record({ customValues: { ...latest.current.holes[selectedHole].customValues, [field.id]: value } })} />)}
+        {sheet !== "More" && <>
+          {round.templateId !== "essential" && <NumberEntry label="Penalties" value={hole.penalties} min={0} max={99} onChange={(penalties) => record({ penalties })} />}
+          {round.templateFields.map((field) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]}
+            onChange={(value) => record({ customValues: { ...latest.current.holes[selectedHole].customValues, [field.id]: value } })} />)}
+        </>}
       </HoleEntry>
     </Fullscreen>}
     {mode === "table" && <Spreadsheet round={round} order={order} selected={selectedHole} tournament={isTournament} status={syncState} canUndo={!!undoState} blocked={blocked}
