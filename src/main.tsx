@@ -23,6 +23,11 @@ import "./styles/system.css";
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 
+function latestUpdated<T extends { updatedAt: string }>(items: T[]) {
+  return items.reduce<T | undefined>((latest, item) =>
+    !latest || Date.parse(item.updatedAt) > Date.parse(latest.updatedAt) ? item : latest, undefined);
+}
+
 function DemoScorecard({ round = DEMO_ROUNDS.at(-1)! }: { round?: Round }) {
   const [hole, setHole] = useState(0);
   const [metric, setMetric] = useState("score");
@@ -164,7 +169,7 @@ function App() {
     {needsRefresh && !round && <aside className="pwa-notice"><span>A new version of Pin is ready.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
     {offlineReady && <div className="sr-only" role="status">Pin is ready to open offline.</div>}
     {page === "landing" ? <><header className="site-header"><div className="site-header__inner"><a href="/" className="brand" aria-label="Pin landing"><span className="brand-mark"><PinMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a></div></header><Landing onPrint={onPrint} /></>
-      : <Workspace page={page} standalone={isStandalone()} round={active[0]} practice={isPersonal ? practiceSessions.find((item) => !item.completedAt) : undefined} inspector={round?.status === "complete" ? round : inspected} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
+      : <Workspace page={page} standalone={isStandalone()} round={latestUpdated(active)} practice={isPersonal ? latestUpdated(practiceSessions.filter((item) => !item.completedAt)) : undefined} inspector={round?.status === "complete" ? round : inspected} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
     {onboarding && page === "home" && <Dialog title="Welcome to Pin" onClose={() => { localStorage.setItem("pin-onboarded", "yes"); setOnboarding(false); }}><EmptyState title="Keep your game.">Record rounds and practice offline. Your records stay on this device.</EmptyState><button className="button button--primary" onClick={() => { localStorage.setItem("pin-onboarded", "yes"); setOnboarding(false); }}>Get started</button></Dialog>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <div className="pin-group">{["Home", "Game", "Practice", "Journal", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}

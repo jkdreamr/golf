@@ -1,5 +1,22 @@
 import { expect, test } from "@playwright/test";
 
+test("resumes the active session with the latest update, not the latest start", async ({ page }, info) => {
+  test.skip(Boolean(info.project.metadata.standalone), "Requires the browser workspace without onboarding");
+  await page.goto("/#game");
+  for (const course of ["Older Links", "Newer Links"]) {
+    await page.getByRole("button", { name: "Record a Round", exact: true }).click();
+    await page.getByRole("textbox", { name: "Course Name" }).fill(course);
+    await page.getByRole("button", { name: "Start Round" }).click();
+    await page.getByRole("button", { name: "Close round" }).click();
+  }
+  const resume = page.getByRole("link", { name: "Resume active round" });
+  await expect(resume).toHaveText(/Newer Links/);
+  await page.getByRole("button", { name: "Resume Round: Older Links" }).click();
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("5");
+  await page.getByRole("button", { name: "Close round" }).click();
+  await expect(resume).toHaveText(/Older Links/);
+});
+
 test("opens the app, moves through history and inspects a source round", async ({ page }, info) => {
   test.skip(Boolean(info.project.metadata.standalone), "Standalone launch has its own workflow");
   await page.goto("/#home");

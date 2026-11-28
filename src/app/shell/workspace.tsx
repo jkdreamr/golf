@@ -9,7 +9,7 @@ const links = [{ id: "home", name: "Home" }, { id: "game", name: "Game" }, { id:
 export function Workspace({ page, standalone, round, practice, onRecord, onSearch, inspector, children }: PropsWithChildren<{
   page: Page; standalone: boolean; round?: Round; practice?: PracticeSession; inspector?: Round; onRecord: () => void; onSearch: () => void;
 }>) {
-  const resume = round && (!practice || round.updatedAt >= practice.updatedAt)
+  const resume = round && (!practice || Date.parse(round.updatedAt) >= Date.parse(practice.updatedAt))
     ? { title: round.courseName, label: "Resume active round", href: routeHref("record", { round: round.id }) }
     : practice ? { title: practice.routineName, label: "Resume active practice", href: routeHref("practice", { session: practice.id }) } : null;
 
