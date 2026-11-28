@@ -243,6 +243,32 @@ test("Game compares equivalent scoring windows and keeps tile values on one line
   await expect(page.locator(".pin-delta")).toHaveCount(0);
 });
 
+test("keeps Game filters when returning from a source scorecard", async ({ page }) => {
+  await page.goto("/#data");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.getByLabel("CSV or XLSX File").setInputFiles({
+    name: "rounds.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Course,Date,Tee,Holes,Hole,Par,Score,Putts\nFilter Links,2025-01-10,Blue,9,1,4,5,2")
+  });
+  await page.getByRole("button", { name: "Import Rounds" }).click();
+  await expect(page.getByText("Imported 1 rounds; skipped 0 duplicates.")).toBeVisible();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
+  const metric = page.getByRole("button", { name: /^Putts/ });
+  const range = page.getByRole("button", { name: "5R", exact: true });
+  await metric.click();
+  await range.click();
+  if (page.viewportSize()!.width >= 1120) {
+    await page.getByRole("slider", { name: "Select Round on Chart" }).press("Home");
+    await page.getByRole("link", { name: "Open scorecard" }).click();
+  } else {
+    await page.getByRole("button", { name: /Filter Links/ }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Filter Links", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(metric).toHaveAttribute("aria-pressed", "true");
+  await expect(range).toHaveAttribute("aria-pressed", "true");
+});
+
 async function finishEarly(page: Page) {
   if (!(await button(page, "Finish round").isVisible())) await button(page, "More").click();
   await button(page, "Finish round").click();

@@ -10,6 +10,8 @@ import { trendDirection } from "../ui/chart-curve";
 
 type MetricId = "scoring" | "fir" | "gir" | "scrambling" | "putts" | "penalties" | string;
 type RangeId = "5r" | "20r" | "1y" | "all";
+export type GameFilters = { metric: MetricId; range: RangeId };
+export const defaultGameFilters: GameFilters = { metric: "scoring", range: "all" };
 const yearInMs = 365 * 24 * 60 * 60 * 1000;
 
 interface MetricOption {
@@ -87,6 +89,8 @@ export function PerformanceExplorer({
   rounds,
   practiceSessions = [],
   isDemo = false,
+  filters,
+  onFiltersChange,
   onStartRound,
   onRound,
   onInspectRound,
@@ -95,14 +99,15 @@ export function PerformanceExplorer({
   rounds: Round[];
   practiceSessions?: PracticeSession[];
   isDemo?: boolean;
+  filters: GameFilters;
+  onFiltersChange: (filters: GameFilters) => void;
   onStartRound: () => void;
   onRound?: (round: Round) => void;
   onInspectRound?: (round: Round | undefined) => void;
   active?: Round[];
 }) {
   const options = metricOptions(rounds);
-  const [metric, setMetric] = useState<MetricId>("scoring");
-  const [range, setRange] = useState<RangeId>("all");
+  const { metric, range } = filters;
   const storedGoal = useLiveQuery(() => isDemo ? undefined : db.settings.get(`goal:${metric}`), [metric, isDemo]);
   const [goalInput, setGoalInput] = useState("");
   const [showAverage, setShowAverage] = useState(false);
@@ -125,7 +130,7 @@ export function PerformanceExplorer({
   const [sheet, setSheet] = useState("");
   const safeIndex = Math.min(activeIndex ?? chartPoints.length - 1, Math.max(0, chartPoints.length - 1));
   const summary = summarizePerformance(ranged);
-  function changeMetric(next: string) { setMetric(next); setActiveIndex(null); onInspectRound?.(undefined); setGoalInput(""); setSheet(""); }
+  function changeMetric(next: string) { onFiltersChange({ metric: next, range }); setActiveIndex(null); onInspectRound?.(undefined); setGoalInput(""); setSheet(""); }
   const previous = range === "1y" ? inPeriod(cutoff - yearInMs, cutoff) : ordered.length >= 2 * windowSize ? ordered.slice(-2 * windowSize, -windowSize) : [];
   const recentAverage = weightedAverage(range === "all" ? pointsFor(ordered.slice(-windowSize)) : chartPoints);
   const previousAverage = weightedAverage(pointsFor(previous));
@@ -174,7 +179,7 @@ export function PerformanceExplorer({
     <section className="pin-analytics">
       <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
         {chartPoints.length ? <Chart key={metric + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} onInspectPoint={inspectPoint} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
-        <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" aria-pressed={range === id} key={id} onClick={() => { setRange(id); setActiveIndex(null); onInspectRound?.(undefined); }}>{label}</button>)}</div>
+        <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" aria-pressed={range === id} key={id} onClick={() => { onFiltersChange({ metric, range: id }); setActiveIndex(null); onInspectRound?.(undefined); }}>{label}</button>)}</div>
       </div>
       <div className="pin-game-side">
         <div className="performance-summary" aria-label="Summary statistics">

@@ -8,7 +8,7 @@ import { usePracticeSessions, useRounds } from "./data/hooks";
 import { DEMO_ROUNDS, seedDemo } from "./data/demo";
 import { seedDefaults } from "./data/templates";
 import { applyHoleChanges } from "./data/rounds";
-import { PerformanceExplorer, SampleChart } from "./app/game";
+import { defaultGameFilters, PerformanceExplorer, SampleChart } from "./app/game";
 import { Dialog, EmptyState, Icon, ListRow, PinMark } from "./app/common";
 import { DataPage, PrintableSheet } from "./app/home/settings";
 import { Journal } from "./app/journal";
@@ -67,6 +67,8 @@ function App() {
   const [dialog, setDialog] = useState<"record" | "round" | "print" | "install" | "note" | "search" | null>(null);
   const [query, setQuery] = useState("");
   const [inspected, setInspected] = useState<Round>();
+  const [gameFilters, setGameFilters] = useState(defaultGameFilters);
+  const [demoFilters, setDemoFilters] = useState(defaultGameFilters);
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [onboarding, setOnboarding] = useState(() => isStandalone() && localStorage.getItem("pin-onboarded") !== "yes");
@@ -151,7 +153,7 @@ function App() {
       {route.recordId && !round && (page === "demo" ? demoRounds.length > 0 : loadedRounds) && <div className="page-content"><EmptyState title="Round not found." action={<button className="button button--secondary" onClick={closeRound}>Back</button>} /></div>}
       {!route.recordId && page === "record" && <div className="page-content"><div className="page-heading"><h1>Record</h1></div><button className="button button--primary" onClick={onStartRound}>Record a Round</button></div>}
       {page === "home" && <Home rounds={rounds} sessions={practiceSessions} onStart={onStartRound} onRound={openRound} />}
-      {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />}
+      {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />}
       {page === "journal" && <Journal rounds={rounds} onRound={openRound} showNote={dialog === "note"} onNoteClose={() => setDialog(null)} />}
       {page === "practice" && <PracticePage key={route.sessionId ?? "practice"} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />}
       {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={() => void install()} />}
@@ -159,7 +161,7 @@ function App() {
       {page === "demo" && <><div className="page-content demo-workspace">
         <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#home" className="button button--secondary">Start with Your Own Data</a></div>
         <DemoScorecard key={round?.id ?? "default"} round={round} />
-      </div><PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo onStartRound={onStartRound} onInspectRound={setInspected} /></>}
+      </div><PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo filters={demoFilters} onFiltersChange={setDemoFilters} onStartRound={onStartRound} onInspectRound={setInspected} /></>}
     </>}
   </main>;
 
