@@ -1,16 +1,24 @@
 import type { ChartDatum } from "../ui/chart";
 
+export const terrainBandwidthDays = 30;
+const sigma = terrainBandwidthDays * 86_400_000;
+export const terrainSupportSpan = 6 * sigma;
+
 export function terrainTrend(points: readonly ChartDatum[]) {
-  return points.map((_, index) => {
-    let total = 0, weight = 0, count = 0;
-    for (let i = Math.max(0, index - 2); i <= Math.min(points.length - 1, index + 2); i++) {
-      if (points[i].recorded <= 0) continue;
-      const w = Math.exp(-.5 * ((i - index) / 1.25) ** 2);
-      total += points[i].value * w;
+  const observations = points.filter(({ recorded, value, timestamp }) =>
+    recorded > 0 && Number.isFinite(value) && Number.isFinite(timestamp));
+  return points.map(({ timestamp }) => {
+    let total = 0, weight = 0, squaredWeight = 0;
+    for (const point of observations) {
+      const offset = (point.timestamp - timestamp) / sigma;
+      if (!(Math.abs(offset) <= 3)) continue;
+      const w = Math.exp(-.5 * offset ** 2);
+      total += point.value * w;
       weight += w;
-      count++;
+      squaredWeight += w * w;
     }
-    return { value: weight ? total / weight : null, count };
+    const effectiveN = squaredWeight ? weight * weight / squaredWeight : 0;
+    return { value: effectiveN >= 3 ? total / weight : null, effectiveN };
   });
 }
 

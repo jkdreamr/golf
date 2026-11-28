@@ -5,7 +5,7 @@ import { datePositions } from "../ui/chart-curve";
 import { RollingNumber } from "./motion";
 import { puttingCurve } from "./putting-data";
 import { svgPoint, useScrub } from "./scrub";
-import { terrainTicks, terrainTrend } from "./terrain-data";
+import { terrainBandwidthDays, terrainSupportSpan, terrainTicks, terrainTrend } from "./terrain-data";
 import { VizData } from "./viz-data";
 import "./viz.css";
 
@@ -44,8 +44,12 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
   const low = min - pad, high = max + pad;
   const x = (i: number) => 3 + positions[i] * 94;
   const y = (scaled: number) => 4 + 90 * (high - scaled) / (high - low);
-  const supports = trend.flatMap(({ value }, i): [number, number][] => value === null ? [] : [[x(i), y(value * displayScale)]]);
-  const ridge = puttingCurve(supports);
+  const segments: [number, number][][] = [];
+  trend.forEach(({ value }, i) => {
+    if (value === null) return;
+    if (!i || trend[i - 1].value === null || dates[i] - dates[i - 1] > terrainSupportSpan) segments.push([]);
+    segments.at(-1)!.push([x(i), y(value * displayScale)]);
+  });
   const months: { x: number; date: string; showYear: boolean }[] = [];
   const first = new Date(dates[0]), last = new Date(dates.at(-1)!);
   const count = (last.getUTCFullYear() - first.getUTCFullYear()) * 12 + last.getUTCMonth() - first.getUTCMonth();
@@ -75,8 +79,13 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
             {terrainTicks(low, high).map((tick) => <path key={tick} className="viz-terrain-level" d={`M0 ${y(tick)}H100`} />)}
             {months.map(({ x, date }) => <path key={date} className="viz-terrain-level" d={`M${x} 94v3`} />)}
             {target !== null && <path className="chart-target" d={`M0 ${y(target * displayScale)}H100`} />}
-            {supports.length > 1 && <path className="viz-terrain-surface" d={ridge + `L${supports.at(-1)![0]},94H${supports[0][0]}Z`} />}
-            {supports.length > 1 && <path className="viz-terrain-ridge" pathLength="1" d={ridge} />}
+            {segments.filter((segment) => segment.length > 1).map((segment) => {
+              const ridge = puttingCurve(segment);
+              return <g key={segment[0][0]}>
+                <path className="viz-terrain-surface" d={ridge + `L${segment.at(-1)![0]},94H${segment[0][0]}Z`} />
+                <path className="viz-terrain-ridge" pathLength="1" d={ridge} />
+              </g>;
+            })}
             {rows.map((point, i) => <path key={point.id} className="viz-terrain-point" d={`M${x(i)},${y(point.value * displayScale)}h.001`} />)}
             <path className="viz-terrain-cursor" d={`M${x(index)},4V94`} />
             <path className="viz-terrain-point" data-current="true" d={`M${x(index)},${y(active.value * displayScale)}h.001`} />
@@ -94,7 +103,7 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
           <p>{active.detail} · {active.label}</p>
         </div>
         <dl>
-          <div><dt>Trend {trend[index].count > 0 && `· n ${trend[index].count}`}</dt>
+          <div><dt title="Gaussian bandwidth and effective sample size">Trend · {terrainBandwidthDays}-day{trend[index].value !== null && ` · n ${formatNumber(trend[index].effectiveN, 1)}`}</dt>
             <dd>{trend[index].value === null ? "—" : label(trend[index].value)}</dd></div>
           <div><dt>Season average</dt><dd>{average === null ? "—" : label(average)}</dd></div>
           <div><dt>Recorded rounds</dt><dd>{points.length}</dd></div>

@@ -46,7 +46,7 @@ export function YearDial({ year, rows, month, select, reveal, svgRef }: {
     </g>
     {rows.map((row, i) => {
       const from = monthAngle(year, i), to = monthAngle(year, i + 1);
-      const [x, y] = polar((from + to) / 2, 250);
+      const [x, y] = polar((from + to) / 2, 263);
       return <g key={i} data-current={month === i} data-muted={month !== null && month !== i}
         role="button" aria-label={months[i]} aria-description={`${row.records.length} activities`} aria-pressed={month === i} tabIndex={0}
         onClick={() => select(i)} onKeyDown={(event) => {

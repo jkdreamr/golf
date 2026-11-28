@@ -27,6 +27,7 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await expect(plot.locator(".viz-terrain-point:not([data-current])")).toHaveCount(DEMO_ROUNDS.length);
   await expect(plot.locator(".viz-terrain-ridge")).toHaveAttribute("d", /^M[^C]+C/);
   await chart.press("End");
+  await expect(terrain.getByText(/^Trend · 30-day · n /)).toBeVisible();
   if (hasTouch) await plot.tap({ position: { x: 24, y: 85 } });
   else await plot.click({ position: { x: 24, y: 85 } });
   await expect(chart).not.toHaveAttribute("aria-valuenow", String(DEMO_ROUNDS.length - 1));
@@ -156,6 +157,7 @@ test("practice completion shows the outcomes that were actually logged", async (
   await expect(pulse.locator(".viz-practice-beat[data-outcome='made']")).toHaveCount(2);
   await expect(pulse.locator(".viz-practice-beat[data-outcome='missed']")).toHaveCount(1);
   const attempt = pulse.getByRole("slider", { name: "Select attempt" });
+  for (const label of ["100%", "50%", "0%"]) await expect(attempt.getByText(label, { exact: true })).toBeVisible();
   await attempt.press("Home");
   await expect(attempt).toHaveAttribute("aria-valuetext", "Attempt 1 of 3: Success");
   await attempt.press("End");

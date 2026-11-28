@@ -284,6 +284,12 @@
 .viz-practice-caption, .viz-practice-key { color: var(--ink-secondary); font-size: var(--text-label); }
 .viz-practice-trace, .viz-practice-pairs { --chart-ink: var(--ink); }
 .viz-practice-trace { border-radius: var(--radius-sm); cursor: crosshair; }
+.viz-practice-trace[data-rate-axis] { position: relative; padding-inline-start: 2.75rem; }
+.viz-practice-rate-axis { position: absolute; inset-block: 0; inset-inline-start: 0; width: 2.5rem; pointer-events: none; }
+.viz-practice-rate-axis span {
+  position: absolute; inset-inline-end: 0; transform: translateY(-50%);
+  color: var(--ink-secondary); font-size: var(--text-label);
+}
 .viz-practice-trace svg { display: block; width: 100%; height: 150px; touch-action: pan-y; }
 .viz-practice-trace :is(path, rect), .viz-practice-pairs path { vector-effect: non-scaling-stroke; }
 .viz-practice-line { fill: none; stroke: var(--chart-ink); stroke-width: 1.5px; stroke-linejoin: round; }
@@ -320,6 +326,7 @@
 .viz-pair-hole { stroke: var(--pair-bg, var(--surface)); stroke-width: 4px; stroke-linecap: round; }
 @container viz-instrument (min-width: 720px) {
   .viz-practice-trace svg { height: 235px; }
+  .viz-practice-trace[data-rate-axis] svg { height: 285px; }
   .viz-practice-reading { border-inline-start: 1px solid var(--line); padding-inline-start: var(--space-5); }
 }
 .viz-source { display: inline-flex; align-items: center; min-height: 44px; }

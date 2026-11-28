@@ -68,8 +68,8 @@
 .viz-terrain-dates span { position: absolute; transform: translateX(-50%); }
 .viz-terrain-ridge, .viz-terrain-point, .viz-terrain-cursor, .viz-terrain .chart-target { fill: none; vector-effect: non-scaling-stroke; }
 .viz-terrain-ridge { stroke: var(--chart-ink); stroke-width: 1.5px; }
-.viz-terrain-point { stroke: var(--chart-ink); stroke-width: 4px; stroke-linecap: round; opacity: .38; }
-.viz-terrain-point[data-current="true"] { stroke-width: 8px; opacity: 1; }
+.viz-terrain-point { stroke: var(--ink-secondary); stroke-width: 5px; stroke-linecap: round; }
+.viz-terrain-point[data-current="true"] { stroke: var(--chart-ink); stroke-width: 10px; }
 .viz-terrain-cursor { stroke: var(--line-strong); }
 .viz-terrain-panel { border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
 .viz-terrain-panel :is(h2, p, dl, dd) { margin: 0; }

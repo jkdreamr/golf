@@ -1,17 +1,27 @@
 import { expect, it } from "vitest";
 import { terrainTicks, terrainTrend } from "./terrain-data";
 
-const points = (values: number[]) => values.map((value, i) => ({
-  id: String(i), timestamp: i, label: "", detail: "", value, recorded: 1
+const points = (days: number[], values: number[]) => days.map((day, i) => ({
+  id: String(i), timestamp: day * 86_400_000, label: "", detail: "", value: values[i], recorded: 1
 }));
 
-it("smooths scores without extrapolating observations or counting absent results", () => {
-  const rows = points([10, 10, 30, 10, 10]);
+it("weights measured scores by date and reports their effective sample size", () => {
+  const rows = points([-400, -30, 0, 0, 0, 30], [1000, 30, 10, 10, 10, 30]);
   const trend = terrainTrend(rows);
-  expect(trend[2].count).toBe(5);
-  expect(trend[2].value).toBeGreaterThan(10);
-  expect(trend[2].value).toBeLessThan(20);
-  expect(terrainTrend([{ ...rows[0], recorded: 0 }])).toEqual([{ value: null, count: 0 }]);
+  const half = Math.exp(-.5);
+  expect(trend[2].value).toBeCloseTo((30 + 60 * half) / (3 + 2 * half));
+  expect(trend[2].effectiveN).toBeCloseTo((3 + 2 * half) ** 2 / (3 + 2 * half ** 2));
+  expect(trend[0]).toEqual({ value: null, effectiveN: 1 });
+});
+
+it("suppresses the trend below three effective observations and excludes unknown results", () => {
+  const rows = points([-60, 0, 60], [5, 10, 15]);
+  const mid = terrainTrend(rows)[1];
+  expect(mid.effectiveN).toBeLessThan(3);
+  expect(mid.value).toBeNull();
+  expect(terrainTrend([{ ...rows[0], recorded: 0 }])).toEqual([{ value: null, effectiveN: 0 }]);
+  expect(terrainTrend([{ ...rows[0], timestamp: NaN }])).toEqual([{ value: null, effectiveN: 0 }]);
+  expect(terrainTrend(points([0, 0, 0], [5, 10, 15]))[1]).toEqual({ value: 10, effectiveN: 3 });
   expect(terrainTrend([])).toEqual([]);
 });
 

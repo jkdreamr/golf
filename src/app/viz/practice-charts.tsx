@@ -26,8 +26,10 @@ function PracticeTrace({ rates, index, select, label, valueText, beats }: {
   });
   const width = Math.min(2.6, 60 / rates.length);
   const value = rates[index];
-  return <div className="viz-practice-trace" role="slider" tabIndex={0} aria-label={label} aria-valuemin={0}
+  return <div className="viz-practice-trace" data-rate-axis={beats && true} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0}
     aria-valuemax={rates.length - 1} aria-valuenow={index} aria-valuetext={valueText} onKeyDown={scrub.key}>
+    {beats && <div className="viz-practice-rate-axis" aria-hidden="true">{[1, .5, 0].map((rate) =>
+      <span key={rate} style={{ top: `${y(rate)}%` }}>{formatPercent(rate)}</span>)}</div>}
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" {...scrub.surface((event) => {
       const point = svgPoint(event);
       return point ? Math.round(Math.max(0, Math.min(1, (point.x - 4) / 92)) * (rates.length - 1)) : null;
