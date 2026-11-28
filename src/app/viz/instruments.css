@@ -52,6 +52,10 @@
 .viz-compass-hit { fill: transparent; }
 .viz-compass-wedge {
   fill: var(--chart-ink);
+  stroke: var(--chart-ink);
+  stroke-width: 1px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
   opacity: .23;
   transform-origin: 50% 50%;
   animation: viz-compass-reveal 520ms var(--ease-out) backwards;
@@ -62,7 +66,7 @@
 .viz-compass-sector:nth-of-type(5) .viz-compass-wedge { animation-delay: 84ms; }
 .viz-compass-sector:nth-of-type(6) .viz-compass-wedge { animation-delay: 112ms; }
 .viz-compass-sector[data-selected="true"] .viz-compass-wedge { opacity: 1; }
-.viz-compass-sector[data-middle] .viz-compass-wedge { stroke: var(--chart-ink); stroke-width: 1; opacity: .48; }
+.viz-compass-sector[data-middle] .viz-compass-wedge { opacity: .48; }
 .viz-compass-sector[data-middle][data-selected="true"] .viz-compass-wedge { opacity: 1; }
 .viz-compass-leader { fill: none; stroke: var(--ink-tertiary); stroke-dasharray: 1 4; }
 .viz-compass-tip { fill: var(--ink-secondary); font-size: 13px; paint-order: stroke; stroke: var(--canvas); stroke-width: 3px; }
@@ -114,6 +118,62 @@
 }
 .viz-period button[aria-pressed="true"], .viz-matrix button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
 .viz-period strong { font-size: var(--text-title); }
+.viz-putting-layout { --chart-ink: var(--ink); }
+.viz-putting-plot { min-width: 0; }
+.viz-putting-plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: ew-resize; }
+.viz-putting-green { fill: var(--surface-muted); fill-opacity: .32; }
+.viz-putting-arcs { fill: none; stroke: var(--line); }
+.viz-putting-arcs circle, .viz-putting-axis line, .viz-putting-interval, .viz-putting-cursor line,
+.viz-putting-point, .viz-putting-cup circle { vector-effect: non-scaling-stroke; }
+.viz-putting-axis text { fill: var(--ink-secondary); font-size: 12px; }
+.viz-putting-axis .viz-putting-axis-title { fill: var(--ink); font-size: 11px; font-weight: 600; }
+.viz-putting-axis line { stroke: var(--line); stroke-dasharray: 2 4; }
+.viz-putting-cup circle { fill: var(--surface); stroke: var(--ink-secondary); }
+.viz-putting-cup circle + circle { fill: var(--ink-secondary); }
+.viz-putting-band { fill: var(--chart-ink); fill-opacity: .12; }
+.viz-putting-interval { stroke: var(--line-strong); stroke-width: 3px; stroke-linecap: round; }
+.viz-putting-curve {
+  fill: none;
+  stroke: var(--chart-ink);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: viz-putting-draw 600ms var(--ease-out) both;
+}
+.viz-putting-point { fill: var(--chart-ink); stroke: var(--surface); stroke-width: 1.25px; }
+.viz-putting-halo { fill: var(--surface); stroke: var(--chart-ink); stroke-opacity: .35; vector-effect: non-scaling-stroke; }
+.viz-putting-cursor { fill: var(--chart-ink); stroke: var(--chart-ink); }
+.viz-putting-cursor line { stroke-opacity: .55; stroke-dasharray: 3 4; }
+.viz-putting-range { margin: 0 var(--space-2); max-width: none; grid-template-columns: 1fr auto; gap: 0 var(--space-2); }
+.viz-putting-range span[aria-hidden] { font-weight: 600; color: var(--ink); }
+.viz-putting-range input { grid-column: 1 / -1; accent-color: var(--chart-ink); }
+.viz-putting-panel { display: grid; align-content: center; gap: var(--space-4); min-width: 0; }
+.viz-putting-reading > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.viz-putting-reading strong { font-size: var(--text-reading); font-weight: 650; letter-spacing: -.055em; line-height: 1; }
+.viz-putting-reading span { font-weight: 600; }
+.viz-putting-reading p { margin: var(--space-1) 0 0; color: var(--ink-secondary); font-size: var(--text-label); }
+.viz-putting-distances { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.viz-putting-distances button {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(4ch, auto);
+  gap: var(--space-4);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  text-align: start;
+}
+.viz-putting-distances button[aria-pressed="true"] { background: var(--surface-muted); font-weight: 600; }
+.viz-putting-distances button > :nth-child(2) { font-size: var(--text-label); color: var(--ink-secondary); }
+.viz-putting-distances button > :last-child { text-align: end; }
+@keyframes viz-putting-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .viz-putting-curve { animation: none; }
+}
 .viz-matrix table { border-spacing: var(--space-1); text-align: center; }
 .viz-matrix th { color: var(--ink-secondary); font-size: var(--text-label); white-space: nowrap; }
 .viz-matrix td { min-width: 66px; }
@@ -166,4 +226,7 @@
   .viz-year, .viz-instrument-split { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
   .viz-compass-plot svg { height: 520px; max-width: none; }
   .viz-compass-panel { border-inline-start: 1px solid var(--line); padding: clamp(40px, 8cqi, 104px) var(--space-4) 0 var(--space-8); }
+  .viz-putting-plot svg { height: clamp(350px, 38cqi, 478px); }
+  .viz-putting-panel { border-inline-start: 1px solid var(--line); padding-inline: var(--space-8) var(--space-4); }
+  .viz-putting-reading > div { display: grid; }
 }

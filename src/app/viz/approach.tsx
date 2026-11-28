@@ -18,6 +18,8 @@ const takeaways: Record<Direction, string> = {
 };
 const center = 204;
 const outer = 166;
+const pinRadius = 10;
+const innerGap = 2;
 const halfAngle = Math.PI / 5.5;
 const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
 const scaleMarks = [.1, .25, .5, 1];
@@ -26,10 +28,12 @@ function polar(radius: number, angle: number) {
   return [center + radius * Math.cos(angle), center + radius * Math.sin(angle)];
 }
 
-function wedge(radius: number, angle: number) {
+function wedge(radius: number, angle: number, inner = 0) {
   const start = polar(radius, angle - halfAngle);
   const end = polar(radius, angle + halfAngle);
-  return `M${center} ${center}L${start.join(" ")}A${radius} ${radius} 0 0 1 ${end.join(" ")}Z`;
+  const base = polar(inner, angle - halfAngle);
+  const heel = polar(inner, angle + halfAngle);
+  return `M${base.join(" ")}L${start.join(" ")}A${radius} ${radius} 0 0 1 ${end.join(" ")}L${heel.join(" ")}A${inner} ${inner} 0 0 0 ${base.join(" ")}Z`;
 }
 
 function disc(radius: number) {
@@ -56,6 +60,9 @@ export function MissCompass({ rounds, demo }: { rounds: Round[]; demo?: boolean 
   const points = [...byRound.values()].sort((a, b) => b.round.startedAt.localeCompare(a.round.startedAt));
   const total = outcomes.length;
   const share = (count: number) => total ? count / total : 0;
+  const otherShare = share(bins.find((bin) => bin.direction === "other")!.matches.length);
+  const ringRadius = Math.sqrt(pinRadius ** 2 + outer ** 2 * otherShare * halfAngle / Math.PI);
+  const wedgeBase = ringRadius + innerGap;
   const countLabel = (count: number) => `${count} ${count === 1 ? "miss" : "misses"}`;
   const sourceLink = (round: Round) => routeHref(demo ? "demo" : "game", { round: round.id });
   return <Instrument title="Miss compass" takeaway={!total ? "No directions recorded"
@@ -75,7 +82,7 @@ export function MissCompass({ rounds, demo }: { rounds: Round[]; demo?: boolean 
             const count = bins.find((bin) => bin.direction === item)!.matches.length;
             const ratio = share(count);
             const middle = item === "other";
-            const radius = outer * Math.sqrt(ratio * (middle ? halfAngle / Math.PI : 1));
+            const radius = middle ? ringRadius : Math.sqrt(wedgeBase ** 2 + outer ** 2 * ratio);
             const angle = angles[i];
             const offset = Math.max(radius, 50) + 15;
             const [tipX, tipY] = middle ? [center + 65, center + 66] : polar(offset, angle);
@@ -88,7 +95,7 @@ export function MissCompass({ rounds, demo }: { rounds: Round[]; demo?: boolean 
               : item === "left" ? x < 52 ? "start" : "end" : "middle";
             return <g key={item} className="viz-compass-sector" data-selected={selected} data-middle={middle || undefined} onClick={select}>
               <path className="viz-compass-hit" d={middle ? disc(26) : wedge(outer + 22, angle)} aria-hidden="true" />
-              <path className="viz-compass-wedge" d={middle ? disc(radius) : wedge(radius, angle)}
+              <path className="viz-compass-wedge" d={middle ? disc(radius) : wedge(radius, angle, wedgeBase)}
                 role="button" tabIndex={0} aria-pressed={selected} onKeyDown={(event) => activate(event, select)}
                 aria-label={`${capitalize(item)}, ${countLabel(count)}, ${formatPercent(ratio)}`} />
               {middle && <path className="viz-compass-leader" aria-hidden="true" d={`M${leaderX} ${leaderY}L${x - 8} ${y - 4}`} />}
@@ -99,7 +106,7 @@ export function MissCompass({ rounds, demo }: { rounds: Round[]; demo?: boolean 
             </g>;
           })}
           <g className="viz-compass-pin" aria-hidden="true" transform={`translate(${center} ${center})`}>
-            <circle r="10" />
+            <circle r={pinRadius} />
             <path d="M-3 5V-6L5-3L-3 0" />
           </g>
         </svg>
