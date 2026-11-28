@@ -224,6 +224,25 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   await expect(button(page, /Hole 1, Score: 4/)).toBeVisible();
 });
 
+test("round completion distinguishes an albatross from an eagle", async ({ page }) => {
+  await page.goto("/#game");
+  await button(page, "Record a Round").click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Albatross Links");
+  await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("5");
+  await page.getByRole("spinbutton", { name: "Hole 2 par", exact: true }).fill("4");
+  await button(page, "Start Round").click();
+  const strokes = page.getByRole("spinbutton", { name: "Strokes on this Hole" });
+  await strokes.fill("2");
+  await button(page, "Next hole").click();
+  await strokes.fill("2");
+  await button(page, "More").click();
+  await button(page, "Finish round").click();
+  const completion = page.getByRole("dialog", { name: "Round complete" });
+  await expect(completion.getByText("1 albatross", { exact: true })).toBeVisible();
+  await expect(completion.getByText("1 eagle", { exact: true })).toBeVisible();
+  await expect(completion.getByRole("button", { name: "Hole 1, Score: 2" })).toHaveClass(/scorecard__cell--eagle/);
+});
+
 test("short landscape Record scrolls its controls without covering Next hole", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await startRound(page, "Landscape Links");

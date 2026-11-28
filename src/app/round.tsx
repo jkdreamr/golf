@@ -246,10 +246,11 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
 
 type ScorecardMetric = "score" | "putts" | "gir" | "fairway" | "penalties" | string;
 
-function scoreRelation(score: number | null, par: number | null): "eagle" | "birdie" | "par" | "bogey" | "double" | "unknown" {
+function scoreRelation(score: number | null, par: number | null): "albatross" | "eagle" | "birdie" | "par" | "bogey" | "double" | "unknown" {
   if (score === null || par === null) return "unknown";
   const diff = score - par;
-  if (diff <= -2) return "eagle";
+  if (diff <= -3) return "albatross";
+  if (diff === -2) return "eagle";
   if (diff === -1) return "birdie";
   if (diff === 0) return "par";
   if (diff === 1) return "bogey";
@@ -319,7 +320,7 @@ export function LivingScorecard({
       <button
         type="button"
         data-hole-index={hole.number - 1}
-        className={`scorecard__cell ${metric === "score" && relation !== "unknown" ? `scorecard__cell--${relation}` : ""} ${hole.number - 1 === selectedHole ? "is-current" : ""}`}
+        className={`scorecard__cell ${relation !== "unknown" ? `scorecard__cell--${relation === "albatross" ? "eagle" : relation}` : ""} ${hole.number - 1 === selectedHole ? "is-current" : ""}`}
         onClick={() => onSelectHole(hole.number - 1)}
         aria-pressed={hole.number - 1 === selectedHole}
         onKeyDown={(event) => {
@@ -612,6 +613,7 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
   const outcomes = [["Putts", summary.putts.recorded ? summary.putts.total : "–"], ["GIR", summary.greens.recorded ? summary.greens.hits + "/" + summary.greens.recorded : "–"], ["Fairways", summary.fairways.recorded ? summary.fairways.hits + "/" + summary.fairways.recorded : "–"], ["Scrambling", summary.scrambling.recorded ? summary.scrambling.hits + "/" + summary.scrambling.recorded : "–"], ["Penalties", summary.penalties.recorded ? summary.penalties.total : "–"]] as const;
   const birdies = round.holes.filter((item) => item.played && scoreRelation(item.score, item.par) === "birdie").length;
   const eagles = round.holes.filter((item) => item.played && scoreRelation(item.score, item.par) === "eagle").length;
+  const albatrosses = round.holes.filter((item) => item.played && scoreRelation(item.score, item.par) === "albatross").length;
   const front = scorecardTotal(round.holes.slice(0, 9), "score");
   const back = round.holeCount === 18 ? scorecardTotal(round.holes.slice(9), "score") : null;
 
@@ -640,7 +642,7 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
       <div className="page-content v3-review v3-finish">
         <h1>Round complete</h1><p>{round.courseName}</p>{hero}
         <p>Front {front}{back !== null && "  ·  Back " + back}</p>{scorecard}
-        {(birdies > 0 || eagles > 0) && <ul className="v3-highlights">{birdies > 0 && <li>{birdies} {birdies === 1 ? "birdie" : "birdies"}</li>}{eagles > 0 && <li>{eagles} {eagles === 1 ? "eagle" : "eagles"}</li>}</ul>}
+        {(birdies > 0 || eagles > 0 || albatrosses > 0) && <ul className="v3-highlights">{albatrosses > 0 && <li>{albatrosses} {albatrosses === 1 ? "albatross" : "albatrosses"}</li>}{eagles > 0 && <li>{eagles} {eagles === 1 ? "eagle" : "eagles"}</li>}{birdies > 0 && <li>{birdies} {birdies === 1 ? "birdie" : "birdies"}</li>}</ul>}
         <button className="button button--primary" onClick={() => onDone(round)}>Done</button>
       </div>
     </Fullscreen>}

@@ -38,7 +38,7 @@
 .v3-hole-strip button { min-width: 0; flex: 1 1 0; max-width: 36px; height: 38px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; }
 .v3-hole-strip button span { width: 9px; height: 9px; border-radius: 50%; background: var(--tint-strong); }
 .v3-hole-strip button[data-score="par"] span { background: var(--ink-secondary); }
-.v3-hole-strip button:is([data-score="birdie"],[data-score="eagle"]) span { background: var(--positive); }
+.v3-hole-strip button:is([data-score="birdie"],[data-score="eagle"],[data-score="albatross"]) span { background: var(--positive); }
 .v3-hole-strip button:is([data-score="bogey"],[data-score="double"]) span { background: var(--negative); }
 .v3-hole-strip button[aria-current="step"] span { outline: 1px solid var(--accent); outline-offset: 3px; }
 .v3-instrument__main { display: grid; align-content: center; min-height: 0; touch-action: pan-y; }
