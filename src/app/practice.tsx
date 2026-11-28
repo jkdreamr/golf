@@ -203,7 +203,7 @@ function PracticeRunner({
   const [notes, setNotes] = useState(session.notes);
   const [noteOpen, setNoteOpen] = useState(false);
   const [clubOpen, setClubOpen] = useState(false);
-  const [finished, setFinished] = useState(false);
+  const [showResult, setShowResult] = useState(false);
   const [busy, setBusy] = useState(false);
 
   if (!routine || !firstDrill) {
@@ -217,6 +217,7 @@ function PracticeRunner({
   const currentAttemptNumber = attempts.length + 1;
   const clubs = String(drill.settings.clubs ?? "Driver,3W,5W,4i,5i,6i,7i,8i,9i,PW,GW,SW,LW").split(",");
   const attemptGoal = drill.kind === "putting-ladder" ? distances.length * repsPerDistance : drill.kind === "up-and-down" ? 10 : null;
+  const finished = showResult || (attemptGoal !== null && attempts.length >= attemptGoal);
   const makeRate = attempts.filter((attempt) => attempt.made !== null).length
     ? attempts.filter((attempt) => attempt.made).length / attempts.filter((attempt) => attempt.made !== null).length
     : null;
@@ -227,12 +228,22 @@ function PracticeRunner({
     try {
       const updated = await addPracticeAttempt(session.id, { ...input, drillId: drill.id });
       onSessionChange(updated);
-      if (attemptGoal !== null && updated.attempts.length === attemptGoal) setFinished(true);
       if (drill.kind === "approach-random") setRandomTarget(nextTarget());
       setCarry("");
       setTotal("");
     } catch {
       setSaveError("This attempt could not be saved.");
+    } finally { setBusy(false); }
+  }
+
+  async function undoAttempt() {
+    setSaveError("");
+    setBusy(true);
+    try {
+      onSessionChange(await undoPracticeAttempt(session.id));
+      setShowResult(false);
+    } catch {
+      setSaveError("This attempt could not be undone.");
     } finally { setBusy(false); }
   }
 
@@ -288,7 +299,9 @@ function PracticeRunner({
           <strong>{makeRate === null ? attempts.length : formatNumber(makeRate * 100, 0) + "%"}</strong>
           <span>{makeRate === null ? "Attempts" : "Make rate"}</span>
           {makeRate !== null && best !== null && <small>Previous best {formatNumber(best * 100, 0)}%</small>}
-          <button className="button button--primary" onClick={onFinish}>Done</button>
+          {saveError && <p className="form-error" role="alert">{saveError}</p>}
+          <button className="button button--primary" disabled={busy} onClick={onFinish}>Done</button>
+          <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={() => void undoAttempt()}>Undo last attempt</button>
         </div> : <>
           <div className="v3-drill__content">
             {renderDrill()}
@@ -296,8 +309,8 @@ function PracticeRunner({
             <span role="status" className="sr-only">{attempts.length} attempts</span>
           </div>
           <footer className="v3-drill__footer">
-            <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={async () => onSessionChange(await undoPracticeAttempt(session.id))}>Undo</button>
-            <button className="text-button" type="button" onClick={() => setFinished(true)}>Finish Session</button>
+            <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={() => void undoAttempt()}>Undo</button>
+            <button className="text-button" type="button" disabled={busy} onClick={() => setShowResult(true)}>Finish Session</button>
           </footer>
         </>}
       </div>

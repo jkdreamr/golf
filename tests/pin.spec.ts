@@ -266,6 +266,19 @@ test("all six practice drills record and undo a result", async ({ page }) => {
   }
 });
 
+test("can undo the attempt that automatically completes a drill", async ({ page }) => {
+  await page.goto("/#practice");
+  await button(page, /^Up & down challenge/).click();
+  const made = button(page, "Made");
+  for (let i = 0; i < 10; i++) await made.click();
+  await expect(page.getByRole("dialog", { name: "Practice complete" })).toBeVisible();
+  await button(page, "Undo last attempt").click();
+  await expect(page.getByRole("status").filter({ hasText: "9 attempts" })).toHaveCount(1);
+  await button(page, "Missed").click();
+  await expect(page.getByText("90%", { exact: true })).toBeVisible();
+  await button(page, "Done").click();
+});
+
 test("template changes do not rename historical statistics", async ({ page }) => {
   await page.goto("/#data");
   await button(page, "Templates").click();
