@@ -10,7 +10,7 @@ test.beforeEach(({}, info) => {
 
 async function shot(page: Page, info: TestInfo, name: string) {
   const folder = process.env.PIN_COURSE_SCREENSHOTS;
-  if (folder) await page.screenshot({ path: `${folder}/${name}-${info.project.name.replaceAll(" ", "-")}.png`, scale: "css" });
+  if (folder) await page.screenshot({ path: `${folder}/${name}-${info.project.name.replaceAll(" ", "-")}.png`, scale: "css", animations: "disabled" });
 }
 
 test("confirms the catalog scorecard before recording and freezes the submitted data", async ({ page }, info) => {
@@ -22,6 +22,22 @@ test("confirms the catalog scorecard before recording and freezes the submitted 
   await expect(page.getByText("No matching courses")).toBeVisible();
   await search.fill("stanford");
   await page.getByRole("button", { name: new RegExp(stanford) }).click();
+  if (info.project.name.startsWith("iPhone")) {
+    const drawer = page.getByRole("dialog", { name: "Scorecard" });
+    await expect(drawer).toBeVisible();
+    const handle = drawer.locator(".course-drawer-handle");
+    await drawer.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)));
+    expect((await drawer.boundingBox())?.y).toBeGreaterThan(340);
+    const box = (await handle.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 220, { steps: 8 });
+    await page.mouse.up();
+    await expect(drawer).toHaveAttribute("data-expanded", "");
+    await drawer.getByRole("button", { name: "Close dialog" }).click();
+    await expect(search).toHaveValue("stanford");
+    await page.getByRole("button", { name: new RegExp(stanford) }).click();
+  }
   const useCard = page.getByRole("button", { name: "Use scorecard" });
   await expect(useCard).toBeDisabled();
   await page.getByRole("radio", { name: "Front nine" }).check();
@@ -68,6 +84,10 @@ test("opens a saved pack offline, prints a hole, and keeps private prep notes", 
   await expect(map.locator(".hole-map-wood").first()).toBeAttached();
   await expect(page.getByRole("heading", { name: "Hazard carries" })).toBeVisible();
   await expect(page.getByText("No scores on this hole")).toBeVisible();
+  const notesButton = page.getByRole("button", { name: "Private note", exact: true });
+  const noteField = page.getByRole("textbox", { name: "Private note" });
+  const closeNote = page.getByRole("dialog", { name: "Private note" }).getByRole("button", { name: "Close dialog" });
+  await expect(noteField).toBeHidden();
   const camera = map.locator(".hole-camera");
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(camera).toHaveAttribute("transform", "translate(0 0) scale(1.4)");
@@ -100,36 +120,60 @@ test("opens a saved pack offline, prints a hole, and keeps private prep notes", 
   await expect(camera).toHaveAttribute("transform", "translate(0 0) scale(1)");
   if (info.project.name.startsWith("iPhone")) {
     const rail = page.locator(".hole-rail");
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await expect(rail).toBeInViewport();
-    await expect(rail.getByText("Center", { exact: true })).toBeVisible();
+    await expect(rail.getByText("Green Center", { exact: true })).toBeVisible();
+    await expect(page.locator(".hole-target")).toContainText("465");
     expect((await map.boundingBox())?.height).toBeGreaterThanOrEqual(844);
-    await page.getByRole("button", { name: "Details", exact: true }).click();
+    await page.getByRole("button", { name: "Hole details", exact: true }).click();
     await expect(page.getByRole("complementary", { name: "Hole details" })).toBeFocused();
+    const swipe = (element: SVGElement, dx: number) => {
+      const svg = element as SVGSVGElement;
+      const capture = svg.setPointerCapture;
+      svg.setPointerCapture = () => undefined;
+      const { left, top, width, height } = svg.getBoundingClientRect();
+      const send = (type: string, delta: number) => svg.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, pointerId: 1, pointerType: "touch", clientX: left + width * .65 + delta, clientY: top + height / 2,
+      }));
+      try { send("pointerdown", 0); send("pointermove", dx); send("pointerup", dx); }
+      finally { svg.setPointerCapture = capture; }
+    };
+    await map.evaluate(swipe, -80);
+    const nextMap = page.getByRole("img", { name: "Mapped route for hole 3" });
+    await expect(nextMap).toHaveAttribute("data-hole-swipe", "next");
+    await nextMap.evaluate(swipe, 80);
+    await expect(map).toHaveAttribute("data-hole-swipe", "previous");
   }
-  await page.getByLabel("Private note").fill("Aim left from the tee");
+  await notesButton.click();
+  await noteField.fill("Aim left from the tee");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByText("Note saved")).toBeVisible();
+  await closeNote.click();
   await page.getByRole("button", { name: "Previous hole" }).click();
-  await expect(page.getByLabel("Private note")).toHaveValue("");
+  await notesButton.click();
+  await expect(noteField).toHaveValue("");
+  await closeNote.click();
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe("activated");
   await context.setOffline(true);
   await page.reload();
   await page.getByRole("button", { name: "Next hole" }).click();
-  await expect(page.getByLabel("Private note")).toHaveValue("Aim left from the tee");
+  await notesButton.click();
+  await expect(noteField).toHaveValue("Aim left from the tee");
+  if (info.project.name.startsWith("iPhone")) await shot(page, info, "yardage-details");
+  await page.emulateMedia({ media: "print" });
+  await expect(noteField).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await closeNote.click();
   await expect(page.getByRole("img", { name: "Mapped route for hole 2" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await shot(page, info, "yardage");
-  if (info.project.name.startsWith("iPhone") && process.env.PIN_COURSE_SCREENSHOTS) {
-    await page.getByLabel("Private note").scrollIntoViewIfNeeded();
-    await shot(page, info, "yardage-details");
-  }
   await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "yes"; }; });
   await page.getByRole("button", { name: "Print hole" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
   await page.emulateMedia({ media: "print" });
   await expect(page.getByText("© OpenStreetMap contributors")).toBeVisible();
-  await expect(page.getByLabel("Private note")).toBeHidden();
+  await expect(noteField).toBeHidden();
   await expect(page.getByRole("img", { name: "Mapped route for hole 2" })).toBeVisible();
   await page.emulateMedia({ media: "screen" });
   await page.getByText("Pre-round brief", { exact: true }).click();

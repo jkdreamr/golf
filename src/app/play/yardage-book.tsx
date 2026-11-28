@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { ChevronLeft, ChevronRight, Flag, Menu, NotebookPen, Printer } from "lucide-react";
 import { db } from "../../data/database";
 import { courseData, getCatalog, getCoursePack, removeCoursePack, saveCoursePack, type CatalogCourse, type HoleMap, type SavedCoursePack } from "../../data/course-catalog";
 import { getCourseNote, maxCourseNote, saveCourseNote } from "../../data/course-notes";
 import type { Round } from "../../domain/types";
 import { useIntelligence, type AiResult } from "../../intelligence/ai";
+import { Sheet } from "../ui/sheet";
+import { CourseDrawer, useCourseDrawer } from "./course-drawer";
 import { CourseAttribution, CourseSearch } from "./catalog-picker";
 import { HoleDiagram } from "./hole-map";
 
@@ -22,6 +25,9 @@ function MappedBook({ courseId }: { courseId: string }) {
   const [error, setError] = useState("");
   const [number, setNumber] = useState(1);
   const [saving, setSaving] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const drawer = useCourseDrawer();
+  const [swipe, setSwipe] = useState<"next" | "previous">();
   const strip = useRef<HTMLDivElement>(null);
   const inspector = useRef<HTMLElement>(null);
   const saved = useLiveQuery(() => courseData.packs.get(courseId).then(Boolean, () => false), [courseId]);
@@ -51,38 +57,43 @@ function MappedBook({ courseId }: { courseId: string }) {
     finally { setSaving(false); }
   }
   const hole = data?.asset.pack.holes[number - 1];
-  return <article className={hole ? "yardage-book yardage-book--mapped" : "yardage-book"}>
+  function select(selected: number, direction?: "next" | "previous") {
+    if (!data?.asset.pack.holes[selected - 1]) return;
+    setSwipe(direction);
+    setNumber(selected);
+  }
+  return <article data-vaul-drawer-wrapper={notesOpen && drawer ? "" : undefined} className={hole ? "yardage-book yardage-book--mapped" : "yardage-book"}>
     <div className="yardage-top yardage-control">
-      <a className="yardage-back" href="#yardage">‹ Yardage books</a>
-      {hole && <button className="button button--secondary" type="button" onClick={() => window.print()}>Print hole</button>}
+      <a className="yardage-back" href="#yardage" aria-label="Yardage books"><ChevronLeft size={18} aria-hidden="true" /><span>Yardage books</span></a>
+      {hole && <button className="button button--secondary yardage-print" type="button" aria-label="Print hole" onClick={() => window.print()}><Printer size={18} aria-hidden="true" /><span>Print hole</span></button>}
     </div>
     {!data || !hole ? <p role="status">{error || "Loading yardage book…"}</p> : <>
-      <header className="page-heading yardage-heading">
-        <span className="hole-heading-meta" aria-hidden="true">Hole {number}{hole.par !== null && <small>Par {hole.par}</small>}</span>
-        <h1>{data.course.name}</h1>
-      </header>
+      <header className="page-heading yardage-heading"><h1>{data.course.name}</h1></header>
+      <div className="hole-headbar yardage-control">
+        <span className="hole-heading-meta" aria-label={`Hole ${number}${hole.par === null ? "" : ` par ${hole.par}`}`}><strong>{number}</strong>{hole.par !== null && <span>P{hole.par}</span>}</span>
+        <div className="hole-target"><span className="hole-target-mark"><Flag size={19} aria-hidden="true" /></span><span className="sr-only">Estimated green center from tee: </span>{hole.distances[1] ?? "—"}<small>yd</small></div>
+      </div>
       <div className="hole-strip yardage-control" role="group" aria-label="Select hole">
-        <button type="button" aria-label="Previous hole" disabled={number === 1} onClick={() => setNumber(number - 1)}>‹</button>
+        <button type="button" aria-label="Previous hole" disabled={number === 1} onClick={() => select(number - 1)}><ChevronLeft size={18} aria-hidden="true" /></button>
         <div className="hole-strip-list" ref={strip}>
-          {data.asset.pack.holes.map(({ number: item }) => <button type="button" key={item} aria-label={`Hole ${item}`} aria-current={number === item ? true : undefined} onClick={() => setNumber(item)}>{item}</button>)}
+          {data.asset.pack.holes.map(({ number: item }) => <button type="button" key={item} aria-label={`Hole ${item}`} aria-current={number === item ? true : undefined} onClick={() => select(item)}>{item}</button>)}
         </div>
-        <button type="button" aria-label="Next hole" disabled={number === data.asset.pack.holes.length} onClick={() => setNumber(number + 1)}>›</button>
+        <button type="button" aria-label="Next hole" disabled={number === data.asset.pack.holes.length} onClick={() => select(number + 1)}><ChevronRight size={18} aria-hidden="true" /></button>
       </div>
       <div className="yardage-spread">
         <div className="hole-sheet">
-          <HoleDiagram key={number} hole={hole} />
+          <HoleDiagram key={number} hole={hole} transition={swipe} onSwipe={(direction) => select(number + (direction === "next" ? 1 : -1), direction)} actions={<>
+            <button type="button" aria-label="Private note" title="Private note" onClick={() => setNotesOpen(true)}><NotebookPen size={17} aria-hidden="true" /></button>
+            <button className="hole-details-link" type="button" aria-label="Hole details" title="Hole details" onClick={() => inspector.current?.focus()}><Menu size={19} aria-hidden="true" /></button>
+          </>} />
           <div className="hole-rail yardage-control" aria-label="Mapped yardages from tee">
-            <span className="hole-rail-caption">From tee</span>
-            <GreenDistances hole={hole} />
+            <GreenDistances hole={hole} edgeLabels />
             {hole.carries.length > 0 && <dl className="rail-carries">
               {hole.carries.map(({ number, label, yards }) => <div key={number}>
-                <dt><span className="carry-number">{number}</span>{label}</dt><dd>{yards}<small> yd</small></dd>
+                <dt>{label} {number}</dt><dd>{yards}</dd>
               </div>)}
             </dl>}
           </div>
-          <button className="hole-details-link yardage-control" type="button" onClick={() => inspector.current?.focus()}>
-            Details <span aria-hidden="true">⌄</span>
-          </button>
         </div>
         <aside className="yardage-inspector" aria-label="Hole details" ref={inspector} tabIndex={-1}>
           <div className="yardage-inspector-head">
@@ -91,7 +102,6 @@ function MappedBook({ courseId }: { courseId: string }) {
           </div>
           <HoleDistances hole={hole} />
           <div className="yardage-control">
-            <NoteEditor key={number} courseId={courseId} hole={number} />
             <HoleHistory course={data.course} hole={number} />
             <CourseBrief courseId={courseId} />
           </div>
@@ -103,20 +113,24 @@ function MappedBook({ courseId }: { courseId: string }) {
         <small>{Math.ceil(data.asset.bytes / 1024)} KB · {saved ? "Saved on device" : "Included with Pin"}</small>
         {error && <p role="status">{error}</p>}
       </footer>
+      {notesOpen && (drawer
+        ? <CourseDrawer title="Private note" onClose={() => setNotesOpen(false)}><NoteEditor key={number} courseId={courseId} hole={number} /></CourseDrawer>
+        : <Sheet title="Private note" className="yardage-control" onClose={() => setNotesOpen(false)}><NoteEditor key={number} courseId={courseId} hole={number} /></Sheet>)}
     </>}
   </article>;
 }
 
-function GreenDistances({ hole }: { hole: HoleMap }) {
-  return <dl className="green-distances">{(["Back", "Center", "Front"] as const).map((label, index) => {
+function GreenDistances({ hole, edgeLabels = false }: { hole: HoleMap; edgeLabels?: boolean }) {
+  const labels = edgeLabels ? ["Back Edge", "Green Center", "Front Edge"] : ["Back", "Center", "Front"];
+  return <dl className="green-distances">{labels.map((label, index) => {
     const yards = hole.distances[2 - index];
-    return <div key={label}><dt>{label}</dt><dd>{yards == null ? "—" : <>{yards}<small> yd</small></>}</dd></div>;
+    return <div key={label}><dt>{label}</dt><dd>{yards ?? "—"}{!edgeLabels && yards != null && <small> yd</small>}</dd></div>;
   })}</dl>;
 }
 
 function HoleDistances({ hole }: { hole: HoleMap }) {
   return <>
-    <p className="yardage-caption">From tee · mapped estimates</p>
+    <p className="yardage-caption">From tee</p>
     <GreenDistances hole={hole} />
     <section className="yardage-panel">
       <h3>Hazard carries</h3>
@@ -164,7 +178,7 @@ function NoteEditor({ courseId, hole }: { courseId: string; hole: number }) {
     finally { setSaving(false); }
   }
   return <form className="yardage-note form-stack" onSubmit={(event) => void save(event)}>
-    <label className="field"><span>Private note</span><textarea maxLength={maxCourseNote} rows={2} value={draft ?? note ?? ""} disabled={note == null || saving} onChange={(event) => { setDraft(event.target.value); setFeedback(""); }} /></label>
+    <textarea className="yardage-note-input" aria-label="Private note" maxLength={maxCourseNote} rows={4} value={draft ?? note ?? ""} disabled={note == null || saving} onChange={(event) => { setDraft(event.target.value); setFeedback(""); }} />
     <div className="yardage-actions"><button className="button button--secondary" disabled={draft === undefined || saving}>Save note</button><small role="status">{note === null ? "Notes unavailable" : feedback}</small></div>
   </form>;
 }

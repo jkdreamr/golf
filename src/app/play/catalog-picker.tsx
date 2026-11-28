@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getCatalog, getCoursePack, osmCopyright, scorecardPars, searchCourses, type CatalogCourse, type CoursePack } from "../../data/course-catalog";
 import type { CatalogLayout } from "../../domain/types";
 import { routeHref } from "../shell/router";
+import { CourseDrawer, useCourseDrawer } from "./course-drawer";
 import "./course-prep.css";
 
 export type ConfirmedCourse = { course: CatalogCourse; layout: CatalogLayout; tee: string; pars: (number | null)[] };
@@ -37,13 +38,20 @@ function CourseLabel({ course }: { course: CatalogCourse }) {
 
 export function CatalogPicker({ onConfirm, onCancel }: { onConfirm: (selection: ConfirmedCourse) => void; onCancel: () => void }) {
   const [course, setCourse] = useState<CatalogCourse>();
-  return <section className="course-picker" aria-label="Course catalog">
-    {!course ? <><CourseSearch onSelect={setCourse} /><button type="button" className="button button--quiet" onClick={onCancel}>Cancel search</button></>
-      : <ConfirmCard key={course.id} course={course} onConfirm={onConfirm} onBack={() => setCourse(undefined)} />}
+  const [container, setContainer] = useState<HTMLElement>();
+  const drawer = useCourseDrawer();
+  const close = () => setCourse(undefined);
+  return <section className="course-picker" aria-label="Course catalog" ref={(node) => { if (node) setContainer(node.closest("dialog") ?? undefined); }}>
+    {(!course || drawer) && <div data-vaul-drawer-wrapper={drawer && course ? "" : undefined}>
+      <CourseSearch onSelect={setCourse} /><button type="button" className="button button--quiet" onClick={onCancel}>Cancel search</button>
+    </div>}
+    {course && (drawer && container
+      ? <CourseDrawer title="Scorecard" onClose={close} container={container}><ConfirmCard key={course.id} course={course} onConfirm={onConfirm} /></CourseDrawer>
+      : <ConfirmCard key={course.id} course={course} onConfirm={onConfirm} onBack={close} />)}
   </section>;
 }
 
-function ConfirmCard({ course, onConfirm, onBack }: { course: CatalogCourse; onConfirm: (selection: ConfirmedCourse) => void; onBack: () => void }) {
+function ConfirmCard({ course, onConfirm, onBack }: { course: CatalogCourse; onConfirm: (selection: ConfirmedCourse) => void; onBack?: () => void }) {
   const [pack, setPack] = useState<CoursePack>();
   const [loading, setLoading] = useState(!!course.mapped);
   const [layout, setLayout] = useState<ConfirmedCourse["layout"]>();
@@ -61,7 +69,7 @@ function ConfirmCard({ course, onConfirm, onBack }: { course: CatalogCourse; onC
     ? [["front", "Front nine"], ["back", "Back nine"], ["full", "18 holes"]]
     : [["front", "9 holes"], ["full", "18 holes"]];
   return <div className="form-stack course-confirm">
-    <button type="button" className="course-confirm-back" onClick={onBack}>‹ Back to search</button>
+    {onBack && <button type="button" className="course-confirm-back" onClick={onBack}>‹ Back to search</button>}
     <strong>{course.name}</strong>
     <fieldset className="course-segments" disabled={loading}><legend>Layout</legend><div>
       {layouts.map(([value, label]) => <label key={value}><input type="radio" name="catalog-layout" checked={layout === value} onChange={() => setLayout(value)} /><span>{label}</span></label>)}
@@ -70,7 +78,7 @@ function ConfirmCard({ course, onConfirm, onBack }: { course: CatalogCourse; onC
       {[["named", "Enter tee"], ["unknown", "Unknown tee"]].map(([value, label]) => <label key={value}><input type="radio" name="catalog-tee" checked={teeChoice === value} onChange={() => setTeeChoice(value)} /><span>{label}</span></label>)}
     </div></fieldset>
     {teeChoice === "named" && <label className="field"><span>Tee name</span><input value={tee} maxLength={40} onChange={(event) => setTee(event.target.value)} /></label>}
-    <small>{loading ? "Loading mapped pars…" : pack ? "Mapped pars. Check your card." : "No mapped card. Enter your own."}</small>
+    <small>{loading ? "Loading pars…" : pack ? "Mapped pars" : "No mapped pars"}</small>
     <button type="button" className="button button--primary" disabled={!ready} onClick={() => {
         if (ready && layout) onConfirm({ course, layout, tee: teeChoice === "named" ? tee.trim() : "", pars: scorecardPars(pack, layout === "front" ? 9 : 18) });
     }}>Use scorecard</button>

@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { HoleMap } from "../../data/course-catalog";
 
 type Point = { x: number; y: number };
@@ -22,7 +23,7 @@ export function fitHole(hole: HoleMap, width: number, height: number) {
   const fit = Math.min(width * (mobile ? .65 : .90) / Math.max(1, right - left),
     (height - (mobile ? 164 : 52)) * .90 / Math.max(1, bottom - top));
   return { fit, x: (left + right) / 2, y: (top + bottom) / 2,
-    screenX: width * (mobile ? .62 : .50), screenY: height / 2 - (mobile ? 16 : 0) };
+    screenX: width * (mobile ? .63 : .50), screenY: height / 2 - (mobile ? 12 : 0) };
 }
 
 export function moveCamera(camera: Camera, factor: number, from: Point, to: Point, width: number, height: number): Camera {
@@ -38,10 +39,13 @@ function gesture(points: Map<number, Point>) {
   return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: Math.hypot(a.x - b.x, a.y - b.y) } : { ...a, span: 1 };
 }
 
-export function HoleDiagram({ hole }: { hole: HoleMap }) {
+type SwipeDirection = "next" | "previous";
+
+export function HoleDiagram({ hole, actions, transition, onSwipe }: { hole: HoleMap; actions?: ReactNode; transition?: SwipeDirection; onSwipe?: (direction: SwipeDirection) => void }) {
   const frame = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, Point>());
+  const swipe = useRef<{ id: number; start: Point } | null>(null);
   const [size, setSize] = useState({ width: 480, height: 530 });
   const [camera, setCamera] = useState(home);
   const fairway = useId();
@@ -82,7 +86,10 @@ export function HoleDiagram({ hole }: { hole: HoleMap }) {
   }
   function start(event: PointerEvent<SVGSVGElement>) {
     if (event.button !== 0 || pointers.current.size >= 2) return;
-    pointers.current.set(event.pointerId, centered(event, event.currentTarget));
+    const point = centered(event, event.currentTarget);
+    swipe.current = mobile && event.pointerType === "touch" && camera.zoom === 1 && !pointers.current.size
+      ? { id: event.pointerId, start: point } : null;
+    pointers.current.set(event.pointerId, point);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function move(event: PointerEvent<SVGSVGElement>) {
@@ -92,18 +99,27 @@ export function HoleDiagram({ hole }: { hole: HoleMap }) {
     const to = gesture(pointers.current);
     setCamera((current) => moveCamera(current, from.span ? to.span / from.span : 1, from, to, width, height));
   }
-  function end(event: PointerEvent<SVGSVGElement>) { pointers.current.delete(event.pointerId); }
+  function end(event: PointerEvent<SVGSVGElement>) {
+    pointers.current.delete(event.pointerId);
+    if (swipe.current?.id !== event.pointerId) return;
+    const { start } = swipe.current;
+    swipe.current = null;
+    if (event.type !== "pointerup") return;
+    const point = centered(event, event.currentTarget);
+    const dx = point.x - start.x, dy = point.y - start.y;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > 1.4 * Math.abs(dy)) onSwipe?.(dx < 0 ? "next" : "previous");
+  }
   function zoom(factor: number) { setCamera((current) => moveCamera(current, factor, home, home, width, height)); }
   const scaleYards = camera.zoom > 2.5 ? 10 : camera.zoom > 1.5 ? 25 : 50;
   const scaleWidth = hole.scale * fit * camera.zoom * scaleYards / 50;
 
   return <div className="hole-diagram" ref={frame}>
-    <svg ref={svg} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Mapped route for hole ${hole.number}`}
+    <svg ref={svg} data-hole-swipe={transition} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Mapped route for hole ${hole.number}`}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
       <defs><linearGradient id={fairway} x2="100%" y2="20%">
         <stop className="fairway-light" /><stop className="fairway-shade" offset="100%" />
       </linearGradient></defs>
-      <g transform={`translate(${screenX} ${screenY})`}>
+      <g className="hole-field"><g transform={`translate(${screenX} ${screenY})`}>
         <g className="hole-camera" transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}>
           <g transform={`scale(${fit}) translate(${-x} ${-y})`}>
             {kinds.flatMap((kind) => hole.surfaces.filter(({ type }) => type === kind).map(({ d }, index) =>
@@ -117,14 +133,15 @@ export function HoleDiagram({ hole }: { hole: HoleMap }) {
             {hole.carries.map(({ xy, number }) => <g key={number} className="hole-hazard" transform={`translate(${xy.join(" ")})`}><circle r="8" /><text y=".5" dominantBaseline="middle">{number}</text></g>)}
           </g>
         </g>
-      </g>
+      </g></g>
       <g className="hole-compass" transform={`translate(${mobile ? width - 34 : 33} ${mobile ? 118 : 34})`}><circle r="18" /><path transform={`rotate(${hole.north})`} d="M0-10 4 5 0 2-4 5Z" /><text y="32">N</text></g>
-      <g className="hole-scale" transform={`translate(17 ${height - (mobile ? 154 : 19)})`}><path d={`M0 -4V0H${scaleWidth}v-4`} /><text y="-7">{scaleYards} yd</text></g>
+      <g className="hole-scale" transform={`translate(${mobile ? width * .31 : 17} ${height - (mobile ? 68 : 19)})`}><path d={`M0 -4V0H${scaleWidth}v-4`} /><text y="-7">{scaleYards} yd</text></g>
     </svg>
     <div className="hole-zoom yardage-control" aria-label="Map controls">
-      <button type="button" aria-label="Zoom in" disabled={camera.zoom >= 4} onClick={() => zoom(1.4)}>+</button>
-      <button type="button" aria-label="Zoom out" disabled={camera.zoom <= 1} onClick={() => zoom(1 / 1.4)}>−</button>
-      <button type="button" aria-label="Reset map" disabled={camera === home} onClick={() => setCamera(home)}>↺</button>
+      {actions}
+      <button type="button" aria-label="Zoom in" disabled={camera.zoom >= 4} onClick={() => zoom(1.4)}><Plus size={18} aria-hidden="true" /></button>
+      <button type="button" aria-label="Zoom out" disabled={camera.zoom <= 1} onClick={() => zoom(1 / 1.4)}><Minus size={18} aria-hidden="true" /></button>
+      <button type="button" aria-label="Reset map" disabled={camera === home} onClick={() => setCamera(home)}><RotateCcw size={16} aria-hidden="true" /></button>
     </div>
   </div>;
 }
