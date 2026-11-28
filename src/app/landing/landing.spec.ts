@@ -112,13 +112,27 @@ test.describe("Pin landing", () => {
   });
 
   test("honors reduced motion with static phone screens", async ({ page }) => {
+    const stage = page.locator(".yardage-stage");
+    await expect(stage).toHaveAttribute("data-motion", /static|scrub/);
+    const scrubs = await stage.getAttribute("data-motion") === "scrub";
+    const row = page.locator('[data-screen-layer="row-4"]');
+    if (scrubs) {
+      await scrollStory(page, .22);
+      await expect(row).toHaveCSS("opacity", "0");
+    }
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect(page.locator(".yardage-stage")).toHaveAttribute("data-motion", "static");
+    await expect(stage).toHaveAttribute("data-motion", "static");
     await expect(page.locator(".yardage-beat[inert]")).toHaveCount(0);
     await scrollStory(page, .34);
     await expect(page.locator("#chapter-scorecard .yardage-phone")).toHaveCSS("transform", "none");
     await expect(page.locator('[data-screen-layer="row-4"]')).toHaveCSS("opacity", "1");
     await expect(page.locator('[data-screen-layer="game-title"]')).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+    if (scrubs) {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await expect(stage).toHaveAttribute("data-motion", "scrub");
+      await scrollStory(page, .22);
+      await expect(row).toHaveCSS("opacity", "0");
+    }
   });
 
   test("keeps Open app in mobile reach after the hero", async ({ page, viewport }) => {

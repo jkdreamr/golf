@@ -27,17 +27,39 @@ function iosEase(value: number, from: number, to: number) {
   return 2.16 * (1 - t) ** 2 * t + 3 * (1 - t) * t ** 2 + t ** 3;
 }
 
-function renderScreen(phone: HTMLElement, index: number, phase: number) {
-  if (index === 0) {
-    const sheet = .52 * iosEase(phase, .12, .49) + .48 * iosEase(phase, .66, .97);
-    phone.style.setProperty("--screen-sheet", String(sheet));
-  } else if (index === 1) {
-    for (const [i, start] of [0, .07, .2, .28].entries()) {
-      phone.style.setProperty(`--screen-row-${i + 1}`, String(iosEase(phase, start, start + .28)));
+const translate = (x: number, y: number) => `translate3d(${x}%, ${y}%, 0)`;
+const rowStarts: Record<string, number> = { "row-1": 0, "row-2": .07, "row-3": .2, "row-4": .28 };
+
+function screenMotion(element: HTMLElement) {
+  const part = element.dataset.screenLayer!;
+  const row = rowStarts[part];
+  let previous = -1;
+
+  return {
+    render(phase: number) {
+      const progress = row !== undefined ? iosEase(phase, row, row + .28)
+        : part === "sheet" ? .52 * iosEase(phase, .12, .49) + .48 * iosEase(phase, .66, .97)
+        : iosEase(phase, .22, .64);
+      if (progress === previous) return;
+      previous = progress;
+
+      if (row !== undefined) {
+        element.style.opacity = String(progress);
+        element.style.transform = translate((1 - progress) * 23, (1 - progress) * 34);
+      } else if (part === "sheet") {
+        element.style.transform = translate(0, (1 - progress) * 102);
+      } else if (part === "game-body") {
+        element.style.transform = translate(0, -2.5 * progress);
+      } else {
+        element.style.transform = `${translate(140 * progress, 16 * progress)} scale(${1 - .52 * progress})`;
+      }
+    },
+    reset() {
+      previous = -1;
+      element.style.transform = "";
+      if (row !== undefined) element.style.opacity = "";
     }
-  } else {
-    phone.style.setProperty("--screen-title", String(iosEase(phase, .22, .64)));
-  }
+  };
 }
 
 export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: RefObject<HTMLDivElement | null>) {
@@ -53,6 +75,7 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
     const still = matchMedia(staticQuery);
     const beats = Array.from(stage.querySelectorAll<HTMLElement>("[data-beat]"));
     const phones = beats.map((beat) => beat.querySelector<HTMLElement>("[data-product]"));
+    const screens = beats.map((beat) => Array.from(beat.querySelectorAll<HTMLElement>("[data-screen-layer]"), screenMotion));
     const titles = beats.map((beat) => beat.querySelector<HTMLElement>(".yardage-copy :is(h1, h2)")!);
     let frame = 0;
     let dirty = true;
@@ -86,7 +109,8 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
         phone.style.transform = `perspective(1400px) rotateY(${turn * (left % 2 ? -11 : 11)}deg) rotateX(${-4 * turn}deg) scale(${1 - .035 * turn})`;
         const from = index === 0 ? 0 : (chapters[index - 1].at + chapters[index].at) / 2;
         const to = (chapters[index].at + chapters[index + 1].at) / 2;
-        renderScreen(phone, index, (p - from) / (to - from));
+        const phase = (p - from) / (to - from);
+        for (const layer of screens[index]) layer.render(phase);
       }
     }
 
@@ -135,6 +159,7 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
       dirty = true;
       if (still.matches) {
         for (const phone of phones) phone?.removeAttribute("style");
+        for (const screen of screens) for (const layer of screen) layer.reset();
       }
       cancelAnimationFrame(frame);
       tick();
