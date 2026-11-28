@@ -36,6 +36,15 @@ export function roundKey(round: Pick<Round, "courseName" | "startedAt" | "teeNam
   return JSON.stringify([round.courseName.trim().toLowerCase(), round.startedAt, round.teeName.trim().toLowerCase(), round.holeCount]);
 }
 
+function importDate(raw: string): Date {
+  const calendar = /^\d{4}-\d{2}-\d{2}/.exec(raw)?.[0];
+  if (calendar) {
+    const utcDate = new Date(`${calendar}T00:00:00.000Z`);
+    if (!Number.isFinite(utcDate.getTime()) || utcDate.toISOString().slice(0, 10) !== calendar) return new Date(NaN);
+  }
+  return new Date(calendar === raw ? `${raw}T12:00:00` : raw);
+}
+
 export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: ImportedRound[]; errors: string[] } {
   const used = new Set(Object.values(mapping));
   const fields = sheet.headers.flatMap((label, index): Array<{ index: number; field: StatField }> => used.has(index) ? [] : [{
@@ -50,7 +59,7 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Importe
     try {
       const courseName = String(cell("Course") ?? "").trim();
       const rawDate = String(cell("Date") ?? "").trim();
-      const date = new Date(rawDate);
+      const date = importDate(rawDate);
       const teeName = String(cell("Tee") ?? "").trim();
       const number = optionalInteger(cell("Hole"), 1, 18);
       const size = optionalInteger(cell("Holes"), 9, 18);

@@ -25,6 +25,14 @@ describe("spreadsheet import", () => {
     expect(result.errors).toEqual(["Row 3: Duplicate hole in this round.", "Row 4: Hole exceeds round length."]);
   });
 
+  it("treats date-only entries as local calendar dates and rejects rollover dates", () => {
+    const rows = [row, ["Pine Ridge", "2025-02-30", "Blue", 9, 1, 4]];
+    const result = previewImport({ headers, rows }, mapping);
+    expect(result.errors).toEqual(["Row 3: Course, valid date and hole number are required."]);
+    const date = new Date(result.rounds[0].startedAt);
+    expect([date.getFullYear(), date.getMonth(), date.getDate()]).toEqual([2025, 2, 5]);
+  });
+
   it("adds a round once across repeated imports", async () => {
     const sheet = { headers, rows: [row] };
     await expect(importRounds(previewImport(sheet, mapping).rounds)).resolves.toEqual({ added: 1, skipped: 0 });
