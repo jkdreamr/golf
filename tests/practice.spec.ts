@@ -151,9 +151,12 @@ test("approach targets survive a reload and desktop shortcuts record and undo", 
   await expect(target).toHaveText(second!);
   await expect(page.getByText("Shot 2 of 10")).toBeVisible();
   if ((page.viewportSize()?.width ?? 0) >= 1000) {
-    await page.keyboard.press("h");
+    const runner = page.getByRole("dialog", { name: "Random approach challenge" });
+    const stage = runner.getByRole("main");
+    await stage.press("h");
     await expect(page.getByText("Shot 3 of 10")).toBeVisible();
-    await page.keyboard.press("Control+z");
+    await expect(runner.getByRole("status")).toHaveText("Saved");
+    await stage.press("Control+z");
     await expect(page.getByText("Shot 2 of 10")).toBeVisible();
     await expect(target).toHaveText(second!);
   }

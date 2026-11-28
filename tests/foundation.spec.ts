@@ -43,11 +43,17 @@ test("opens the app, moves through history and inspects a source round", async (
   await page.keyboard.press("r");
   const picker = page.getByRole("dialog", { name: "What are you recording?" });
   await expect(picker).toBeVisible();
+  await picker.evaluate(async (dialog) => {
+    await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished));
+  });
   const grip = picker.locator(".sheet-handle");
-  await grip.hover();
   const handle = (await grip.boundingBox())!;
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 + 114, { steps: 4 });
+  await expect(picker).toHaveAttribute("data-dragging", "");
+  await page.mouse.move(x, y + 114, { steps: 4 });
   await page.mouse.up();
   await expect(picker).toHaveCount(0);
   await page.keyboard.press("j");
