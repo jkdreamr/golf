@@ -8,11 +8,21 @@
   position: relative;
 }
 
-.focus-heading .focus-more {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+.focus-heading-line, .focus-picker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
+
+.focus-top-tools {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.focus-recap { grid-column: 1; margin-block-start: var(--space-4); }
+.focus-note-saved { grid-column: 1; margin-block-start: var(--space-4); }
+.focus-note-saved a { color: var(--accent-strong); }
 
 .focus-heading .focus-reading-label {
   margin-block-end: var(--space-2);
@@ -448,8 +458,7 @@
   }
 
   .focus-heading-line {
-    display: flex;
-    align-items: center;
+    justify-content: flex-start;
     gap: var(--space-3);
     margin-block-end: var(--space-2);
   }

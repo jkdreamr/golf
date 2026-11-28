@@ -12,12 +12,14 @@ import { startFocusPractice } from "../../intelligence/practice-bridge";
 import { routeHref } from "../shell/router";
 import { Button, InsetGroup, Skeleton } from "../ui/primitives";
 import { Sheet } from "../ui/sheet";
+import { IntelligenceReading } from "./intelligence-reading";
+import { QuickNote } from "./quick-note";
 import { AskSheet } from "./ask-sheet";
 import { AskEntry, EvidenceList, evidencePoints, FocusTrend, GoalList, GoalReading, reading, readingUnit, Scenario, SourceInspector } from "./readings";
 import { useFocusState } from "./use-focus-state";
 import "./focus.css";
 
-type Panel = { kind: "start"; id: GoalId } | { kind: "more" | "choose" | "target" | "complete" | "dismiss" | "ask" };
+type Panel = { kind: "start"; id: GoalId } | { kind: "more" | "choose" | "target" | "complete" | "dismiss" | "ask" | "note" | "rationale" | "recap" };
 
 function TargetForm({ goal, target, start, busy, onSubmit }: {
   goal: GoalEvaluation; target: number | null; start: boolean; busy: boolean; onSubmit: (target: number | null) => void;
@@ -82,6 +84,7 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState<string>();
   const [animate, setAnimate] = useState(false);
+  const [noteSaved, setNoteSaved] = useState(false);
   const active = state?.active;
   const tournament = isTournamentRecording(rounds ?? []);
   const catalogue = useMemo(() => !tournament && rounds && sessions ? suggestGoals(rounds, sessions, now) : null, [rounds, sessions, tournament, now]);
@@ -92,6 +95,8 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
   const canPractice = Boolean(activeGoal?.practiceRequest.drillKinds.length);
   const ask = () => { setError(""); setPanel({ kind: "ask" }); };
   const more = () => { setError(""); setPanel({ kind: "more" }); };
+  const quickNote = () => { setNoteSaved(false); setPanel({ kind: "note" }); };
+  const recap = () => setPanel({ kind: "recap" });
   const close = () => { setError(""); setPanel(null); };
 
   async function run(action: () => Promise<void>) {
@@ -176,7 +181,10 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
         <header className="page-heading focus-heading">
           <div className="focus-heading-line">
             <p className="focus-reading-label">Focus</p>
-            <Button tone="quiet" className="focus-more" title="More (M)" aria-keyshortcuts="M" onClick={more}>More</Button>
+            <div className="focus-top-tools">
+              <Button tone="quiet" onClick={quickNote}>Quick note</Button>
+              <Button tone="quiet" className="focus-more" title="More (M)" aria-keyshortcuts="M" onClick={more}>More</Button>
+            </div>
           </div>
           <h1>{activeGoal.title}</h1>
         </header>
@@ -189,6 +197,7 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
             <div><strong>{activeGoal.nextAction.title}</strong><p className="focus-secondary">{activeGoal.nextAction.detail}</p></div>
             {canPractice && <div className="focus-practice-action"><Button title="Start practice (S)" aria-keyshortcuts="S" onClick={practice} disabled={pending}>Start practice</Button></div>}
           </div>
+          <Button tone="quiet" onClick={() => setPanel({ kind: "rationale" })}>Why this focus</Button>
         </section>
         <ScorecardControls proposal={proposal} activeRequests={requests.filter((request) => request.status === "approved")} rounds={rounds}
           busy={pending} onDecide={decide} onRetire={(request) => void run(async () => { await retireScorecardRequest(request.id); })} />
@@ -198,11 +207,18 @@ export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; ses
       </div>
       <SourceInspector point={selected} onAsk={ask} />
     </> : <div className="focus-picker">
-      <header className="page-heading"><h1>Focus</h1></header>
+      <header className="page-heading focus-picker-heading"><h1>Focus</h1>
+        <Button tone="quiet" onClick={quickNote}>Quick note</Button>
+      </header>
       <GoalList suggested={suggested} selectable={selectable} onSelect={choose} />
     </div>}
+    {noteSaved && <div className="focus-note-saved" role="status"><span>Quick note saved.</span> <a href={routeHref("journal")}>View Journal</a></div>}
+    <div className="focus-recap"><Button tone="quiet" onClick={recap}>Recap</Button></div>
+    {panel?.kind === "note" && <QuickNote rounds={rounds} onClose={close} onSaved={() => { close(); setNoteSaved(true); }} />}
+    {panel?.kind === "recap" && <IntelligenceReading kind="recap" onClose={close} />}
+    {panel?.kind === "rationale" && activeGoal && <IntelligenceReading kind="rationale" focus={activeGoal} onClose={close} />}
     {panel?.kind === "ask" && active && <AskSheet rounds={rounds} sessions={sessions} focus={state} onClose={close} />}
-    {panel && panel.kind !== "ask" && <Sheet title={sheetTitle ?? "Start focus"} className="focus-sheet" onClose={close}>
+    {panel && !["ask", "note", "recap", "rationale"].includes(panel.kind) && <Sheet title={sheetTitle ?? "Start focus"} className="focus-sheet" onClose={close}>
       {panel.kind === "start" && startGoal && <TargetForm key={startGoal.id} goal={startGoal} target={null} start busy={pending}
         onSubmit={(target) => void run(async () => {
           await selectFocus(startGoal.id, target);
