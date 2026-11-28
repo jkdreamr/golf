@@ -26,8 +26,7 @@ function PracticeTrace({ rates, index, select, label, valueText, beats }: {
   });
   const width = Math.min(2.6, 60 / rates.length);
   const value = rates[index];
-  return <div className="viz-practice-trace" data-rate-axis={beats && true} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0}
-    aria-valuemax={rates.length - 1} aria-valuenow={index} aria-valuetext={valueText} onKeyDown={scrub.key}>
+  return <div className="viz-practice-trace" data-rate-axis={beats && true}>
     {beats && <div className="viz-practice-rate-axis" aria-hidden="true">{[1, .5, 0].map((rate) =>
       <span key={rate} style={{ top: `${y(rate)}%` }}>{formatPercent(rate)}</span>)}</div>}
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" {...scrub.surface((event) => {
@@ -45,6 +44,7 @@ function PracticeTrace({ rates, index, select, label, valueText, beats }: {
         d={rate === null ? `M${x(i) - 1} 78h2` : `M${x(i)} ${y(rate)}h.001`} />)}
       {value !== null && <path className="viz-practice-dot" data-current="true" d={`M${x(index)} ${y(value)}h.001`} />}
     </svg>
+    <input {...scrub.range(label, valueText)} />
   </div>;
 }
 
@@ -64,7 +64,8 @@ export function PracticeToCourse({ rounds, sessions }: { rounds: Round[]; sessio
   const current = rows.find(({ label }) => label === selection) ?? rows.find(({ course, ladder }) => course.recorded && ladder.recorded) ?? rows[0];
   const rate = (row: { hits: number; recorded: number }) => row.recorded ? row.hits / row.recorded : null;
   const reading = (row: { hits: number; recorded: number }) => row.recorded ? `${row.hits}/${row.recorded} · ${formatPercent(rate(row))}` : "Not recorded";
-  return <Instrument title="Practice to course" takeaway={current ? "Makes by distance" : "No comparable outcomes recorded"}>
+  return <Instrument title="Practice to course">
+    {!current && <p>No comparable outcomes</p>}
     <span className="sr-only">No causal comparison</span>
     {current && <>
       <div className="viz-practice-pairs">
@@ -117,9 +118,8 @@ export function PracticePulse({ session }: { session: PracticeSession }) {
   const running = runningOutcomes(beats);
   const reading = running[index];
   const outcome = (value: boolean | null) => value === true ? "Success" : value === false ? "Miss" : "Outcome not recorded";
-  return <Instrument title="Practice pulse" takeaway={recorded
-    ? <span className="sr-only">{made} of {recorded} recorded outcomes were successes</span>
-    : attempts.length ? `${attempts.length} attempts logged without success or miss outcomes` : "No attempts logged yet."}>
+  return <Instrument title="Practice pulse">
+    {!current && <p>No attempts</p>}
     {drills.length > 1 && <Selector label="Drill" value={drillId} onChange={(id) => { setSelection(id); setAttemptIndex(null); }}
       options={drills.map((id, i) => [id, drillName(id) ?? `Drill ${i + 1}`])} />}
     {current && <>
@@ -130,6 +130,7 @@ export function PracticePulse({ session }: { session: PracticeSession }) {
             label="Select attempt" valueText={`Attempt ${index + 1} of ${attempts.length}: ${outcome(current.made)}`} />
         </div>
         <div className="viz-practice-reading">
+          {recorded > 0 && <span className="sr-only">{made} of {recorded} recorded outcomes were successes</span>}
           {reading.recorded > 0 ? <><strong><RollingNumber value={reading.made} format={integer} /></strong>
             <span> of <RollingNumber value={reading.recorded} format={integer} /> made</span></> : <span>No recorded outcomes yet</span>}
           <p className="viz-legend">Attempt {index + 1} of {attempts.length} · {outcome(current.made)}{current.target ? ` · ${current.target}` : ""}</p>
@@ -152,15 +153,14 @@ export function PracticeConsistency({ sessions, demo }: { sessions: PracticeSess
   const rows = current?.rows ?? [];
   const index = Math.min(active ?? rows.length - 1, rows.length - 1);
   const row = rows[index];
-  return <Instrument title="Practice consistency" takeaway={row?.recorded
-    ? `${row.hits} of ${row.recorded} recorded outcomes were successes on ${formatDate(row.session.startedAt)}`
-    : row ? `No outcome recorded on ${formatDate(row.session.startedAt)}` : "Finish a drill with a recorded setup to compare repeat sessions."}>
+  return <Instrument title="Practice consistency">
+    {!current && <p>No comparable sessions</p>}
     {current && <>
       {protocols.length > 1 ? <Selector label="Drill and target" value={current.key} onChange={(key) => { setSelection(key); setActive(null); }}
         options={protocols.map(({ key, label }) => [key, label])} /> : <p className="viz-legend">{current.label}</p>}
       <PracticeTrace rates={rows.map(({ hits, recorded }) => recorded ? hits / recorded : null)} index={index} select={setActive}
         label="Select practice session" valueText={formatDate(row.session.startedAt)} />
-      <p className="viz-legend">{row.recorded}/{row.eligible} outcomes recorded · {rows.length} {rows.length === 1 ? "session" : "sessions"} at this drill and target</p>
+      <p className="viz-legend">{formatDate(row.session.startedAt)} · {row.recorded}/{row.eligible} outcomes recorded</p>
       {!demo && <a className="viz-source" href={routeHref("journal", { session: row.session.id })}>Open source session</a>}
       <DataTable title="Consistency data" columns={["Session", "Successes", "Recorded", "Eligible"]}
         rows={rows.map(({ session, hits, recorded, eligible }) => ({ key: session.id, cells: [formatDate(session.startedAt), hits, recorded, eligible] }))} />

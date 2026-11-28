@@ -199,7 +199,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
         </section>}
         {searchCatalog ? <Suspense fallback={<p role="status">Loading courses…</p>}>
           <CatalogPicker onConfirm={confirmCatalog} onCancel={() => setSearchCatalog(false)} />
-        </Suspense> : <div className="play-setup__main">
+        </Suspense> : <>
+        <div className="play-setup__main">
           <button type="button" className="button button--secondary" onClick={() => setSearchCatalog(true)}>Find a course</button>
         {courses && courses.length > 0 && (
           <label className="field">
@@ -229,7 +230,12 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
               }}
             />
           </label>
-          {catalogCourseId ? <p>{layout === "back" ? "Back nine" : layout === "front" ? "9 holes" : "18 holes"} · {teeName || "Unknown tee"}</p> : <fieldset className="play-setup__holes">
+          {catalogCourseId && <p>{layout === "back" ? "Back nine" : layout === "front" ? "9 holes" : "18 holes"} · {teeName || "Unknown tee"}</p>}
+          <Button className="play-setup__start" type="submit" aria-label="Start Round" disabled={saving}>{saving ? "Starting…" : "Start round"}</Button>
+        </div>
+        <details className="play-setup__options">
+        <summary>Round options</summary>
+          {!catalogCourseId && <fieldset className="play-setup__holes">
             <legend>Holes</legend>
             <div>{([["full", "18", "18"], ["front", "9", "9"], ["back", "Back nine", "Back nine"], ["partial", "Partial", "Partial"]] as const).map(([id, label, accessible]) =>
               <Tile key={id} selected={layout === id} aria-label={accessible} onClick={() => changeLayout(id)}>{label}</Tile>)}</div>
@@ -246,10 +252,6 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
             </select>
           </label>}
           {entryMode === "table" && <label className="field"><span>Date played</span><input type="date" required value={playedOn} onChange={(event) => setPlayedOn(event.target.value)} /></label>}
-          <Button className="play-setup__start" type="submit" aria-label="Start Round" disabled={saving}>{saving ? "Starting…" : "Start round"}</Button>
-        </div>}
-        {!searchCatalog && <div className="play-setup__options">
-        <h3>Round options</h3>
         <div className="play-setup__entry">
           <label className="field">
             <span>Tees <small>optional</small></span>
@@ -297,7 +299,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
           <input type="checkbox" aria-label="Distraction-free tournament mode" checked={tournamentMode} onChange={(event) => setTournamentMode(event.target.checked)} />
           <span><strong>Tournament mode</strong></span>
         </label>
-        <details className="course-details play-setup__card" open>
+        <details className="course-details play-setup__card">
           <summary>Course card</summary>
           <div className="play-setup__course-legend"><span>Hole</span><span>Par</span><span>Yards</span></div>
           <div className="play-setup__course-grid" aria-label="Enter par and yardage for each hole">
@@ -319,7 +321,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
         {saved.length > 0 && <details className="course-details"><summary>Saved course shortcuts</summary>
           {saved.map((course) => <ListRow key={course.id} title={course.name} label={`Quick start ${course.name}`} onClick={() => quickStart(course)} />)}
         </details>}
-        </div>}
+        </details>
+        </>}
       </form>
     </Dialog>
   );
@@ -569,8 +572,9 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
     {round.aggregate ? <div className="pin-group"><div className="pin-row"><strong>{round.aggregate.strokes ?? "—"}</strong><span>Strokes · {round.aggregate.holesPlayed} holes</span></div><p className="pin-row">Round totals only</p></div> : <InlineNotice tone="warning">No hole data</InlineNotice>}
   </section>;
 
+  function done() { setMode("review"); onDone(round); }
   const review = (complete: boolean) => <RoundReview round={round} selected={selectedHole} onSelect={selectHole} complete={complete}
-    onBack={complete ? () => onDone(round) : onBack} onEdit={() => setSheet("Edit holes")} onNotes={() => setSheet("Round notes")} onClassify={() => setSheet("Classification")} />;
+    onBack={complete ? done : onBack} onEdit={() => setSheet("Edit holes")} onNotes={() => setSheet("Round notes")} onClassify={() => setSheet("Classification")} />;
 
   return <>
     {mode === "hole" && <Fullscreen label="Record round" className="play-record-dialog" onClose={() => void close()}>
@@ -581,18 +585,12 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
           if (next !== undefined) selectHole(next);
           else if (round.status === "complete") void close();
           else void finish();
-        }}>
-        {sheet !== "More" && <>
-          {round.templateId !== "essential" && <NumberEntry label="Penalties" value={hole.penalties} min={0} max={99} onChange={(penalties) => record({ penalties })} />}
-          {round.templateFields.map((field) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]}
-            onChange={(value) => record({ customValues: { ...latest.current.holes[selectedHole].customValues, [field.id]: value } })} />)}
-        </>}
-      </HoleEntry>
+        }} />
     </Fullscreen>}
     {mode === "table" && <Spreadsheet round={round} order={order} selected={selectedHole} tournament={isTournament} status={syncState} canUndo={!!undoState} blocked={blocked}
       onRecord={record} onSelect={selectHole} onBatch={apply} onRetry={() => void drain()} onClose={() => void close()} onHoleMode={() => switchEntryMode("hole")}
       onUndo={undo} onFinish={round.status === "in-progress" ? () => void finish() : undefined} />}
-    {mode === "finish" && <Fullscreen label="Round complete" onClose={() => onDone(round)}>{review(true)}</Fullscreen>}
+    {mode === "finish" && <Fullscreen label="Round complete" onClose={done}>{review(true)}</Fullscreen>}
     {mode === "review" && review(false)}
     {sheet && <Dialog title={sheet} className="pin-sheet" onClose={() => setSheet("")}>
       {sheet === "Edit holes" && <div className="pin-group"><ListRow title="Hole by hole" onClick={() => switchEntryMode("hole")} /><ListRow title="Spreadsheet" onClick={() => switchEntryMode("table")} /></div>}
@@ -605,6 +603,9 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
         {!isTournament && <>
           <NumberEntry label="Penalties" value={hole.penalties} min={0} max={99} onChange={(penalties) => record({ penalties })} />
           {(hole.par === 4 || hole.par === 5) && <label className="field"><span>Fairway direction</span><select aria-label="Fairway miss direction" value={hole.fairway ?? ""} onChange={(event) => record({ fairway: (event.target.value || null) as FairwayResult })}><option value="">Not entered</option><option value="hit">Hit</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option><option value="other">Other</option></select></label>}
+          <div className="field"><span>Green in regulation</span><div className="segmented-control" role="group" aria-label="Green in Regulation">
+            {[true, false].map((value) => <Tile key={String(value)} selected={hole.greenInRegulation === value} onClick={() => record({ greenInRegulation: hole.greenInRegulation === value ? null : value, approachMiss: null })}>{value ? "Yes" : "No"}</Tile>)}
+          </div></div>
           {hole.greenInRegulation === false && <label className="field"><span>Approach miss</span><select aria-label="Approach miss direction" value={hole.approachMiss ?? ""} onChange={(event) => record({ approachMiss: (event.target.value || null) as MissDirection })}><option value="">Not entered</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option><option value="other">Other</option></select></label>}
           {round.templateFields.map((field) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]} onChange={(value) => record({ customValues: { ...hole.customValues, [field.id]: value } })} />)}
           <label className="field"><span>Hole note</span><textarea rows={3} maxLength={180} value={hole.note} onChange={(event) => record({ note: event.target.value })} /></label>

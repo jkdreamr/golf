@@ -29,7 +29,7 @@ test.describe("Pin landing", () => {
     await expect(course).toHaveCount(1);
     await expect.poll(() => course.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain(
       viewport && viewport.width < 768 ? "hero-course-mobile" : "hero-course-");
-    await expect(page.locator('.yardage-page a[href="#home"]')).toHaveText(["Open app", "Open app"]);
+    await expect(page.locator('.yardage-page a[href="#play"]')).toHaveText(["Open app", "Open app"]);
     await expect(page.getByText("Try the demo")).toHaveCount(0);
     await expect(page.locator(".yardage-page :is(button, input, select, [role=slider])")).toHaveCount(0);
     await expect(page.locator(".yardage-beat")).toHaveCount(4);
@@ -79,8 +79,13 @@ test.describe("Pin landing", () => {
     await expect(stage).toHaveCSS("position", "sticky");
     const sheet = page.locator('[data-screen-layer="sheet"]');
     const resting = await sheet.evaluate((element) => getComputedStyle(element).transform);
+    const photo = page.locator(".yardage-course img");
+    const hero = page.getByRole("heading", { level: 1 });
+    await hero.focus();
     await scrollStory(page, .09);
     await expect(sheet).not.toHaveCSS("transform", resting);
+    await expect(photo).not.toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+    await expect(page.locator("#start [data-product]")).toHaveCSS("transform", /^matrix3d\(/);
     const half = await sheet.evaluate((element) => getComputedStyle(element).transform);
     await scrollStory(page, .105);
     await expect(sheet).toHaveCSS("transform", half);
@@ -90,6 +95,7 @@ test.describe("Pin landing", () => {
     const row = page.locator('[data-screen-layer="row-4"]');
     await scrollStory(page, .22);
     await expect(row).toHaveCSS("opacity", "0");
+    await expect(page.getByRole("heading", { name: "Read the round." })).not.toBeFocused();
     await scrollStory(page, .36);
     await expect(row).toHaveCSS("opacity", "1");
 
@@ -108,7 +114,7 @@ test.describe("Pin landing", () => {
     await expect(finish).toHaveAttribute("aria-current", "location");
     await expect(page.getByRole("heading", { name: "Play the long game." })).toBeFocused();
     await page.locator("#finish").getByRole("link", { name: "Open app" }).click();
-    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Play", exact: true })).toBeVisible();
   });
 
   test("honors reduced motion with static phone screens", async ({ page }) => {
@@ -124,7 +130,8 @@ test.describe("Pin landing", () => {
     await expect(stage).toHaveAttribute("data-motion", "static");
     await expect(page.locator(".yardage-beat[inert]")).toHaveCount(0);
     await scrollStory(page, .34);
-    await expect(page.locator("#chapter-scorecard .yardage-phone")).toHaveCSS("transform", "none");
+    await expect(page.locator("#chapter-scorecard [data-product]")).toHaveCSS("transform", "none");
+    await expect(page.locator(".yardage-course img")).toHaveCSS("transform", "none");
     await expect(page.locator('[data-screen-layer="row-4"]')).toHaveCSS("opacity", "1");
     await expect(page.locator('[data-screen-layer="game-title"]')).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
     if (scrubs) {
@@ -146,7 +153,7 @@ test.describe("Pin landing", () => {
     await expect(open).toBeInViewport();
     expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await open.click();
-    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Play", exact: true })).toBeVisible();
   });
 
   test("has no axe WCAG A/AA violations", async ({ page }, info) => {
@@ -161,5 +168,5 @@ test("installed launch skips the public landing", async ({ page }, info) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
   await page.goto("/");
   await expect(page.locator(".yardage-page")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: /Welcome to Pin|Home/i }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Welcome to Pin|^Play$/i }).first()).toBeVisible();
 });

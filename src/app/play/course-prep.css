@@ -146,10 +146,6 @@
 .course-drawer .course-confirm > strong { font-size: 22px; }
 @media (max-width: 699px) {
   .round-setup-dialog:has(.course-confirm) { margin-bottom: max(8px, env(safe-area-inset-bottom)); }
-  .round-setup-dialog.pin-glass:has(.course-drawer) { inset: 0; display: flex; flex-direction: column; justify-content: end; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: visible; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .round-setup-dialog:has(.course-drawer) > :is(.dialog__header, .play-setup__form) { width: min(480px, 100%); margin: 0 auto; padding: 12px 16px; background: var(--surface); }
-  .round-setup-dialog:has(.course-drawer) > .dialog__header { border-radius: 24px 24px 0 0; }
-  .round-setup-dialog:has(.course-drawer) > .sheet-handle { display: none; }
   .yardage-book { gap: .65rem; }
   .pin-app:has(.yardage-book--mapped) :is(.workspace-nav, .workspace-resume, .pin-mobile-settings) { display: none; }
   .yardage-book--mapped { --map-height: max(570px, 100svh); --rail-width: 28%; --bar-height: max(48px, calc(env(safe-area-inset-top) + 44px)); position: relative; margin-block-start: calc(-1 * var(--space-5)); }
@@ -204,8 +200,7 @@
   body:has(.yardage-book) { background: var(--course-print-paper) !important; color: var(--course-print-ink) !important; }
   body:has(.yardage-book) #root :not(.yardage-book, .yardage-book *, :has(.yardage-book)) { display: none !important; }
   body:has(.yardage-book) #root :has(.yardage-book) { display: block !important; position: static !important; overflow: visible !important; max-height: none !important; margin: 0 !important; padding: 0 !important; }
-  .yardage-book .yardage-control { display: none !important; }
-  body:has(.yardage-book) :is(.course-drawer, .course-drawer-overlay) { display: none !important; }
+  body:has(.yardage-book) :is(.yardage-control, .course-drawer, .course-drawer-overlay, .pin-drawer-overlay) { display: none !important; }
   .yardage-book--mapped .yardage-heading { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
   .yardage-book a { color: inherit; }
   .yardage-book, .yardage-inspector { color: var(--course-print-ink) !important; background: var(--course-print-paper) !important; }

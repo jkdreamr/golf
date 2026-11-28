@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
 
-const routineRow = (page: Page, name: string) => page.getByRole("region", { name: "Routines" }).getByRole("button", { name: new RegExp(`^${name}\\b`) });
+const routineRow = (page: Page, name: string) => page.getByRole("region", { name: "Drill library" }).getByRole("button", { name: new RegExp(`^${name}\\b`) });
 
 async function library(page: Page) {
   await page.goto("/#home");
@@ -36,7 +36,7 @@ async function createCombine(page: Page) {
 
 test("multi-drill routine progresses across drills, resumes from its snapshot and compares on repeat", async ({ page }) => {
   await createCombine(page);
-  await page.getByRole("button", { name: /^Start/ }).click();
+  await page.getByRole("button", { name: /^(Start|Start again)$/ }).click();
   const runner = page.getByRole("dialog", { name: "Green combine" });
   await expect(runner.getByText("Drill 1 of 2 · Putting ladder")).toBeVisible();
   for (const result of ["Made", "Missed", "Made", "Made"]) await button(page, result).click();
@@ -45,7 +45,7 @@ test("multi-drill routine progresses across drills, resumes from its snapshot an
 
   await page.reload();
   await page.getByRole("button", { name: /New routine/ }).first().waitFor();
-  await page.getByRole("region", { name: "Routines" }).getByRole("button", { name: /^Green combine/ }).click();
+  await page.getByRole("region", { name: "Drill library" }).getByRole("button", { name: /^Green combine/ }).click();
   await page.getByRole("button", { name: /^Edit$/ }).click();
   await page.getByLabel("Name").fill("Green combine v2");
   await page.getByRole("button", { name: /^2\. Lag putting/ }).click();
@@ -54,7 +54,7 @@ test("multi-drill routine progresses across drills, resumes from its snapshot an
   await button(page, "Save routine").click();
 
   await library(page);
-  await page.getByRole("region", { name: "In progress" }).getByRole("button", { name: /^Green combine/ }).click();
+  await page.getByRole("region", { name: "In progress" }).getByRole("button", { name: "Resume practice" }).click();
   await expect(runner.getByText("Drill 2 of 2 · Lag putting")).toBeVisible();
   await expect(button(page, "Inside 3 ft")).toBeVisible();
   await button(page, "Short").click();
@@ -74,14 +74,14 @@ test("multi-drill routine progresses across drills, resumes from its snapshot an
 
 test("batch entry, attempt editing and favorites persist", async ({ page }) => {
   await library(page);
-  await button(page, "Add Putting ladder to favorites").click();
-  await expect(button(page, "Remove Putting ladder from favorites")).toHaveAttribute("aria-pressed", "true");
+  await routineRow(page, "Putting ladder").click();
+  await button(page, "Add to favorites").click();
+  await expect(button(page, "Remove from favorites")).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(page.getByRole("listitem").first()).toContainText("Putting ladder");
-  await expect(button(page, "Remove Putting ladder from favorites")).toHaveAttribute("aria-pressed", "true");
-
   await routineRow(page, "Putting ladder").click();
-  await page.getByRole("button", { name: /^Start/ }).click();
+  await expect(button(page, "Remove from favorites")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^(Start|Start again)$/ }).click();
   await button(page, "Enter set").click();
   await page.getByRole("dialog", { name: "Enter 3 ft as a set" }).getByRole("button", { name: "4", exact: true }).click();
   await button(page, "Save 5 attempts").click();
@@ -106,7 +106,7 @@ test("batch entry, attempt editing and favorites persist", async ({ page }) => {
 test("wedge calibration fills a club and swing matrix; gapping keeps carry and total apart", async ({ page }) => {
   await library(page);
   await routineRow(page, "Wedge distance matrix").click();
-  await page.getByRole("button", { name: /^Start/ }).click();
+  await page.getByRole("button", { name: /^(Start|Start again)$/ }).click();
   await page.getByRole("button", { name: /^SW Full,/ }).click();
   for (const carry of ["84", "88"]) {
     for (const digit of carry) await button(page, digit).click();
@@ -117,7 +117,7 @@ test("wedge calibration fills a club and swing matrix; gapping keeps carry and t
 
   await library(page);
   await routineRow(page, "Club gapping").click();
-  await page.getByRole("button", { name: /^Start/ }).click();
+  await page.getByRole("button", { name: /^(Start|Start again)$/ }).click();
   for (const digit of "150") await button(page, digit).click();
   await button(page, "Next").click();
   for (const digit of "140") await button(page, digit).click();
@@ -139,7 +139,7 @@ test("wedge calibration fills a club and swing matrix; gapping keeps carry and t
 test("approach targets survive a reload and desktop shortcuts record and undo", async ({ page }) => {
   await library(page);
   await routineRow(page, "Random approach challenge").click();
-  await page.getByRole("button", { name: /^Start/ }).click();
+  await page.getByRole("button", { name: /^(Start|Start again)$/ }).click();
   const target = page.locator(".ps-target strong");
   const first = await target.textContent();
   expect(first).toMatch(/^\d+ yd$/);
@@ -147,7 +147,8 @@ test("approach targets survive a reload and desktop shortcuts record and undo", 
   await expect(page.getByText("Shot 2 of 10")).toBeVisible();
   const second = await target.textContent();
   await page.reload();
-  await page.getByRole("region", { name: "In progress" }).getByRole("button", { name: /^Random approach challenge/ }).click();
+  await expect(page.getByRole("region", { name: "In progress" }).getByRole("heading", { name: "Random approach challenge" })).toBeVisible();
+  await page.getByRole("region", { name: "In progress" }).getByRole("button", { name: "Resume practice" }).click();
   await expect(target).toHaveText(second!);
   await expect(page.getByText("Shot 2 of 10")).toBeVisible();
   if ((page.viewportSize()?.width ?? 0) >= 1000) {

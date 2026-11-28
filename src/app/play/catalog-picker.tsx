@@ -38,15 +38,14 @@ function CourseLabel({ course }: { course: CatalogCourse }) {
 
 export function CatalogPicker({ onConfirm, onCancel }: { onConfirm: (selection: ConfirmedCourse) => void; onCancel: () => void }) {
   const [course, setCourse] = useState<CatalogCourse>();
-  const [container, setContainer] = useState<HTMLElement>();
   const drawer = useCourseDrawer();
   const close = () => setCourse(undefined);
-  return <section className="course-picker" aria-label="Course catalog" ref={(node) => { if (node) setContainer(node.closest("dialog") ?? undefined); }}>
-    {(!course || drawer) && <div data-vaul-drawer-wrapper={drawer && course ? "" : undefined}>
+  return <section className="course-picker" aria-label="Course catalog">
+    {(!course || drawer) && <div>
       <CourseSearch onSelect={setCourse} /><button type="button" className="button button--quiet" onClick={onCancel}>Cancel search</button>
     </div>}
-    {course && (drawer && container
-      ? <CourseDrawer title="Scorecard" onClose={close} container={container}><ConfirmCard key={course.id} course={course} onConfirm={onConfirm} /></CourseDrawer>
+    {course && (drawer
+      ? <CourseDrawer title="Scorecard" onClose={close} nested><ConfirmCard key={course.id} course={course} onConfirm={onConfirm} /></CourseDrawer>
       : <ConfirmCard key={course.id} course={course} onConfirm={onConfirm} onBack={close} />)}
   </section>;
 }

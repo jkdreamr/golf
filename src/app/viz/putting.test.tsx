@@ -51,9 +51,9 @@ describe("Putting profile", () => {
   it("offers both sources without a rate or scrubber when nothing is measured", () => {
     const view = render(<PuttingProfile rounds={[]} sessions={[]} />);
     const profile = within(view.getByRole("region", { name: "Putting profile" }));
-    expect(profile.getByText("Finish a putting ladder")).toBeVisible();
+    expect(profile.getByText("No putting ladders")).toBeVisible();
     fireEvent.click(profile.getByRole("button", { name: "On course" }));
-    expect(profile.getByText("Record first-putt distances")).toBeVisible();
+    expect(profile.getByText("No first-putt distances")).toBeVisible();
     expect(profile.queryByRole("slider")).not.toBeInTheDocument();
     view.unmount();
   });

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
+import type { InputHTMLAttributes, KeyboardEvent, PointerEvent } from "react";
 
 export function useScrub(count: number, selected: number, select: (index: number) => void) {
   const pointer = useRef<number | null>(null);
@@ -51,7 +51,15 @@ export function useScrub(count: number, selected: number, select: (index: number
       onPointerCancel() { pointer.current = null; pending.current = null; cancelAnimationFrame(frame.current); }
     };
   }
-  return { key, surface };
+  function range(label: string, valueText: string, min = 0): InputHTMLAttributes<HTMLInputElement> {
+    return {
+      type: "range", className: "pin-scrubber", min, max: min + count - 1, value: min + selected,
+      "aria-label": label, "aria-valuetext": valueText,
+      onKeyDown: key,
+      onChange: (event) => select(event.currentTarget.valueAsNumber - min)
+    };
+  }
+  return { range, surface };
 }
 
 export function svgPoint(event: PointerEvent<SVGSVGElement>) {

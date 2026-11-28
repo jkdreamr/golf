@@ -17,13 +17,17 @@
       } catch {}
     </script>
     <style>
-      html { color-scheme: light; background: #ffffff }
-      html[data-theme="dark"] { color-scheme: dark; background: #000000 }
-      #launch-mark { position: fixed; inset: 0; display: grid; place-items: center; color: #636366 }
-      html[data-theme="dark"] #launch-mark { color: #aeaeb2 }
+      /* Hallmark · check: launch shell · built: Pin · redesign: polish */
+      :root {
+        --launch-background: light-dark(#ffffff, #000000);
+        --launch-ink: light-dark(#636366, #aeaeb2);
+      }
+      html { color-scheme: light; background: var(--launch-background); color: var(--launch-ink) }
+      html, body { overflow-x: clip }
+      html[data-theme="dark"] { color-scheme: dark }
+      #launch-mark { position: fixed; inset: 0; display: grid; place-items: center; color: var(--launch-ink) }
       @media (prefers-color-scheme: dark) {
-        html:not([data-theme]) { color-scheme: dark; background: #000000 }
-        html:not([data-theme]) #launch-mark { color: #aeaeb2 }
+        html:not([data-theme]) { color-scheme: dark }
       }
     </style>
     <meta name="description" content="A private, local-first golf journal for better rounds and more intentional practice." />

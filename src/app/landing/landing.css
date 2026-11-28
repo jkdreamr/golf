@@ -4,18 +4,6 @@
 /* Hallmark · waive 59 · full-bleed chapters are separated by paper changes · the sticky phone story advances without empty scroll gaps */
 /* Hallmark · dismissed 77 · the scrubber shows one of four mounted chapters at each scroll stop */
 .yardage-page {
-  --product-font: -apple-system, BlinkMacSystemFont, system-ui, Inter, sans-serif;
-  --product-ink: #1d1d1f;
-  --product-ink-secondary: #6e6e73;
-  --product-canvas: #fff;
-  --product-surface: #f5f5f7;
-  --product-dark-canvas: #000;
-  --product-dark-surface: #1d1d1f;
-  --product-dark-ink-secondary: #a1a1a6;
-  --product-action: #0071e3;
-  --product-action-hover: #0065cc;
-  --product-positive: #34c759;
-  --product-negative: #ff3b30;
   --yardage-top: max(8px, env(safe-area-inset-top));
   --yardage-gutter: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
   --yardage-glass-edge: color-mix(in srgb, var(--product-canvas) 36%, transparent);
@@ -47,9 +35,9 @@
   border: 1px solid var(--yardage-glass-edge);
   border-radius: 100px;
   background: var(--yardage-glass-fill);
-  backdrop-filter: var(--glass-blur);
   pointer-events: auto;
 }
+.yardage-nav[data-chapter="0"] .yardage-nav__bar { backdrop-filter: blur(6px); }
 .yardage-nav__links { display: none; }
 .yardage-nav :is(.yardage-brand, .yardage-nav__links a), .yardage-primary {
   display: inline-flex;
@@ -116,6 +104,7 @@
   z-index: auto;
   background: var(--yardage-course-scrim);
 }
+.yardage-course { overflow: clip; }
 .yardage-course img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .yardage-copy { align-self: center; text-align: center; }
 .yardage-copy :is(h1, h2) {
@@ -133,12 +122,23 @@
 .yardage-beat:is([data-beat="1"], [data-beat="2"]) .yardage-copy p { color: var(--product-ink-secondary); }
 .yardage-copy .yardage-primary { margin-top: 20px; padding-inline: 24px; }
 
-.yardage-phone {
+.yardage-phone-motion {
   position: relative;
   width: min(100%, calc(var(--phone-height) * .483));
   aspect-ratio: 483 / 1000;
-  margin: 0;
   align-self: center;
+}
+.yardage-phone-motion::before {
+  content: "";
+  position: absolute;
+  inset: 70% -22% -5%;
+  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--product-dark-canvas) 32%, transparent), transparent 69%);
+  pointer-events: none;
+}
+.yardage-phone {
+  position: relative;
+  height: 100%;
+  margin: 0;
   border: 1px solid var(--product-ink-secondary);
   border-radius: clamp(30px, 10vw, 43px);
   background: var(--product-dark-canvas);
@@ -197,7 +197,7 @@
   border-radius: 100px;
   background: var(--product-dark-canvas);
 }
-.yardage-stage[data-motion="scrub"] .yardage-beat:not([inert]) .yardage-phone { will-change: transform; }
+.yardage-stage[data-motion="scrub"] :is(.yardage-phone-motion, .yardage-copy, .yardage-course img) { will-change: transform; }
 
 .yardage-footer {
   padding: 16px var(--yardage-gutter);
@@ -226,9 +226,9 @@
   .yardage-copy h1 { font-size: clamp(3.5rem, 6.67vw, 6rem); }
   .yardage-copy h1 span { white-space: nowrap; }
   .yardage-copy p { margin-top: 16px; }
-  .yardage-phone { justify-self: start; margin-inline-start: clamp(0px, 1vw, 16px); }
+  .yardage-phone-motion { justify-self: start; margin-inline-start: clamp(0px, 1vw, 16px); }
   .yardage-beat[data-beat="3"] .yardage-copy { justify-self: center; text-align: center; }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .yardage-nav__bar { background: var(--product-canvas); backdrop-filter: none; }
+  .yardage-nav[data-chapter] .yardage-nav__bar { background: var(--product-canvas); backdrop-filter: none; }
 }

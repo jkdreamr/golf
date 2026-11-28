@@ -1,4 +1,4 @@
-import { useRef, type MouseEvent, type ReactNode } from "react";
+import { useRef, type MouseEvent, type ReactNode, type Ref } from "react";
 import { ContourMark } from "../ui/icons";
 import course from "./assets/hero-course.webp";
 import courseMobile from "./assets/hero-course-mobile.webp";
@@ -13,6 +13,7 @@ import trends from "./assets/phone-trends.webp";
 import gameTitle from "./assets/phone-game-title.webp";
 import gameBody from "./assets/phone-game-body.webp";
 import { chapters, useStory } from "./story";
+import "./tokens.css";
 import "./landing.css";
 
 type LandingActions = { onInstall: () => void; onPrint: () => void };
@@ -25,18 +26,20 @@ const screens = [
 ] satisfies Screen[];
 
 function OpenApp() {
-  return <a className="yardage-primary" href="#home">Open app</a>;
+  return <a className="yardage-primary" href="#play">Open app</a>;
 }
 
 function Phone({ screen, eager }: { screen: Screen; eager: boolean }) {
   return (
-    <figure className="yardage-phone" data-product>
-      <div className="yardage-screen">
-        <img className="yardage-screen__image" src={screen.src} alt={screen.alt} width="780" height="1688" decoding="async"
-          fetchPriority={eager ? "high" : "low"} />
-        {screen.layers.map(({ src, part }) => <img key={part} data-screen-layer={part} src={src} alt="" decoding="async" fetchPriority="low" />)}
-      </div>
-    </figure>
+    <div className="yardage-phone-motion" data-product>
+      <figure className="yardage-phone">
+        <div className="yardage-screen">
+          <img className="yardage-screen__image" src={screen.src} alt={screen.alt} width="780" height="1688" decoding="async"
+            fetchPriority={eager ? "high" : "low"} />
+          {screen.layers.map(({ src, part }) => <img key={part} data-screen-layer={part} src={src} alt="" decoding="async" fetchPriority="low" />)}
+        </div>
+      </figure>
+    </div>
   );
 }
 
@@ -62,21 +65,21 @@ function Beat({ index, title, subtitle }: { index: number; title: ReactNode; sub
   );
 }
 
-function LandingNav({ active, jump }: { active: number; jump: (index: number, instant: boolean) => void }) {
+function LandingNav({ navRef, jump }: { navRef: Ref<HTMLElement>; jump: (index: number, instant: boolean) => void }) {
   function follow(event: MouseEvent<HTMLAnchorElement>, index: number) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     jump(index, event.detail === 0);
   }
   return (
-    <header className="yardage-nav">
+    <header className="yardage-nav" ref={navRef}>
       <div className="yardage-nav__bar">
-        <a className="yardage-brand" href="/" aria-current={active === 0 ? "page" : undefined} onClick={(event) => follow(event, 0)}>
+        <a className="yardage-brand" href="/" data-chapter-link aria-current="page" onClick={(event) => follow(event, 0)}>
           <ContourMark size={20} /><span>Pin.</span>
         </a>
         <nav className="yardage-nav__links" aria-label="Landing chapters">
           {chapters.slice(1).map(({ id, label }, index) => (
-            <a key={id} href={`/?chapter=${id}`} aria-current={active === index + 1 ? "location" : undefined}
+            <a key={id} href={`/?chapter=${id}`} data-chapter-link
               onClick={(event) => follow(event, index + 1)}>{label}</a>
           ))}
         </nav>
@@ -89,10 +92,11 @@ function LandingNav({ active, jump }: { active: number; jump: (index: number, in
 export function Landing(_actions: LandingActions) {
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const { active, jump } = useStory(track, stage);
+  const nav = useRef<HTMLElement>(null);
+  const jump = useStory(track, stage, nav);
   return (
     <div className="yardage-page">
-      <LandingNav active={active} jump={jump} />
+      <LandingNav navRef={nav} jump={jump} />
       <main id="main" className="yardage-landing pin-landing" tabIndex={-1}>
         <div className="yardage-story" ref={track}>
           <div className="yardage-stage" ref={stage}>

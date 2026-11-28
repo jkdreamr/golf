@@ -14,8 +14,8 @@ async function shot(page: Page, info: TestInfo, name: string) {
 }
 
 test("confirms the catalog scorecard before recording and freezes the submitted data", async ({ page }, info) => {
-  await page.goto("/#record");
-  await page.getByRole("button", { name: "Record a Round" }).click();
+  await page.goto("/#play");
+  await page.getByRole("button", { name: "Start round" }).click();
   await page.getByRole("button", { name: "Find a course" }).click();
   const search = page.getByRole("searchbox", { name: "Bay Area courses" });
   await search.fill("the old course");
@@ -49,6 +49,8 @@ test("confirms the catalog scorecard before recording and freezes the submitted 
   await shot(page, info, "confirm");
   await useCard.click();
   await expect(page.getByText("9 holes · Unknown tee")).toBeVisible();
+  await page.getByText("Round options", { exact: true }).click();
+  await page.getByText("Course card", { exact: true }).click();
   await expect(page.getByRole("spinbutton", { name: "Hole 1 par", exact: true })).not.toHaveValue("");
   await expect(page.getByRole("spinbutton", { name: "Hole 1 yardage", exact: true })).toHaveValue("");
   await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("6");
@@ -70,10 +72,13 @@ test("confirms the catalog scorecard before recording and freezes the submitted 
 });
 
 test("opens a saved pack offline, prints a hole, and keeps private prep notes", async ({ page, context }, info) => {
-  await page.goto("/#courses");
+  await page.goto("/#play");
+  await page.locator("summary").filter({ hasText: /^More$/ }).click();
+  await page.getByRole("link", { name: "Courses", exact: true }).click();
   await page.getByRole("link", { name: "Yardage books" }).click();
   await page.getByRole("link", { name: new RegExp(stanford) }).click();
   await expect(page.getByRole("img", { name: "Mapped route for hole 1" })).toBeVisible();
+  await expect(page.locator(".workspace-nav a[data-nav='play']")).toHaveAttribute("aria-current", "page");
   await expect(page.getByText(/KB · Included with Pin/)).toBeVisible();
   await page.getByRole("button", { name: "Save offline pack" }).click();
   await expect(page.getByText(/Saved on device/)).toBeVisible();
@@ -190,9 +195,10 @@ test("opens a saved pack offline, prints a hole, and keeps private prep notes", 
 });
 
 test("pauses pre-round briefs during tournament recording", async ({ page }) => {
-  await page.goto("/#record");
-  await page.getByRole("button", { name: "Record a Round" }).click();
+  await page.goto("/#play");
+  await page.getByRole("button", { name: "Start round" }).click();
   await page.getByRole("textbox", { name: "Course name" }).fill("Tournament");
+  await page.getByText("Round options", { exact: true }).click();
   await page.getByLabel("Tournament mode", { exact: false }).check();
   await page.getByRole("button", { name: "Start Round", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Record round" })).toBeVisible();

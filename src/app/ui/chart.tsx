@@ -138,6 +138,15 @@ export function Chart({
     });
   }
 
+  function selectRange(index: number) {
+    cancelAnimationFrame(frame.current);
+    tick.current = null;
+    setCursor(null);
+    setSettled(false);
+    onActiveIndexChange(index);
+    if (points[index]) onInspectPoint?.(points[index].id);
+  }
+
   function release() {
     pointer.current = null;
     tick.current = null;
@@ -177,23 +186,7 @@ export function Chart({
         {aggregate !== undefined && comparison}
         {aggregate === undefined && active && onOpenPoint && <button className="text-button chart-source" onClick={() => onOpenPoint(active.id)}>Open source round</button>}
       </div>
-      <div className="chart-control" tabIndex={0} role="slider" aria-label="Select Round on Chart"
-        aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={activeIndex}
-        aria-valuetext={active ? `${active.label}: ${displayMetric(active.value * displayScale, unit)}` : undefined}
-        onKeyDown={(event) => {
-          const index = event.key === "Home" ? 0 : event.key === "End" ? points.length - 1 :
-            event.key === "ArrowLeft" || event.key === "ArrowDown" ? activeIndex - 1 :
-            event.key === "ArrowRight" || event.key === "ArrowUp" ? activeIndex + 1 : null;
-          if (index === null) return;
-          event.preventDefault();
-          cancelAnimationFrame(frame.current);
-          tick.current = null;
-          setCursor(null);
-          setSettled(false);
-          const next = Math.max(0, Math.min(points.length - 1, index));
-          onActiveIndexChange(next);
-          if (points[next]) onInspectPoint?.(points[next].id);
-        }}>
+      <div className="chart-control">
       <svg
         ref={svgRef}
         className="performance-chart"
@@ -207,7 +200,7 @@ export function Chart({
           event.currentTarget.setPointerCapture(event.pointerId);
           scrub(event);
         }}
-        onPointerMove={(event) => { if (pointer.current === event.pointerId || (pointer.current === null && event.pointerType === "mouse")) scrub(event); }}
+        onPointerMove={(event) => { if (pointer.current === event.pointerId || (pointer.current === null && event.pointerType === "mouse" && matchMedia("(any-hover: hover)").matches)) scrub(event); }}
         onLostPointerCapture={(event) => { if (pointer.current === event.pointerId) release(); }}
         onPointerLeave={() => { if (pointer.current === null && tick.current !== null) release(); }}
       >
@@ -229,6 +222,18 @@ export function Chart({
         </>}
         {cursorX === null && points.length === 1 && <circle cx={x(positions[0])} cy={y(values[0])} r={1} className="chart-point chart-point--active" />}
       </svg>
+      <input type="range" className="pin-scrubber" min={0} max={points.length - 1} value={activeIndex}
+        aria-label="Select Round on Chart"
+        aria-valuetext={active ? `${active.label}: ${displayMetric(active.value * displayScale, unit)}` : undefined}
+        onChange={(event) => selectRange(event.currentTarget.valueAsNumber)}
+        onKeyDown={(event) => {
+          const index = event.key === "Home" ? 0 : event.key === "End" ? points.length - 1 :
+            event.key === "ArrowLeft" || event.key === "ArrowDown" ? activeIndex - 1 :
+            event.key === "ArrowRight" || event.key === "ArrowUp" ? activeIndex + 1 : null;
+          if (index === null) return;
+          event.preventDefault();
+          selectRange(Math.max(0, Math.min(points.length - 1, index)));
+        }} />
       </div>
     </div>
   );

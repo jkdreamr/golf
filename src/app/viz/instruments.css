@@ -7,9 +7,8 @@
   border-block-start: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
-.viz-instrument > header { display: grid; gap: var(--space-1); }
 .viz-instrument > header h2 { margin: 0; }
-.viz-instrument > header p, .viz-readout { margin: 0; font-weight: 550; }
+.viz-readout { margin: 0; font-weight: 550; }
 .viz-instrument > .segmented-control { justify-self: start; }
 .viz-instrument > .segmented-control .segment { min-height: 44px; }
 .viz-instrument-select { width: fit-content; max-width: 100%; }
@@ -47,7 +46,7 @@
 .viz-compass-grid { fill: none; stroke: var(--line); }
 .viz-compass-grid path, .viz-compass-grid circle, .viz-compass-leader { vector-effect: non-scaling-stroke; }
 .viz-compass-grid path { stroke-dasharray: 2 5; }
-.viz-compass-grid text { fill: var(--ink-tertiary); font-size: 10px; paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
+.viz-compass-grid text { fill: var(--ink-secondary); font-size: 10px; paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
 .viz-compass-sector { cursor: pointer; }
 .viz-compass-hit { fill: transparent; }
 .viz-compass-wedge {

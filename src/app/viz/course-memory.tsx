@@ -31,10 +31,7 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
   return <div className="viz-memory">
     <p className="viz-memory__name">{record.courseName} · {record.teeName} tees</p>
     <div className="viz-memory__layout">
-    {current && <div className="viz-memory__control" tabIndex={0} role="slider" aria-label="Select course hole"
-      aria-valuemin={1} aria-valuemax={holes.length} aria-valuenow={selected + 1}
-      aria-valuetext={`Hole ${current.holeNumber}: ${reading(current.value, usePar)}; ${current.recorded.length} of ${current.eligible} visits recorded`}
-      onKeyDown={scrub.key}>
+    {current && <div className="viz-memory__control">
       {[holes.slice(0, 9), holes.slice(9)].filter((row) => row.length).map((row, rowIndex) =>
         <div className="viz-memory__nine" key={row[0].holeNumber}>
           <div className="viz-memory__nine-name"><span>{rowIndex === 0 ? "Front nine" : "Back nine"}</span>
@@ -71,6 +68,7 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
             <span key={hole.holeNumber} data-selected={hole === current || undefined}>{hole.holeNumber}</span>
           )}</div>
         </div>)}
+      <input {...scrub.range("Select course hole", `Hole ${current.holeNumber}: ${reading(current.value, usePar)}; ${current.recorded.length} of ${current.eligible} visits recorded`, 1)} />
     </div>}
     {current && visits && <aside className="viz-memory__panel" aria-label="Selected hole">
       <div className="viz-memory__reading" aria-live="polite">
@@ -91,7 +89,6 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
       </div>}
     </aside>}
     </div>
-    <p className="viz-legend">{roundCount} rounds · {usePar ? "Above par seam: over par" : "Height: strokes"} · Last 12 recorded visits</p>
     <VizData label="Hole data">
       <table><caption>{metric} · {roundCount} rounds</caption>
         <thead><tr><th scope="col">Hole</th><th scope="col">Average</th><th scope="col">Recorded visits</th></tr></thead>

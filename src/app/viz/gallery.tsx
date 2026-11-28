@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { DEMO_JOURNAL, DEMO_ROUNDS } from "../../data/demo";
 import { holePatterns } from "../../stats/explorer";
 import type { JournalEntry, Round } from "../../domain/types";
-import { Dialog, formatDate } from "../common";
+import { Dialog, Icon, formatDate } from "../common";
 import { weightedAverage } from "../ui/chart";
 import { CourseMemory } from "./course-memory";
 import { scoringTerrain } from "./data";
@@ -20,32 +20,27 @@ const layouts = holePatterns(DEMO_ROUNDS).sort((a, b) => b.roundCount - a.roundC
 
 export function VizGallery({ onInspect }: { onInspect: (round: Round | undefined) => void }) {
   const [chart, setChart] = useState<ChartName>(charts[0]);
-  const chartIndex = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState<number | null>(null);
   const [roundId, setRoundId] = useState<string | null>(null);
   const [layoutIndex, setLayoutIndex] = useState(0);
   const [practiceSample, setPracticeSample] = useState(chartSamples[0]);
   const [journalSample, setJournalSample] = useState<JournalEntry | null>(null);
   const round = DEMO_ROUNDS.find(({ id }) => id === roundId) ?? DEMO_ROUNDS.at(-1)!;
-  useLayoutEffect(() => {
-    const list = chartIndex.current;
-    const active = list?.querySelector("button[aria-pressed=true]");
-    if (!list || !active || list.scrollWidth <= list.clientWidth) return;
-    const bounds = list.getBoundingClientRect(), mark = active.getBoundingClientRect();
-    if (mark.left < bounds.left) list.scrollLeft += mark.left - bounds.left;
-    else if (mark.right > bounds.right) list.scrollLeft += mark.right - bounds.right;
-  }, [chart]);
   return <div className="page-content viz-gallery">
     <header className="page-heading viz-gallery__heading">
       <h1>Yardage book</h1>
-      <p>Sample charts</p>
     </header>
     <div className="viz-gallery__layout">
-    <nav ref={chartIndex} className="viz-gallery__nav" aria-label="Choose visualization">
-      {charts.map((name) => <button key={name} type="button" aria-pressed={chart === name}
-        onClick={() => { setChart(name); onInspect(name === "Season terrain" || name === "Round signature" ? round : undefined); }}>{name}</button>)}
+    <nav className="viz-gallery__nav pin-group" aria-label="Choose visualization">
+      {charts.map((name) => <button className="pin-row" key={name} type="button" aria-pressed={chart === name}
+        onClick={() => {
+          setChart(name);
+          onInspect(name === "Season terrain" || name === "Round signature" ? round : undefined);
+          if (matchMedia("(max-width: 720px)").matches) canvas.current?.scrollIntoView({ behavior: "instant" });
+        }}><span className="pin-row__copy">{name}</span><Icon name="chevron" size={16} /></button>)}
     </nav>
-    <div className="viz-gallery__canvas">
+    <div className="viz-gallery__canvas" ref={canvas}>
     {chart === "Putting profile" && <PuttingProfile rounds={chartRoundSamples} sessions={chartSamples} />}
     {chart === "Miss compass" && <MissCompass rounds={chartRoundSamples} demo />}
     {chart === "Distance atlas" && <DistanceAtlas sessions={chartSamples} />}

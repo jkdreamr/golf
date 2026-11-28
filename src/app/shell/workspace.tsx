@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, type PropsWithChildren } from "react";
-import type { PracticeSession, Round } from "../../domain/types";
+import { useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren } from "react";
+import type { Round } from "../../domain/types";
 import { formatDate } from "../common";
 import { Icon, ContourMark } from "../ui/icons";
-import { routeHref, type Page } from "./router";
+import { routeHref, type Page, type Route } from "./router";
+import { useWorkspaceMotion } from "./workspace-motion";
 import "../home/workspace.css";
 
-const links = [{ id: "home", name: "Home" }, { id: "game", name: "Game" }, { id: "practice", name: "Practice" }, { id: "journal", name: "Journal" }] as const;
+const links = [{ id: "play", name: "Play", icon: "home", key: "H" }, { id: "practice", name: "Practice", icon: "practice", key: "P" }, { id: "history", name: "History", icon: "journal", key: "J" }] as const;
 
 function useWorkspaceScroll(page: Page) {
   const current = useRef(page);
@@ -30,42 +31,52 @@ function useWorkspaceScroll(page: Page) {
   }, [page]);
 }
 
-export function getActiveSessions(rounds: readonly Round[], sessions: readonly PracticeSession[]) {
-  return [
-    ...rounds.filter(({ status }) => status === "in-progress").map((round) => ({
-      title: round.courseName, kind: "round" as const, updatedAt: round.updatedAt, href: routeHref("record", { round: round.id })
-    })),
-    ...sessions.filter(({ completedAt }) => completedAt === null).map((session) => ({
-      title: session.routineName, kind: "practice" as const, updatedAt: session.updatedAt, href: routeHref("practice", { session: session.id })
-    }))
-  ].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-}
-
-export function Workspace({ page, standalone, rounds = [], sessions = [], onRecord, onSearch, inspector, children }: PropsWithChildren<{
-  page: Page; standalone: boolean; rounds?: readonly Round[]; sessions?: readonly PracticeSession[]; inspector?: Round; onRecord: () => void; onSearch: () => void;
+export function Workspace({ route, standalone, inspector, children }: PropsWithChildren<{
+  route: Route; standalone: boolean; inspector?: Round;
 }>) {
+  const { page } = route;
   useWorkspaceScroll(page);
-  const personal = page !== "demo";
-  const resume = personal ? getActiveSessions(rounds, sessions)[0] : undefined;
-  const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
+  const destination = page === "record" || page === "courses" || page === "yardage" ? "play" : page === "demo" || page === "viz" ? "history" : page;
+  const canvas = useRef<HTMLDivElement>(null);
+  const swipe = useWorkspaceMotion(canvas, route, standalone);
+  const [compactTitle, setCompactTitle] = useState("");
 
-  return <div className="workspace pin-app" data-standalone={standalone || undefined} data-has-session={resume ? "" : undefined} data-source-panel={inspector ? "" : undefined}>
+  useEffect(() => {
+    const root = canvas.current;
+    if (!root) return;
+    const viewport = matchMedia("(max-width: 720px)");
+    const updateTitle = () => {
+      const title = viewport.matches ? root.querySelector(".page-content h1") : null;
+      setCompactTitle(title && title.getBoundingClientRect().bottom <= 44 ? title.textContent ?? "" : "");
+    };
+    const observer = new MutationObserver(updateTitle);
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    window.addEventListener("scroll", updateTitle, { passive: true });
+    viewport.addEventListener("change", updateTitle);
+    updateTitle();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", updateTitle);
+      viewport.removeEventListener("change", updateTitle);
+    };
+  }, [page]);
+
+  return <div className="workspace pin-app" data-vaul-drawer-wrapper="" data-standalone={standalone || undefined} data-source-panel={inspector ? "" : undefined}>
+    <div className="workspace-compact-title" aria-hidden="true" hidden={!compactTitle}>{compactTitle}</div>
     <aside className="workspace-sidebar workspace-rail" aria-label="Workspace">
-      <a href="#home" className="brand" aria-label="Pin home"><span className="brand-mark"><ContourMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a>
-      <button className="workspace-search" onClick={onSearch} aria-keyshortcuts="Meta+K Control+K"><Icon name="search" size={18} /><span>Search</span><kbd aria-hidden="true">{searchKey}</kbd></button>
+      <a href="#play" className="brand" aria-label="Pin home"><span className="brand-mark"><ContourMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a>
       <nav className="workspace-nav" aria-label="Main navigation">
-        {links.map(({ id, name }) => <a href={routeHref(id)} key={id} data-nav={id} aria-current={page === id ? "page" : undefined} aria-keyshortcuts={name[0]}><Icon name={id} size={20} /><span>{name}</span></a>)}
-        <button className="button button--primary workspace-record" aria-label="Record" aria-keyshortcuts="R" onClick={onRecord}><Icon name="plus" size={24} /><span>Record</span></button>
+        {links.map(({ id, name, icon, key }) => <a href={routeHref(id)} key={id} data-nav={id} aria-current={destination === id ? "page" : undefined} aria-keyshortcuts={key}><Icon name={icon} size={20} /><span>{name}</span></a>)}
       </nav>
-      {resume && <a className="workspace-resume" href={resume.href} aria-label={`Resume active ${resume.kind}`} title={resume.title}><span>{resume.kind === "round" ? "Resume round" : "Resume practice"}</span><strong>{resume.title}</strong><Icon name="chevron" size={16} /></a>}
-      <a href="#data" className="workspace-settings" aria-current={page === "data" ? "page" : undefined}><Icon name="settings" size={19} /><span>Settings</span></a>
+      <a href="#settings" className="workspace-settings" aria-current={page === "settings" ? "page" : undefined}><Icon name="settings" size={19} /><span>Settings</span></a>
     </aside>
-    <div className="workspace-canvas">{children}</div>
+    <div className="workspace-canvas" ref={canvas}>{children}</div>
+    {swipe && <div className="workspace-swipe-edge" aria-hidden="true" {...swipe} />}
     {inspector && <aside className="workspace-inspector" aria-label="Source record inspector">
       <h2>Source record</h2>
         <p><strong>{inspector.courseName}</strong></p>
         <p>{formatDate(inspector.startedAt)} · {inspector.holeCount} holes{inspector.teeName ? " · " + inspector.teeName : ""}</p>
-        <a href={routeHref(page === "viz" ? "demo" : page, { round: inspector.id })} className="button button--secondary">Open scorecard</a>
+        <a href={routeHref(page === "viz" || page === "demo" ? "demo" : "history", { round: inspector.id })} className="button button--secondary">Open scorecard</a>
     </aside>}
   </div>;
 }

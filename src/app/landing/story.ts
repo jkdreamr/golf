@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 
 export const chapters = [
   { id: "start", label: "Pin", at: 0 },
@@ -62,19 +62,26 @@ function screenMotion(element: HTMLElement) {
   };
 }
 
-export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: RefObject<HTMLDivElement | null>) {
-  const [active, setActive] = useState(0);
+export function useStory(
+  trackRef: RefObject<HTMLDivElement | null>,
+  stageRef: RefObject<HTMLDivElement | null>,
+  navRef: RefObject<HTMLElement | null>
+) {
   const navigate = useRef<(index: number, instant: boolean) => void>(undefined);
   const jump = useCallback((index: number, instant: boolean) => navigate.current?.(index, instant), []);
 
   useLayoutEffect(() => {
     const track = trackRef.current;
     const stage = stageRef.current;
-    if (!track || !stage) return;
+    const nav = navRef.current;
+    if (!track || !stage || !nav) return;
 
     const still = matchMedia(staticQuery);
     const beats = Array.from(stage.querySelectorAll<HTMLElement>("[data-beat]"));
     const phones = beats.map((beat) => beat.querySelector<HTMLElement>("[data-product]"));
+    const copies = beats.map((beat) => beat.querySelector<HTMLElement>(".yardage-copy")!);
+    const photo = beats[0].querySelector<HTMLElement>(".yardage-course img")!;
+    const links = Array.from(nav.querySelectorAll("[data-chapter-link]"));
     const screens = beats.map((beat) => Array.from(beat.querySelectorAll<HTMLElement>("[data-screen-layer]"), screenMotion));
     const titles = beats.map((beat) => beat.querySelector<HTMLElement>(".yardage-copy :is(h1, h2)")!);
     let frame = 0;
@@ -87,12 +94,13 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
     let staticOffsets: number[] = [];
 
     function activate(index: number) {
-      const exiting = document.activeElement?.closest<HTMLElement>("[data-beat]");
       beats.forEach((beat, i) => { beat.inert = !still.matches && index !== i; });
+      links[current]?.removeAttribute("aria-current");
+      if (current < 0 && index !== 0) links[0].removeAttribute("aria-current");
+      links[index].setAttribute("aria-current", index ? "location" : "page");
       stage!.dataset.chapter = String(index);
+      nav!.dataset.chapter = String(index);
       current = index;
-      setActive(index);
-      if (!still.matches && exiting && exiting !== beats[index]) titles[index].focus({ preventScroll: true });
     }
 
     function render(p: number) {
@@ -106,7 +114,9 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
       const phone = phones[index];
       if (phone) {
         const turn = Math.sin(t * Math.PI);
-        phone.style.transform = `perspective(1400px) rotateY(${turn * (left % 2 ? -11 : 11)}deg) rotateX(${-4 * turn}deg) scale(${1 - .035 * turn})`;
+        phone.style.transform = `perspective(1150px) translate3d(0, ${-8 * turn}px, 0) rotateY(${turn * (left % 2 ? -15 : 15)}deg) rotateX(${-6 * turn}deg) scale(${1 - .035 * turn})`;
+        copies[index].style.transform = `translate3d(0, ${8 * turn}px, 0)`;
+        if (index === 0) photo.style.transform = `scale(${1 + .075 * clamp(p / (chapters[1].at / 2))})`;
         const from = index === 0 ? 0 : (chapters[index - 1].at + chapters[index].at) / 2;
         const to = (chapters[index].at + chapters[index + 1].at) / 2;
         const phase = (p - from) / (to - from);
@@ -154,11 +164,14 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
 
     function setMode() {
       stage!.dataset.motion = still.matches ? "static" : "scrub";
+      links[current]?.removeAttribute("aria-current");
       current = -1;
       pendingFocus = -1;
       dirty = true;
       if (still.matches) {
         for (const phone of phones) phone?.removeAttribute("style");
+        for (const copy of copies) copy.style.transform = "";
+        photo.style.transform = "";
         for (const screen of screens) for (const layer of screen) layer.reset();
       }
       cancelAnimationFrame(frame);
@@ -169,12 +182,12 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
       pendingFocus = -1;
     }
 
-    function go(index: number, instant = false) {
+    function go(index: number, instant = false, focus = true) {
       if (still.matches) {
         beats[index].scrollIntoView({ behavior: "instant", block: "start" });
-        titles[index].focus({ preventScroll: true });
+        if (focus) titles[index].focus({ preventScroll: true });
       } else {
-        pendingFocus = index;
+        pendingFocus = focus ? index : -1;
         window.scrollTo({ top: start + travel * chapters[index].at, behavior: instant ? "instant" : "smooth" });
         schedule();
       }
@@ -183,23 +196,25 @@ export function useStory(trackRef: RefObject<HTMLDivElement | null>, stageRef: R
     const resize = new ResizeObserver(invalidate);
     [track, stage].forEach((element) => resize.observe(element));
     window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("wheel", cancelChapterFocus, { passive: true });
     stage.addEventListener("pointerdown", cancelChapterFocus, { capture: true, passive: true });
     still.addEventListener("change", setMode);
     setMode();
     navigate.current = go;
     const requested = new URLSearchParams(location.search).get("chapter");
     const index = chapters.findIndex(({ id }) => id === requested);
-    if (index >= 0) go(index, true);
+    if (index >= 0) go(index, true, false);
 
     return () => {
       navigate.current = undefined;
       cancelAnimationFrame(frame);
       resize.disconnect();
       window.removeEventListener("scroll", schedule);
+      window.removeEventListener("wheel", cancelChapterFocus);
       stage.removeEventListener("pointerdown", cancelChapterFocus, true);
       still.removeEventListener("change", setMode);
     };
-  }, [trackRef, stageRef]);
+  }, [trackRef, stageRef, navRef]);
 
-  return { active, jump };
+  return jump;
 }

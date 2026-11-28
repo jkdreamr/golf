@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 
-const roundButton = (page: Page) => page.getByRole("button", { name: /^Record a round$/i });
+const roundButton = (page: Page) => page.getByRole("button", { name: /^Start round$/i });
 const setup = (page: Page) => page.getByRole("dialog", { name: "Start a round" });
 const recorded = (page: Page) => page.getByRole("dialog", { name: "Record round" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Spreadsheet" });
@@ -33,6 +33,7 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   await setup(page).getByRole("button", { name: /start round/i }).click();
   await expect(recorded(page)).toBeVisible();
   const firstSetup = performance.now() - started;
+  await expect(recorded(page).getByText("Round in progress", { exact: true })).toHaveCount(0);
   await expect(recorded(page).getByText("Par unknown")).toBeVisible();
   const entry = (await recorded(page).locator(".play-recorder__main").boundingBox())!;
   const hole = (await recorded(page).getByRole("heading", { name: "Hole 1" }).boundingBox())!;
@@ -76,6 +77,18 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   expect(png.suggestedFilename()).toBe("pin-cypress-point-signature.png");
   expect(await png.failure()).toBeNull();
   await button(page, "Done").click();
+  if (page.viewportSize()!.width < 760) {
+    const nines = page.getByRole("group", { name: "Choose nine" });
+    const front = nines.getByRole("button", { name: "Front nine" });
+    const back = nines.getByRole("button", { name: "Back nine" });
+    await expect(front).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: "Front nine", exact: true })).toBeVisible();
+    await back.click();
+    await expect(back).toHaveAttribute("aria-pressed", "true");
+    await expect(front).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("group", { name: "Back nine", exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Front nine", exact: true })).toBeHidden();
+  }
   await page.goto("/#record");
   await expect(roundButton(page)).toBeVisible();
   started = performance.now();
@@ -93,6 +106,7 @@ test("sets a partial length and retains the actual hole number after reload", as
   await launch(page, context, !!info.project.metadata.standalone);
   await roundButton(page).click();
   await setup(page).getByRole("textbox", { name: /course name/i }).fill("Spyglass Hill");
+  await page.getByText("Round options", { exact: true }).click();
   await button(page, "Partial").click();
   await setup(page).getByRole("combobox", { name: "Starting hole" }).selectOption({ label: "17" });
   await setup(page).getByRole("combobox", { name: "Holes to play" }).selectOption("3");
@@ -114,6 +128,8 @@ test("starts a back nine at the chosen hole and navigates the actual course labe
   await roundButton(page).click();
   await setup(page).getByRole("textbox", { name: /course name/i }).fill("Point Lobos");
   await capture(page, info, "setup");
+  await page.getByText("Round options", { exact: true }).click();
+  await page.getByText("Course card", { exact: true }).click();
   await button(page, "Back nine").click();
   await setup(page).getByRole("combobox", { name: "Starting hole" }).selectOption({ label: "14" });
   await setup(page).getByRole("combobox", { name: /stat sheet/i }).selectOption({ label: "Performance" });
@@ -123,7 +139,11 @@ test("starts a back nine at the chosen hole and navigates the actual course labe
   await expect(recorded(page).getByRole("button", { name: /^Go to hole 1,/ })).toHaveCount(0);
   await button(page, "Set 4 strokes").click();
   await button(page, "Set 1 putts").click();
-  await recorded(page).getByRole("combobox", { name: "Approach club" }).selectOption("8i");
+  await expect(recorded(page).getByRole("combobox", { name: "Approach club" })).toBeHidden();
+  await button(page, "More").click();
+  const more = page.getByRole("dialog", { name: "More" });
+  await more.getByRole("combobox", { name: "Approach club" }).selectOption("8i");
+  await more.getByRole("button", { name: "Close dialog" }).click();
   const main = recorded(page).locator(".play-recorder__main");
   await main.dispatchEvent("pointerdown", { pointerType: "touch", clientX: 270, clientY: 170, bubbles: true });
   await main.dispatchEvent("pointerup", { pointerType: "touch", clientX: 110, clientY: 175, bubbles: true });
@@ -134,6 +154,7 @@ test("starts a back nine at the chosen hole and navigates the actual course labe
   await button(page, "More").click();
   await button(page, "Finish round").click();
   const complete = page.getByRole("dialog", { name: "Round complete" });
+  await complete.locator("summary").filter({ hasText: /^More$/ }).click();
   await complete.getByRole("combobox", { name: "Scorecard metric" }).selectOption({ label: "Approach club" });
   await expect(complete.getByRole("button", { name: "Hole 14, Approach club: 8i" })).toHaveAttribute("aria-pressed", "true");
   await expect(complete.getByRole("complementary", { name: "Selected hole" })).toContainText("8i");
@@ -143,6 +164,7 @@ test("previews spreadsheet paste, rejects invalid blocks and undoes an applied b
   await launch(page, context, !!info.project.metadata.standalone);
   await roundButton(page).click();
   await setup(page).getByRole("textbox", { name: /course name/i }).fill("Pasatiempo");
+  await page.getByText("Round options", { exact: true }).click();
   await setup(page).getByRole("combobox", { name: "Entry method" }).selectOption("table");
   await setup(page).getByRole("button", { name: /start round/i }).click();
   const score = sheet(page).getByRole("spinbutton", { name: "Hole 1 score" });

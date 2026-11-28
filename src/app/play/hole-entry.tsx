@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HoleRecord, Round } from "../../domain/types";
 import { Icon, SignedScore } from "../common";
 import { Button, Tile } from "../ui/primitives";
@@ -21,10 +21,10 @@ function ExactPutts({ value, onChange }: { value: number | null; onChange: (valu
   </label>;
 }
 
-export function HoleEntry({ round, order, index, tournament, status, canUndo, blocked, onRetry, onRecord, onSelect, onBack, onNext, onMore, onUndo, children }: {
+export function HoleEntry({ round, order, index, tournament, status, canUndo, blocked, onRetry, onRecord, onSelect, onBack, onNext, onMore, onUndo }: {
   round: Round; order: number[]; index: number; tournament: boolean; status: string; canUndo: boolean; blocked: boolean;
   onRetry: () => void; onRecord: (changes: HolePatch) => void; onSelect: (index: number) => void;
-  onBack: () => void; onNext: () => void; onMore: () => void; onUndo: () => void; children?: ReactNode;
+  onBack: () => void; onNext: () => void; onMore: () => void; onUndo: () => void;
 }) {
   const gesture = useRef<{ x: number; y: number } | null>(null);
   const swallowClick = useRef(false);
@@ -35,6 +35,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   const next = order[position + 1];
   const previous = order[position - 1];
   const running = tournament ? null : getScoreToPar(round);
+  const roundMetadata = [round.teeName, tournament ? "Tournament mode" : null].filter(Boolean).join(" · ");
   const metadata = [hole.par === null ? "Par unknown" : `Par ${hole.par}`, hole.yardage === null ? null : `${hole.yardage} yd`].filter(Boolean).join(" · ");
   useEffect(() => {
     const element = strip.current;
@@ -65,7 +66,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
     }}>
     <header className="play-recorder__bar">
       <button type="button" className="icon-button" aria-label="Close round" onClick={onBack}><Icon name="close" size={20} /></button>
-      <div><h1>{round.courseName}</h1><p>{[round.teeName, tournament ? "Tournament mode" : null].filter(Boolean).join(" · ") || "Round in progress"}</p></div>
+      <div><h1>{round.courseName}</h1>{roundMetadata && <p>{roundMetadata}</p>}</div>
       <span className="play-recorder__progress">{recorded}<span> / {order.length}</span></span>
     </header>
     <div className="play-recorder__main pin-instrument__main" key={index}
@@ -91,10 +92,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
       }}>
       <div className="play-recorder__hole">
         <div><h2 className="pin-hole-label">Hole {hole.number}</h2><p>{metadata}</p></div>
-        <div className="play-recorder__hole-nav">
-          <button type="button" className="icon-button play-recorder__previous" aria-label="Previous hole" disabled={previous === undefined} onClick={() => move(-1)}><Icon name="chevron" size={19} /></button>
-          <button type="button" className="icon-button" aria-label="Go to next hole" disabled={next === undefined} onClick={() => move(1)}><Icon name="chevron" size={19} /></button>
-        </div>
+        {previous !== undefined && <button type="button" className="icon-button play-recorder__previous" aria-label="Previous hole" onClick={() => move(-1)}><Icon name="chevron" size={19} /></button>}
       </div>
       <div className="play-recorder__fields">
         <div className="play-recorder__stroke">
@@ -115,15 +113,6 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
             <ExactPutts value={hole.putts} onChange={(putts) => onRecord({ putts })} />
           </div>
         </div>
-        {!tournament && <div className="play-recorder__stats">
-          {(hole.par === 4 || hole.par === 5) && <div className="play-recorder__field"><strong>Fairway</strong><div className="play-recorder__choices" role="group" aria-label="Fairway result">
-            {(["left", "hit", "right"] as const).map((value) => <Tile key={value} selected={hole.fairway === value} onClick={() => onRecord({ fairway: hole.fairway === value ? null : value })}>{value[0].toUpperCase() + value.slice(1)}</Tile>)}
-          </div></div>}
-          <div className="play-recorder__field"><strong>Green in regulation</strong><div className="play-recorder__choices" role="group" aria-label="Green in Regulation">
-            {[true, false].map((value) => <Tile key={String(value)} selected={hole.greenInRegulation === value} onClick={() => onRecord({ greenInRegulation: hole.greenInRegulation === value ? null : value, approachMiss: null })}>{value ? "Yes" : "No"}</Tile>)}
-          </div></div>
-          {children}
-        </div>}
       </div>
     </div>
     <aside className="play-recorder__inspector" aria-label="Round progress">

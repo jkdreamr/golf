@@ -25,7 +25,7 @@ const eventLabel = (event: DatedEvent) => {
 export function PerformanceTimeline({ events }: { events: readonly TimelineEvent[] }) {
   const all = useMemo(() => dateEvents(events), [events]);
   return all.length ? <TimelineHistory all={all} /> :
-    <Instrument title="Performance timeline" takeaway="No recorded activity yet" />;
+    <Instrument title="Performance timeline"><p>No recorded activity</p></Instrument>;
 }
 
 function TimelineHistory({ all }: { all: DatedEvent[] }) {
@@ -58,7 +58,7 @@ function TimelineHistory({ all }: { all: DatedEvent[] }) {
     if (event.time < view.start) setPan(event.time);
     else if (event.time > view.end) setPan(event.time - (view.end - view.start));
   }
-  return <Instrument title="Performance timeline" takeaway={`${rows.length} ${rows.length === 1 ? "activity" : "activities"}`}>
+  return <Instrument title="Performance timeline">
     <div className="viz-instrument-split viz-timeline-layout">
       <div className="viz-timeline-canvas" ref={ref}>
         <div className="viz-timeline-toolbar">
@@ -121,7 +121,7 @@ export function GolfYear({ rounds, sessions, entries = noEntries }: { rounds: Ro
   const years = [...history.keys()].sort((a, b) => b - a);
   const year = years.includes(Number(selection)) ? Number(selection) : years[0];
   const rows = history.get(year);
-  if (!rows) return <Instrument title="Golf year" takeaway="No completed activity yet" />;
+  if (!rows) return <Instrument title="Golf year"><p>No completed activity</p></Instrument>;
 
   const totals = rows.reduce((total, row) => ({ rounds: total.rounds + row.rounds, practice: total.practice + row.practice }), { rounds: 0, practice: 0 });
   const current = month === null ? null : rows[month];
@@ -140,7 +140,7 @@ export function GolfYear({ rounds, sessions, entries = noEntries }: { rounds: Ro
     try { await saveYearCard(svg.current, year, totals, highlights); }
     catch { setError(true); }
   }
-  return <Instrument title="Golf year" takeaway={busiest >= 0 ? `${months[busiest]} was busiest` : "Activity by month"}>
+  return <Instrument title="Golf year">
     <div className="viz-year-controls">
       {years.length <= 4 ? <div className="viz-compact-segments"><Segmented label="Year" value={String(year)} options={yearOptions} onChange={chooseYear} /></div>
         : <Selector label="Year" value={String(year)} options={yearOptions.map(({ id, label }) => [id, label])} onChange={chooseYear} />}

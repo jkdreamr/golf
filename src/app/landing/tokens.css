@@ -1,0 +1,14 @@
+.yardage-page {
+  --product-font: -apple-system, BlinkMacSystemFont, system-ui, Inter, sans-serif;
+  --product-ink: #1d1d1f;
+  --product-ink-secondary: #6e6e73;
+  --product-canvas: #fff;
+  --product-surface: #f5f5f7;
+  --product-dark-canvas: #000;
+  --product-dark-surface: #1d1d1f;
+  --product-dark-ink-secondary: #a1a1a6;
+  --product-action: #0071e3;
+  --product-action-hover: #0065cc;
+  --product-positive: #34c759;
+  --product-negative: #ff3b30;
+}

@@ -49,6 +49,7 @@ async function seed(page: Page, tournament = false) {
     }
   };
   await page.goto("/#settings");
+  await page.getByText("Data", { exact: true }).click();
   await page.getByRole("button", { name: "Backup & restore" }).click();
   const dialog = page.getByRole("dialog", { name: "Backup & restore" });
   await dialog.getByLabel("Pin JSON Backup").setInputFiles({
@@ -79,8 +80,8 @@ async function startFocus(page: Page) {
 
 test("starts a suggested focus, opens its practice session, and completes it", async ({ page }, info) => {
   await seed(page);
-  await page.goto("/#home");
-  await page.getByRole("link", { name: /Choose a focus/ }).click();
+  await page.goto("/#practice");
+  await page.getByRole("link", { name: "Set goal" }).click();
   const suggested = page.getByRole("list", { name: "Suggested from your records" });
   const mobile = (page.viewportSize()?.width ?? 0) <= 720;
   await expect(suggested.getByRole("button", { name: /Fewer three-putts/ })).toContainText("8 three-putts in your last 90 recorded holes");
@@ -120,21 +121,21 @@ test("starts a suggested focus, opens its practice session, and completes it", a
   }
   if ((page.viewportSize()?.width ?? 0) >= 1200) {
     const inspector = page.getByRole("complementary", { name: "Focus source record inspector" });
-    await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#journal?round=focus-round-7");
+    await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#history?round=focus-round-7");
     await page.keyboard.press("ArrowLeft");
-    await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#journal?round=focus-round-6");
+    await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#history?round=focus-round-6");
     await page.getByRole("slider").press("Home");
-    await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#journal?round=focus-round-1");
+    await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#history?round=focus-round-1");
   }
   await page.getByRole("button", { name: "Start practice" }).click();
   await expect(page).toHaveURL(/#practice\?session=[\w-]+$/);
   await expect(page.getByRole("heading", { name: "Fewer three-putts practice" })).toBeVisible();
+  await page.goto("/#practice");
+  await expect(page.getByRole("button", { name: "Resume practice" })).toBeAttached();
   await page.goto("/#focus");
-  await expect(page.getByRole("link", { name: "Resume active practice" })).toBeAttached();
   if (mobile) {
     const action = (await page.getByRole("button", { name: "Start practice" }).boundingBox())!;
-    const player = (await page.getByRole("link", { name: "Resume active practice" }).boundingBox())!;
-    expect(action.y + action.height).toBeLessThan(player.y);
+    expect(action.y + action.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(async () => {
       const lastRow = (await page.getByRole("button", { name: "Ask ChatGPT", exact: true }).boundingBox())!;
@@ -200,8 +201,8 @@ test("requires scorecard approval and shares only the chosen Ask ChatGPT context
 });
 
 test("lists selectable goals without claiming weaknesses when history is empty", async ({ page }) => {
-  await page.goto("/#home");
-  await page.getByRole("link", { name: /Choose a focus/ }).click();
+  await page.goto("/#practice");
+  await page.getByRole("link", { name: "Set goal" }).click();
   const goals = page.getByRole("list", { name: "Choose a goal" });
   await expect(goals.getByRole("listitem")).toHaveCount(7);
   await expect(goals.getByText("Not enough records yet")).toHaveCount(7);

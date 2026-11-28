@@ -1,8 +1,10 @@
 .dialog.play-setup { width: min(760px, calc(100% - 28px)); }
 .play-setup__form { display: grid; gap: var(--space-6); }
 .play-setup__form :is(h3, legend) { color: var(--ink); font-size: .875rem; font-weight: 650; margin: 0 0 var(--space-2); }
-.play-setup__main, .play-setup__options { min-width: 0; display: grid; gap: var(--space-3); align-content: start; }
-.play-setup__options { border-top: 1px solid var(--line); padding-top: var(--space-5); }
+.play-setup__main { min-width: 0; display: grid; gap: var(--space-3); align-content: start; }
+.play-setup__options { border-top: 1px solid var(--line); }
+.play-setup__options > summary { min-height: 44px; align-content: center; cursor: pointer; }
+.play-setup__options > :not(summary) { margin-block-end: var(--space-3); }
 .play-setup__recents .pin-row { border-block-end: 1px solid var(--line); padding-inline: 0; }
 .play-setup__recents .play-signature__art { flex: 0 0 48px; }
 .play-setup__entry, .play-setup__holes > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
@@ -17,11 +19,6 @@
 .play-setup__card summary { min-height: 44px; align-content: center; }
 .play-setup__card .course-grid__row { margin-bottom: var(--space-1); }
 .play-setup__start { min-height: 48px; margin-top: var(--space-2); }
-@media (min-width: 760px) {
-  .play-setup__form { grid-template-columns: 1fr 1fr; }
-  .play-setup__form > :is(.notice, .play-setup__recents) { grid-column: 1 / -1; }
-  .play-setup__options { padding: 0 0 0 var(--space-5); border: 0; border-left: 1px solid var(--line); }
-}
 
 .play-record-dialog { overflow: hidden; }
 .play-recorder {
@@ -47,9 +44,8 @@
 .play-recorder__progress { font-size: 1.25rem; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .play-recorder__main.pin-instrument__main { grid-area: main; display: block; align-content: start; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .play-recorder__hole { display: flex; align-items: center; justify-content: space-between; padding-block: var(--space-2) var(--space-3); gap: var(--space-2); }
-.play-recorder__hole h2 { font-size: clamp(2rem, 7vw, 3rem); line-height: 1.05; color: var(--ink); font-weight: 650; letter-spacing: -.05em; }
+.play-recorder__hole h2 { font: var(--type-large-title); color: var(--ink); letter-spacing: var(--tracking-large-title); }
 .play-recorder__hole p { margin-top: var(--space-1); }
-.play-recorder__hole-nav { display: flex; gap: var(--space-1); }
 .play-recorder__previous svg, .play-sheet__mobile-nav button:first-child svg { transform: scaleX(-1); }
 .play-recorder__fields { display: grid; gap: var(--space-5); padding-bottom: var(--space-3); }
 .play-recorder__stroke { display: grid; grid-template-columns: minmax(94px, .93fr) minmax(0, 2.07fr); gap: var(--space-3); min-width: 0; }
@@ -88,12 +84,8 @@
 .play-recorder__putt-other input { width: 100%; min-height: 44px; min-width: 0; padding: 0; text-align: center; font-size: 1rem; }
 .play-recorder__putt-other input::placeholder { color: var(--ink-secondary); opacity: 1; }
 .play-recorder__field-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1); }
-.play-recorder :is(.play-recorder__field-heading, .play-recorder__field) > strong { font-size: var(--text-label); font-weight: 650; }
-.play-recorder__putts, .play-recorder__field { display: grid; gap: var(--space-1); }
-.play-recorder__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); padding-block-start: var(--space-2); border-top: 1px solid var(--line); }
-.play-recorder__choices { display: flex; gap: var(--space-1); }
-.play-recorder__choices .segment { flex: 1; min-height: 44px; padding-inline: var(--space-1); }
-.play-recorder__stats :is(input, select) { font-size: 1rem; min-height: 44px; min-width: 0; }
+.play-recorder__field-heading > strong { font-size: var(--text-label); font-weight: 650; }
+.play-recorder__putts { display: grid; gap: var(--space-1); }
 .play-recorder__inspector { grid-area: holes; min-width: 0; }
 .play-recorder__inspector-header { display: none; }
 .play-recorder__live-card { display: none; }
@@ -117,8 +109,8 @@
 .play-recorder__holes button[data-relation="birdie"] b { text-decoration: underline; text-underline-offset: 3px; }
 .play-recorder__holes button[data-relation="eagle"] b { text-decoration: underline double; text-underline-offset: 3px; }
 .play-recorder__holes button[data-relation="double"] b { text-decoration: overline; }
-.play-recorder__holes button:is([data-relation="albatross"], [data-relation="eagle"], [data-relation="birdie"]) b { color: var(--score-under); }
-.play-recorder__holes button:is([data-relation="bogey"], [data-relation="double"]) b { color: var(--score-over); }
+.play-recorder__holes button:is([data-relation="albatross"], [data-relation="eagle"], [data-relation="birdie"]) b { color: var(--accent-strong); }
+.play-recorder__holes button:is([data-relation="bogey"], [data-relation="double"]) b { color: var(--negative-text); }
 .play-recorder__holes button[aria-current="step"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
 .play-recorder__footer {
   grid-area: footer;
@@ -129,7 +121,7 @@
   padding-top: var(--space-2);
 }
 .play-recorder__footer :is(.button, .icon-button) { min-height: 48px; padding-inline: var(--space-2); }
-.play-recorder__error { grid-area: status; display: flex; align-items: center; justify-content: space-between; padding: var(--space-2); color: var(--negative); }
+.play-recorder__error { grid-area: status; display: flex; align-items: center; justify-content: space-between; padding: var(--space-2); color: var(--negative-text); }
 .play-record-dialog .icon-button { min-width: 44px; min-height: 44px; }
 @media (min-width: 720px) and (min-height: 520px) {
   .play-recorder {
@@ -225,7 +217,7 @@
 .play-review--completion { padding-top: max(var(--space-5), env(safe-area-inset-top)); }
 .play-review :is(h1, h2, h3, p, dl, dd, figure) { margin: 0; }
 .play-review__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
-.play-review__header h1 { overflow-wrap: anywhere; font-size: clamp(1.55rem, 5.5vw, 2.75rem); font-weight: 650; letter-spacing: -.045em; }
+.play-review__header h1 { overflow-wrap: anywhere; font: var(--type-title-1); font-weight: 700; letter-spacing: var(--tracking-title-1); }
 .play-review__header :is(p, time) { color: var(--ink-secondary); font-size: .8125rem; }
 .play-review__header .play-review__course { color: var(--ink); font-weight: 550; font-size: .9375rem; padding-bottom: var(--space-1); }
 .play-review__header .button { flex-shrink: 0; align-self: center; }
@@ -259,12 +251,11 @@
 .play-review__overview .viz-signature__control { width: min(100%, 234px); margin-inline: auto; }
 .play-card { min-width: 0; }
 .play-review__body { padding-block: var(--space-3); }
-.play-card__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.play-card__bar h2, .play-review__inspector h2 { font-size: 1.125rem; font-weight: 650; }
-.play-card__bar select { min-height: 44px; font-size: 1rem; max-width: min(48vw, 220px); }
+.play-card__heading, .play-review__inspector h2 { font: var(--type-headline); letter-spacing: var(--tracking-body); }
 .play-card__nines:not(:empty) { margin-top: var(--space-2); }
 .play-card__nines .segmented-control { display: grid; grid-template-columns: 1fr 1fr; }
 .play-card__nines .segment { min-height: 44px; padding-inline: var(--space-2); }
+.play-review .play-card__nines .segment[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 650; }
 .play-card__nine { margin-block-start: var(--space-2); }
 .play-card__nine[data-visible="false"] { display: none; }
 .play-card__nine h3 { font-size: var(--text-label); color: var(--ink-secondary); font-weight: 550; padding-block: var(--space-1) var(--space-2); }
@@ -293,10 +284,15 @@
 .play-review__inspector dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
 .play-review__inspector dt { flex-shrink: 0; max-width: 60%; color: var(--ink-secondary); font-size: var(--text-label); overflow-wrap: anywhere; }
 .play-review__inspector dd { min-width: 0; text-align: right; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
-.play-review__footer { display: flex; gap: var(--space-2); border-top: 1px solid var(--line); }
+.play-review__more { border: 1px solid var(--line); }
+.play-review__more > :is(summary, label) { justify-content: space-between; }
+.play-review__more summary { cursor: pointer; }
+.play-review__more[open] > summary svg { transform: rotate(90deg); }
+.play-review__more select { min-height: 44px; font-size: 1rem; max-width: min(42vw, 220px); }
 @media (min-width: 720px) {
   .play-review { padding-inline: var(--space-6); }
-  .play-review__overview { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); padding: 0 var(--space-3) 0 0; gap: var(--space-5); }
+  .play-review__overview { padding: 0 var(--space-3) 0 0; gap: var(--space-5); }
+  .play-review--completion .play-review__overview { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); }
   .play-review__overview .viz-signature { justify-self: end; }
   .play-review__overview .viz-signature__control { width: 100%; }
   .play-review__result > div { padding-left: var(--space-2); }

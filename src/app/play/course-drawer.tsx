@@ -15,14 +15,15 @@ export function useCourseDrawer() {
   return useSyncExternalStore(subscribe, () => matchMedia(mobile).matches, () => false);
 }
 
-export function CourseDrawer({ title, onClose, container, children }: PropsWithChildren<{
-  title: string; onClose: () => void; container?: HTMLElement;
+export function CourseDrawer({ title, onClose, nested, children }: PropsWithChildren<{
+  title: string; onClose: () => void; nested?: boolean;
 }>) {
   const [snap, setSnap] = useState<number | string | null>(snapPoints[0]);
-  return <Drawer.Root open onOpenChange={(open) => { if (!open) onClose(); }}
+  const Root = nested ? Drawer.NestedRoot : Drawer.Root;
+  return <Root open onOpenChange={(open) => { if (!open) onClose(); }}
     activeSnapPoint={snap} setActiveSnapPoint={setSnap}
-    snapPoints={snapPoints} fadeFromIndex={0} handleOnly shouldScaleBackground setBackgroundColorOnScale={false}>
-    <Drawer.Portal container={container}>
+    snapPoints={snapPoints} fadeFromIndex={0} handleOnly shouldScaleBackground={!nested} setBackgroundColorOnScale={false}>
+    <Drawer.Portal>
       <Drawer.Overlay className="course-drawer-overlay" />
       <Drawer.Content className="course-drawer" data-expanded={snap === 1 ? "" : undefined} aria-describedby={undefined}>
         <Drawer.Handle className="course-drawer-handle" preventCycle />
@@ -33,5 +34,5 @@ export function CourseDrawer({ title, onClose, container, children }: PropsWithC
         <div className="course-drawer-content">{children}</div>
       </Drawer.Content>
     </Drawer.Portal>
-  </Drawer.Root>;
+  </Root>;
 }
