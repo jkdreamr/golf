@@ -51,13 +51,13 @@ test("Practice-only Home remembers favorites and resumes across destinations", a
   await page.getByRole("main").getByRole("button", { name: /^Putting ladder/ }).click();
   const session = page.getByRole("dialog", { name: "Putting ladder" });
   await session.getByRole("button", { name: "Made", exact: true }).click();
-  await session.getByRole("button", { name: "Close practice" }).click();
+  await session.getByRole("button", { name: "Pause practice" }).click();
   await navigation.getByRole("link", { name: "Home", exact: true }).click();
   const player = page.getByRole("link", { name: "Resume active practice" });
   await expect(player).toBeInViewport();
   await player.click();
-  await expect(session.locator(".pin-attempt-dots [data-result]")).toHaveCount(1);
-  await session.getByRole("button", { name: "Finish Session" }).click();
+  await expect(session.getByRole("button", { name: /^Undo.*3 ft · made/ })).toBeEnabled();
+  await session.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await navigation.getByRole("link", { name: "Home", exact: true }).click();
   const reading = page.getByRole("region", { name: "Last practice" });
