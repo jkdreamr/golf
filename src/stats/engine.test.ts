@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HoleRecord, Round } from "../domain/types";
 import { getScoreToPar, summarizePerformance } from "./engine";
+import { approachEvidence, firstPuttResults, holePatterns, measurementRange, recentApproachObservation } from "./explorer";
 
 function hole(number: number, patch: Partial<HoleRecord> = {}): HoleRecord {
   return {
@@ -96,5 +97,40 @@ describe("getScoreToPar", () => {
       hole(3, { par: 5, score: 4, played: false })
     ], "in-progress");
     expect(getScoreToPar(r)).toBe(1);
+  });
+});
+
+describe("Game breakdowns", () => {
+  it("uses source directions, excluding unplayed holes and explicit green hits", () => {
+    const r = round("approach", [
+      ...Array.from({ length: 4 }, (_, i) => hole(i + 1, { greenInRegulation: false, approachMiss: "short" })),
+      hole(5, { approachMiss: "left" }),
+      hole(6, { greenInRegulation: false }),
+      hole(7, { greenInRegulation: true, approachMiss: "long" }),
+      hole(8, { played: false, approachMiss: "short" }),
+    ]);
+    expect(approachEvidence([r])).toMatchObject({ eligible: 6 });
+    expect(recentApproachObservation([r])).toMatchObject({ direction: "short", matches: Array(4).fill(expect.objectContaining({ round: r })) });
+    expect(recentApproachObservation([round("sparse", [hole(1, { approachMiss: "short" })])])).toBeNull();
+  });
+
+  it("counts documented first putts only, and keeps missing outcomes out of make rates", () => {
+    const r = round("putting", [
+      hole(1, { putts: 1, customValues: { length: 4 } }), hole(2, { putts: 2, customValues: { length: 5 } }),
+      hole(3, { putts: 0, customValues: { length: 5 } }), hole(4, { putts: null, customValues: { length: 6 } }), hole(5, { putts: 1 }),
+    ]);
+    r.templateFields = [{ id: "length", kind: "number", label: "First putt distance", unit: "ft", min: 0, max: null, choices: [] }];
+    expect(firstPuttResults([r])[1]).toMatchObject({ hits: 1, recorded: 2, eligible: 3 });
+    expect(firstPuttResults([{ ...r, templateFields: [{ ...r.templateFields[0], unit: "m" }] }]).every((result) => !result.recorded)).toBe(true);
+  });
+
+  it("keeps aggregate raw totals in trends without manufacturing hole positions", () => {
+    const r: Round = { ...round("totals", []), aggregate: { holesPlayed: 9, strokes: 36, par: null, putts: 0, penalties: 0, greens: { hits: 5, recorded: 7 } }, teeName: "Blue" };
+    expect(summarizePerformance([r]).scoring).toEqual({ total: 36, eligible: 9, recorded: 9, average: 4 });
+    expect(summarizePerformance([r]).putts.average).toBe(0);
+    expect(summarizePerformance([r]).scrambling).toEqual({ hits: 0, eligible: 2, recorded: 0, percentage: null });
+    expect(getScoreToPar(r)).toBeNull();
+    expect(holePatterns([r, { ...r, id: "totals-2" }])).toEqual([]);
+    expect(measurementRange([100, 0, 80, 90])).toEqual({ min: 0, median: 85, max: 100 });
   });
 });
