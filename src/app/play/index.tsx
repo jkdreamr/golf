@@ -4,11 +4,15 @@ import type { Course, FairwayResult, HoleRecord, MissDirection, Round, RoundClas
 import { DEFAULT_TEMPLATES } from "../../data/templates";
 import { db } from "../../data/database";
 import { useCourses } from "../../data/hooks";
+import { getPreferences, updatePreferences } from "../../data/preferences";
 import { LivingScorecard, scorecardTotal, scoreRelation, type ScorecardMetric } from "../ui/scorecard";
 import { RoundSignature } from "../ui/round-signature";
 import { applyHoleChanges, createRound, finishRound as finishRoundRecord, saveHole, updateRoundDetails } from "../../data/rounds";
 import { getScoreToPar, summarizePerformance } from "../../stats/engine";
 import { Dialog, Fullscreen, Icon, InlineNotice, ListRow, SignedScore, formatDate } from "../common";
+import { Button, Tile } from "../ui/primitives";
+import { holeOrder, readPlan, writePlan, type Layout } from "./round-plan";
+import "./play.css";
 
 type CardEdits = Array<number | null | undefined>;
 const tooManyPutts = ({ putts, score }: HoleRecord) => putts !== null && score !== null && putts > score;
@@ -16,6 +20,7 @@ const tooManyPutts = ({ putts, score }: HoleRecord) => putts !== null && score !
 export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; onStarted: (round: Round) => void }) {
   const courses = useCourses();
   const storedTemplates = useLiveQuery(() => db.templates.orderBy("name").toArray(), []);
+  const recent = useLiveQuery(() => db.rounds.orderBy("startedAt").reverse().filter((round) => !!round.courseId && !round.tournamentMode).limit(30).toArray(), []);
   const templates = storedTemplates?.length ? storedTemplates : DEFAULT_TEMPLATES;
   const [courseId, setCourseId] = useState("");
   const [courseName, setCourseName] = useState("");
@@ -23,6 +28,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
   const [teeName, setTeeName] = useState("");
   const [teeId, setTeeId] = useState("");
   const [holeCount, setHoleCount] = useState<9 | 18>(18);
+  const [layout, setLayout] = useState<Layout>("full");
+  const [start, setStart] = useState(0);
   const [pars, setPars] = useState<CardEdits>([]);
   const [yardages, setYardages] = useState<CardEdits>([]);
   const [classification, setClassification] = useState<RoundClassification>("casual");
@@ -35,8 +42,14 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
   const [templateId, setTemplateId] = useState("essential");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
   const selectedCourse = courses?.find((course) => course.id === courseId);
   const selectedTee = selectedCourse?.tees.find((tee) => tee.id === teeId);
+  const recentCourses = [...new Set(recent?.map((round) => round.courseId))].flatMap((id) => {
+    const course = courses?.find((candidate) => candidate.id === id);
+    const round = recent?.find((candidate) => candidate.courseId === id);
+    return course && round ? [{ course, round }] : [];
+  }).slice(0, 3);
 
   function resetCardEdits() {
     setPars([]);
@@ -53,8 +66,10 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     resetCardEdits();
   }
 
-  function changeHoleCount(value: 9 | 18) {
-    setHoleCount(value);
+  function changeLayout(value: Layout) {
+    setLayout(value);
+    setHoleCount(value === "front" ? 9 : 18);
+    setStart(value === "back" ? 9 : 0);
   }
 
   function changeTee(value: string) {
@@ -90,11 +105,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
       return;
     }
 
-    setSaving(true);
-    setError("");
-    try {
-      const template = templates.find((candidate) => candidate.id === templateId) ?? DEFAULT_TEMPLATES[0];
-      const round = await createRound({
+    const template = templates.find((candidate) => candidate.id === templateId) ?? DEFAULT_TEMPLATES[0];
+    await begin({
         courseName,
         entryMode,
         startedAt: entryMode === "table" ? new Date(`${playedOn}T12:00:00`).toISOString() : undefined,
@@ -108,38 +120,70 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
         templateId: template.id,
         templateName: template.name,
         templateFields: template.fields
-      });
+    }, layout, start);
+  }
+
+  async function begin(input: Parameters<typeof createRound>[0], nextLayout: Layout, nextStart: number) {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const round = await createRound(input);
+      writePlan(round.id, { layout: nextLayout, start: nextStart, cursor: nextStart });
+      if (round.courseId) {
+        const id = round.courseId;
+        void getPreferences().then(({ recentCourseIds }) => updatePreferences({
+          recentCourseIds: [id, ...recentCourseIds.filter((course) => course !== id)].slice(0, 12)
+        })).catch(() => undefined);
+      }
       onStarted(round);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Pin could not save this round. Try again.");
+    } finally {
+      busy.current = false;
       setSaving(false);
     }
   }
 
+  function quickStart(course: Course, previous?: Round) {
+    const plan = previous ? readPlan(previous) : null;
+    const tee = course.tees.find((candidate) => candidate.id === previous?.teeId) ?? course.tees[0];
+    const template = templates.find((candidate) => candidate.id === previous?.templateId) ?? DEFAULT_TEMPLATES[0];
+    const count = previous?.holeCount ?? (tee?.pars.length === 9 ? 9 : 18);
+    void begin({ courseName: course.name, location: course.location, teeName: tee?.name, holeCount: count,
+      templateId: template.id, templateName: template.name, templateFields: template.fields },
+      plan?.layout ?? (count === 9 ? "front" : "full"), plan?.start ?? 0);
+  }
+
+  const saved = courses?.filter((course) => !recentCourses.some((item) => item.course.id === course.id)) ?? [];
   return (
-    <Dialog title="Start a round" onClose={onClose} className="round-setup-dialog">
-      <form className="form-stack" onSubmit={submit}>
+    <Dialog title="Start a round" onClose={onClose} className="round-setup-dialog play-setup">
+      <form className="play-setup__form" onSubmit={(event) => void submit(event)}>
         {error && <InlineNotice tone="warning">{error}</InlineNotice>}
-        <label className="field"><span>Entry Method</span><select value={entryMode} onChange={(event) => {
-          const mode = event.target.value === "table" ? "table" : "hole";
-          setEntryMode(mode);
-          if (mode === "table") setTournamentMode(false);
-        }}><option value="hole">Live round (hole by hole)</option><option value="table">Past round (spreadsheet)</option></select></label>
-        {entryMode === "table" && <label className="field"><span>Date Played</span><input type="date" required value={playedOn} onChange={(event) => setPlayedOn(event.target.value)} /></label>}
+        {recentCourses.length > 0 && <section className="play-setup__recents" aria-label="Recent courses">
+          <h3>Recent courses</h3>
+          {recentCourses.map(({ course, round }) => <button type="button" className="pin-row" disabled={saving} key={course.id}
+            aria-label={`Quick start ${course.name}`} onClick={() => quickStart(course, round)}>
+            <span className="pin-row__copy"><strong>{course.name}</strong><small>{[round.teeName, readPlan(round).layout === "back" ? "Back nine" : `${round.holeCount} holes`].filter(Boolean).join(" · ")}</small></span>
+            <Icon name="chevron" size={18} />
+          </button>)}
+        </section>}
+        <div className="play-setup__main">
         {courses && courses.length > 0 && (
           <label className="field">
-            <span>Use a Saved Course</span>
-            <select value={courseId} onChange={(event) => selectCourse(courses.find((course) => course.id === event.target.value))}>
+            <span>Use a saved course</span>
+            <select aria-label="Use a Saved Course" value={courseId} onChange={(event) => selectCourse(courses.find((course) => course.id === event.target.value))}>
               <option value="">Enter a new course</option>
               {courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
             </select>
           </label>
         )}
-        <div className="form-grid form-grid--two">
           <label className="field">
-            <span>Course Name</span>
+            <span>Course name</span>
             <input
               name="courseName"
+              aria-label="Course Name"
               autoComplete="off"
               value={courseName}
               required
@@ -148,17 +192,25 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
                 setCourseName(event.target.value);
                 if (courseId && event.target.value !== selectedCourse?.name) setCourseId("");
               }}
-              aria-describedby="course-local-note"
             />
           </label>
-          <label className="field">
-            <span>Location <small>optional</small></span>
-            <input name="courseLocation" autoComplete="off" value={location} maxLength={80} onChange={(event) => setLocation(event.target.value)} />
-          </label>
+          <fieldset className="play-setup__holes">
+            <legend>Holes</legend>
+            <div>{([["full", "18", "18"], ["front", "9", "9"], ["back", "Back nine", "Back nine"], ["partial", "Partial", "Partial"]] as const).map(([id, label, accessible]) =>
+              <Tile key={id} selected={layout === id} aria-label={accessible} onClick={() => changeLayout(id)}>{label}</Tile>)}</div>
+          </fieldset>
+          <div className="play-setup__entry">
+            <label className="field"><span>Starting hole</span><select value={start} onChange={(event) => setStart(Number(event.target.value))}>
+              {holeOrder(holeCount, { layout, start: 0 }).map((hole) => <option key={hole} value={hole}>{hole + 1}</option>)}
+            </select></label>
+            <label className="field"><span>Entry method</span><select value={entryMode} onChange={(event) => setEntryMode(event.target.value as RoundEntryMode)}><option value="hole">Live round</option><option value="table">Past round</option></select></label>
+          </div>
+          {entryMode === "table" && <label className="field"><span>Date played</span><input type="date" required value={playedOn} onChange={(event) => setPlayedOn(event.target.value)} /></label>}
+          <Button className="play-setup__start" type="submit" aria-label="Start Round" disabled={saving}>{saving ? "Starting…" : "Start round"}</Button>
         </div>
-        <p className="field-note" id="course-local-note">Course Names, tees, and pars stay on this device.</p>
-
-        <div className="form-grid form-grid--two">
+        <div className="play-setup__options">
+        <h3>Round options</h3>
+        <div className="play-setup__entry">
           <label className="field">
             <span>Tees <small>optional</small></span>
             {selectedCourse?.tees.length ? (
@@ -175,20 +227,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
               <input name="teeName" autoComplete="off" value={teeName} maxLength={40} onChange={(event) => changeTee(event.target.value)} />
             )}
           </label>
-          <fieldset className="field field--segmented">
-            <legend>Holes</legend>
-            {[9, 18].map((count) => (
-              <button
-                key={count}
-                type="button"
-                className={holeCount === count ? "segment is-selected" : "segment"}
-                aria-pressed={holeCount === count}
-                onClick={() => changeHoleCount(count as 9 | 18)}
-              >
-                {count}
-              </button>
-            ))}
-          </fieldset>
+          <label className="field"><span>Location</span><input name="courseLocation" autoComplete="off" value={location} maxLength={80} onChange={(event) => setLocation(event.target.value)} /></label>
         </div>
 
         {!!selectedCourse?.tees.length && !selectedTee && (
@@ -198,10 +237,31 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
           </label>
         )}
 
-        <details className="course-details" open>
-          <summary>Course Card <span>Pars are optional; unknown values stay blank.</span></summary>
-          <div className="course-grid" aria-label="Enter par and yardage for each hole">
-            {Array.from({ length: holeCount }, (_, index) => (
+        <div className="play-setup__entry">
+          <label className="field">
+            <span>Stat sheet</span>
+            <select name="template" value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+              {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Classify as</span>
+            <select name="classification" aria-label="Classify As" value={classification} onChange={(event) => setClassification(event.target.value as RoundClassification)}>
+              <option value="casual">Casual</option>
+              <option value="competitive">Competitive</option>
+              <option value="tournament">Tournament</option>
+            </select>
+          </label>
+        </div>
+        <label className="check-row play-setup__tournament">
+          <input type="checkbox" aria-label="Distraction-free tournament mode" checked={tournamentMode} onChange={(event) => setTournamentMode(event.target.checked)} />
+          <span><strong>Tournament mode</strong></span>
+        </label>
+        <details className="course-details play-setup__card" open>
+          <summary>Course card</summary>
+          <div className="play-setup__course-legend"><span>Hole</span><span>Par</span><span>Yards</span></div>
+          <div className="play-setup__course-grid" aria-label="Enter par and yardage for each hole">
+            {holeOrder(holeCount, { layout, start: 0 }).map((index) => (
               <div className="course-grid__row" key={index + 1}>
                 <strong>#{index + 1}</strong>
                 <label>
@@ -215,32 +275,10 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
               </div>
             ))}
           </div>
-          <div className="course-grid__legend"><span>Hole</span><span>Par</span><span>Yards</span></div>
         </details>
-
-        <div className="form-grid form-grid--two">
-          <label className="field">
-            <span>Stat Sheet</span>
-            <select name="template" value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
-              {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span>Classify As</span>
-            <select name="classification" value={classification} onChange={(event) => setClassification(event.target.value as RoundClassification)}>
-              <option value="casual">Casual</option>
-              <option value="competitive">Competitive</option>
-              <option value="tournament">Tournament</option>
-            </select>
-          </label>
-        </div>
-        {entryMode === "hole" && <label className="check-row">
-          <input type="checkbox" checked={tournamentMode} onChange={(event) => setTournamentMode(event.target.checked)} />
-          <span><strong>Distraction-free tournament mode</strong><small>Hides analysis while recording. This does not imply event approval.</small></span>
-        </label>}
-        <div className="dialog__actions">
-          <button className="button button--quiet" type="button" onClick={onClose}>Cancel</button>
-          <button className="button button--primary" type="submit" disabled={saving}>{saving ? "Starting…" : "Start Round"}</button>
+        {saved.length > 0 && <details className="course-details"><summary>Saved course shortcuts</summary>
+          {saved.map((course) => <ListRow key={course.id} title={course.name} label={`Quick start ${course.name}`} onClick={() => quickStart(course)} />)}
+        </details>}
         </div>
       </form>
     </Dialog>

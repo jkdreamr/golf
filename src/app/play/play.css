@@ -1,0 +1,23 @@
+.play-setup { width: min(760px, 100%); }
+.play-setup__form { display: grid; gap: var(--space-6); }
+.play-setup__form :is(h3, legend) { color: var(--ink); font-size: .875rem; font-weight: 650; margin: 0 0 var(--space-2); }
+.play-setup__main, .play-setup__options { min-width: 0; display: grid; gap: var(--space-3); align-content: start; }
+.play-setup__options { border-top: 1px solid var(--line); padding-top: var(--space-5); }
+.play-setup__recents .pin-row { border-block-end: 1px solid var(--line); padding-inline: 0; }
+.play-setup__entry, .play-setup__holes > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.play-setup__holes { border: 0; padding: 0; margin: 0; min-width: 0; }
+.play-setup__holes > div { grid-template-columns: .75fr .75fr 1.15fr 1.15fr; }
+.play-setup__holes .segment { min-height: 44px; padding-inline: 3px; font-size: .875rem; }
+.play-setup__tournament { min-height: 44px; }
+.play-setup .field :is(input, select), .play-setup__course-grid input { font-size: 1rem; min-height: 44px; min-width: 0; }
+.play-setup__course-grid { max-height: 180px; overflow-y: auto; }
+.play-setup__course-legend, .play-setup__card .course-grid__row { display: grid; grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); align-items: center; }
+.play-setup__course-legend { color: var(--ink-secondary); font-size: var(--text-label); margin: var(--space-2) 0; }
+.play-setup__card summary { min-height: 44px; align-content: center; }
+.play-setup__card .course-grid__row { margin-bottom: var(--space-1); }
+.play-setup__start { min-height: 48px; margin-top: var(--space-2); }
+@media (min-width: 760px) {
+  .play-setup__form { grid-template-columns: 1fr 1fr; }
+  .play-setup__form > :is(.notice, .play-setup__recents) { grid-column: 1 / -1; }
+  .play-setup__options { padding: 0 0 0 var(--space-5); border: 0; border-left: 1px solid var(--line); }
+}
