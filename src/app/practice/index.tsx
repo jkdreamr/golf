@@ -141,18 +141,10 @@ export function PracticePage({ rounds, resumeId, onResumeExit }: { rounds: reado
   const list = <div className="ps-list">
     <section className="ps-recommended" aria-label={resumable ? "In progress" : "Recommended practice"}>
       <h2>{resumable ? "In progress" : "Next session"}</h2>
-      {(resumable || focusGoal || recommendation) && <div className="ps-workout pin-group">
-        <svg className="ps-workout__art" viewBox="0 0 420 144" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <path d="M-10 99Q100 45 216 96T430 75V154H-10Z" fill="var(--surface-muted)" />
-          <path d="M-10 120Q130 68 244 117T430 96V154H-10Z" fill="var(--line-strong)" />
-          <ellipse cx="266" cy="112" rx="112" ry="24" fill="var(--surface-raised)" />
-          <ellipse cx="267" cy="109" rx="58" ry="13" fill="none" stroke="var(--line-strong)" />
-          <path d="M267 109V31L306 46l-39 15" fill="var(--accent-strong)" stroke="var(--accent-strong)" strokeWidth="3" strokeLinejoin="round" />
-          <circle cx="212" cy="118" r="3" fill="var(--accent-strong)" />
-        </svg>
-        <strong className="ps-workout__title">{resumable?.routineName ?? focusGoal?.title ?? recommendation?.name}</strong>
+      {(resumable || focusGoal || recommendation) && <>
+        <div className="pin-group"><div className="pin-row"><strong>{resumable?.routineName ?? focusGoal?.title ?? recommendation?.name}</strong></div></div>
         <button type="button" className="button button--primary" onClick={() => resumable ? setRunning(resumable) : focusGoal ? void beginFocus() : recommendation && void begin(recommendation)}>{resumable ? "Resume practice" : "Start practice"}</button>
-      </div>}
+      </>}
       <a className="text-button" href={routeHref("practice", { view: "focus" })}>{focus?.active ? "Practice goal" : "Set goal"}</a>
     </section>
     {unfinished.some((session) => session !== resumable) && <section aria-labelledby="ps-active">

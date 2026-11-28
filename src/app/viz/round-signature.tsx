@@ -147,15 +147,13 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
   </svg>;
   if (thumb) return svg;
   return <figure className="viz-signature" style={{ maxWidth: size }}>
-    <div className="viz-signature__control" tabIndex={0} role="slider" aria-label="Select signature hole"
-      aria-valuemin={1} aria-valuemax={sectors.length} aria-valuenow={activeIndex + 1}
-      aria-valuetext={describe} onKeyDown={scrub.key}>{svg}</div>
+    <div className="viz-signature__control">{svg}<input {...scrub.range("Select signature hole", describe, 1)} /></div>
     <figcaption>
       <span><strong>{describe}</strong>{current.miss ? ` · Miss ${current.miss}` : ""}</span>
       <Button tone="quiet" onClick={() => { setFailed(false); void savePng(round, sectors).catch(() => setFailed(true)); }}>Save PNG</Button>
     </figcaption>
     {failed && <p role="status">Couldn’t save PNG.</p>}
-    <p className="viz-legend">{scored}/{sectors.length} holes · Ridge: to par · Lines: putts (max 6) · Dot: miss</p>
+    <p className="viz-legend">{scored}/{sectors.length} holes</p>
     <VizData label="Signature data">
       <table><caption>{round.courseName} · {formatDate(round.startedAt)}</caption>
         <thead><tr><th scope="col">Hole</th><th scope="col">Score</th><th scope="col">Par</th><th scope="col">Putts</th><th scope="col">Miss</th></tr></thead>

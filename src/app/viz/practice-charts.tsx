@@ -26,8 +26,7 @@ function PracticeTrace({ rates, index, select, label, valueText, beats }: {
   });
   const width = Math.min(2.6, 60 / rates.length);
   const value = rates[index];
-  return <div className="viz-practice-trace" data-rate-axis={beats && true} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0}
-    aria-valuemax={rates.length - 1} aria-valuenow={index} aria-valuetext={valueText} onKeyDown={scrub.key}>
+  return <div className="viz-practice-trace" data-rate-axis={beats && true}>
     {beats && <div className="viz-practice-rate-axis" aria-hidden="true">{[1, .5, 0].map((rate) =>
       <span key={rate} style={{ top: `${y(rate)}%` }}>{formatPercent(rate)}</span>)}</div>}
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" {...scrub.surface((event) => {
@@ -45,6 +44,7 @@ function PracticeTrace({ rates, index, select, label, valueText, beats }: {
         d={rate === null ? `M${x(i) - 1} 78h2` : `M${x(i)} ${y(rate)}h.001`} />)}
       {value !== null && <path className="viz-practice-dot" data-current="true" d={`M${x(index)} ${y(value)}h.001`} />}
     </svg>
+    <input {...scrub.range(label, valueText)} />
   </div>;
 }
 

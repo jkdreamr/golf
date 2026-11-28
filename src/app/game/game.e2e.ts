@@ -45,7 +45,7 @@ async function seed(page: Page, includeDistances = false) {
     db.close();
   }, { rounds, totals, entries, sessions });
   await page.reload();
-  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuemax", "18");
+  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("max", "18");
 }
 
 test("filters rounds, scrubs to a source, and connects an annotation to the chart", async ({ page, context, isMobile }, info) => {
@@ -57,25 +57,25 @@ test("filters rounds, scrubs to a source, and connects an annotation to the char
   if (screenshotProject) await page.screenshot({ path: info.outputPath(`game-${imageName}.png`), animations: "disabled", scale: "css" });
   await page.getByText("Filters", { exact: true }).click();
   await page.getByRole("combobox", { name: "Course", exact: true }).selectOption("sandpiper dunes");
-  await expect(chart).toHaveAttribute("aria-valuemax", "0");
+  await expect(chart).toHaveAttribute("max", "0");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await page.getByText("Filters", { exact: true }).click();
   if (isMobile) {
-    const svg = chart.locator("svg");
+    const svg = page.locator(".chart-control .performance-chart");
     await svg.tap({ position: { x: 22, y: 48 } });
     await expect(page.getByRole("link", { name: "Open source round", exact: true })).toBeVisible();
   }
   await chart.press("Home");
   if (isMobile && await page.evaluate(() => !matchMedia("(any-hover: hover)").matches)) {
-    const svg = chart.locator("svg");
+    const svg = page.locator(".chart-control .performance-chart");
     const plot = (await svg.boundingBox())!;
     await svg.dispatchEvent("pointermove", { pointerType: "mouse", clientX: plot.x + plot.width * .5, clientY: plot.y + 48 });
     await page.evaluate(() => new Promise(requestAnimationFrame));
   }
-  await expect(chart).toHaveAttribute("aria-valuenow", "0");
+  await expect(chart).toHaveValue("0");
   await expect(page.getByRole("link", { name: "Open source round", exact: true })).toHaveAttribute("href", "#history?round=fixture-0&view=trends");
   if (isMobile) {
-    const svg = chart.locator("svg");
+    const svg = page.locator(".chart-control .performance-chart");
     const plot = (await svg.boundingBox())!;
     await svg.dispatchEvent("click", { clientX: plot.x + plot.width * .75, clientY: plot.y + 48 });
     await expect(page.getByRole("link", { name: "Annotate round" })).toHaveAttribute("href", "#history?annotate=fixture-0");

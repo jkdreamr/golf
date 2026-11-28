@@ -47,7 +47,6 @@ export function PrintableSheet({ onClose }: { onClose: () => void }) {
       <label className="field"><span>Course</span><input maxLength={80} value={course} onChange={(event) => setCourse(event.target.value)} placeholder="Optional" /></label>
       <label className="field"><span>Holes</span><select value={holes} onChange={(event) => setHoles(Number(event.target.value))}><option>9</option><option>18</option></select></label>
       <label className="field"><span>Extra rows, separated by commas</span><input value={extras} onChange={(event) => setExtras(event.target.value)} /></label>
-      <p className="quiet-copy">Rows: {fields.join(" · ")}. The PDF prints in landscape.</p>
       {error && <p role="alert">{error}</p>}
       <button className="button button--primary" onClick={() => void savePdf()}>Download PDF</button>
     </div>
@@ -59,11 +58,10 @@ export function InstallGuide({ onClose }: { onClose: () => void }) {
   const mobile = appleMobile || /Android/.test(navigator.userAgent);
   return <Dialog title="Install Pin" className="pin-sheet" onClose={onClose}>
     <ol className="settings-install-steps">
-      {appleMobile ? <><li>Open Pin in Safari and tap <strong>Share</strong>.</li><li>Choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li></>
-        : mobile ? <><li>Open your browser menu.</li><li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>, if available.</li></>
-        : <><li>Look for the install icon in the address bar, or open the browser menu.</li><li>Choose <strong>Install Pin</strong>, if available.</li></>}
+      {appleMobile ? <><li>Safari</li><li>Share</li><li>Add to Home Screen</li><li>Add</li></>
+        : mobile ? <><li>Browser menu</li><li>Install app / Add to Home Screen</li></>
+        : <><li>Address bar / Browser menu</li><li>Install Pin</li></>}
     </ol>
-    <p className="settings-note">Open Pin online once.</p>
   </Dialog>;
 }
 
@@ -110,7 +108,7 @@ function FavoriteRoutines() {
   </>;
 }
 
-type Panel = "" | "Templates" | "Favorite routines" | "Import" | "Export" | "Backup & restore" | "Storage info";
+type Panel = "" | "Templates" | "Favorite routines" | "Import" | "Export" | "Backup & restore";
 const modes = [{ id: "system", label: "System" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }] as const;
 const openGroups = new Set<string>();
 
@@ -185,18 +183,16 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
             <ListRow title="Backup & restore" detail="Pin JSON backup" onClick={() => openPanel("Backup & restore")} />
           </InsetGroup>
         </details>
-        <details className="settings-section" {...settingsGroup("device")}>
+        {onInstall && <details className="settings-section" {...settingsGroup("device")}>
           <summary>This device</summary>
           <InsetGroup>
-            <ListRow title="Storage info" onClick={() => openPanel("Storage info")} />
-            {onInstall && <ListRow title="Install Pin" onClick={onInstall} />}
+            <ListRow title="Install Pin" onClick={onInstall} />
           </InsetGroup>
-        </details>
+        </details>}
     </div>
     {section && <Dialog title={section} className="pin-sheet settings-sheet" onClose={() => { if (!busy) closePanel(); }}>
     {section === "Favorite routines" && <FavoriteRoutines />}
     {section === "Templates" && <TemplateManager />}
-    {section === "Storage info" && <p className="settings-note">Records stay here. Back up before switching devices.</p>}
     {busy && <p role="status">Working…</p>}
     {section === "Import" && <section className="form-stack">
       <label className="field"><span>CSV or XLSX File</span><input disabled={busy} type="file" accept=".csv,.xlsx" onChange={(event) => {
@@ -205,7 +201,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
       }} /></label>
       {sheet && preview && <>
         <div className="form-grid form-grid--two">{columnNames.map((name) => <label className="field" key={name}><span>{name}</span><select value={mapping[name]} onChange={(event) => setMapping({ ...mapping, [name]: Number(event.target.value) })}><option value={-1}>Not mapped</option>{sheet.headers.map((header, index) => <option key={index} value={index}>{header}</option>)}</select></label>)}</div>
-        <p>{preview.rounds.length} rounds from {sheet.rows.length} rows. Duplicates are matched by Pin Round ID, or by course, local date, tee, and length without an ID.</p>
+        <p>{preview.rounds.length} rounds / {sheet.rows.length} rows</p>
         {preview.rounds.length > 0 && <ul>{preview.rounds.slice(0, 5).map((round) => <li key={round.id}>{round.courseName} · {round.startedAt.slice(0, 10)} · {round.holes.filter((hole) => hole.played).length} holes</li>)}</ul>}
         {preview.errors.length > 0 && <ul className="form-error">{preview.errors.slice(0, 10).map((text) => <li key={text}>{text}</li>)}</ul>}
         {preview.warnings.length > 0 && <div className="notice" role="status"><strong>Import warnings ({preview.warnings.length})</strong><ul>{preview.warnings.slice(0, 10).map((text) => <li key={text}>{text}</li>)}</ul></div>}
@@ -221,13 +217,12 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
       </div>
     </section>}
     {section === "Backup & restore" && <section className="form-stack">
-        <button className="button button--primary" disabled={busy} onClick={() => void run(async () => {
+        <button className="button button--secondary" disabled={busy} onClick={() => void run(async () => {
           const data = await createBackup();
           const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
           const link = document.createElement("a"); link.href = url; link.download = "pin-backup.json"; link.click();
           window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         })}>Download Backup</button>
-      <p>Restore replaces all records. Back up first.</p>
       <label className="field"><span>Pin JSON Backup</span><input disabled={busy} type="file" accept=".json" onChange={(event) => {
         const file = event.target.files?.[0]; event.target.value = "";
         if (file) void run(async () => { setBackup(null); setBackup(parseBackup(JSON.parse(await file.text()))); });

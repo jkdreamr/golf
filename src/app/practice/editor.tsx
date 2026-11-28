@@ -49,7 +49,7 @@ export function RoutineEditor({ routine, onClose, onSaved }: { routine?: Practic
       const drill = defaultDrill(kind);
       setDrills((items) => [...items, drill]);
       setOpen(null);
-    }}><span className="pin-row__copy"><strong>{PROTOCOLS[kind].label}</strong><small>{PROTOCOLS[kind].measures}</small></span><Icon name="plus" size={18} /></button>)}</div>
+    }}><span className="pin-row__copy"><strong>{PROTOCOLS[kind].label}</strong></span><Icon name="plus" size={18} /></button>)}</div>
   </Sheet>;
 
   if (editing) return <Sheet title={drillTitle(editing)} className="pin-sheet ps-sheet" onClose={() => setOpen(null)}>
@@ -82,11 +82,14 @@ export function RoutineEditor({ routine, onClose, onSaved }: { routine?: Practic
   </Sheet>;
 }
 
-function Chips({ label, options, selected, onChange }: { label: string; options: readonly string[]; selected: string[]; onChange: (values: string[]) => void }) {
-  return <fieldset className="ps-chips"><legend>{label}</legend><div>
-    {options.map((option) => <button key={option} type="button" className="segment" aria-pressed={selected.includes(option)}
-      onClick={() => onChange(selected.includes(option) ? selected.filter((item) => item !== option) : options.filter((item) => item === option || selected.includes(item)))}>{option}</button>)}
-  </div></fieldset>;
+function Choices({ label, options, selected, onChange }: { label: string; options: readonly string[]; selected: string[]; onChange: (values: string[]) => void }) {
+  return <details className="pin-group">
+    <summary className="pin-row">{label}<Icon name="chevron" size={16} /></summary>
+    {options.map((option) => <label key={option} className="pin-row">{option}
+      <input type="checkbox" checked={selected.includes(option)} disabled={selected.length === 1 && selected.includes(option)}
+        onChange={(event) => onChange(event.target.checked ? options.filter((item) => item === option || selected.includes(item)) : selected.filter((item) => item !== option))} />
+    </label>)}
+  </details>;
 }
 
 function Distances({ label, values, unit, onChange }: { label: string; values: number[]; unit: string; onChange: (values: number[]) => void }) {
@@ -96,12 +99,12 @@ function Distances({ label, values, unit, onChange }: { label: string; values: n
     if (n > 0 && n <= 300 && !values.includes(n)) onChange([...values, n].sort((a, b) => a - b));
     setDraft("");
   };
-  return <fieldset className="ps-chips"><legend>{label}</legend><div>
-    {values.map((value) => <button key={value} type="button" className="segment" aria-label={`Remove ${value} ${unit}`} disabled={values.length === 1}
+  return <fieldset className="ps-options"><legend>{label}</legend><div className="pin-group">
+    {values.map((value) => <button key={value} type="button" className="pin-row" aria-label={`Remove ${value} ${unit}`} disabled={values.length === 1}
       onClick={() => onChange(values.filter((item) => item !== value))}>{value} {unit} <Icon name="close" size={14} /></button>)}
-    <span className="ps-add"><input aria-label={`Add distance in ${unit}`} inputMode="numeric" type="number" min={1} max={300} value={draft} placeholder="Add"
+    <div className="pin-row ps-add"><input aria-label={`Add distance in ${unit}`} inputMode="numeric" type="number" min={1} max={300} value={draft} placeholder="Add"
       onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }} />
-      <button type="button" className="icon-button" aria-label="Add distance" disabled={!draft} onClick={add}><Icon name="plus" size={18} /></button></span>
+      <button type="button" className="icon-button" aria-label="Add distance" disabled={!draft} onClick={add}><Icon name="plus" size={18} /></button></div>
   </div></fieldset>;
 }
 
@@ -109,7 +112,6 @@ export function DrillSettings({ drill, onChange }: { drill: PracticeDrill; onCha
   const config = readConfig(drill);
   const update = (next: DrillConfig) => onChange({ ...drill, ...writeConfig(next) });
   return <div className="ps-settings">
-    <p className="ps-muted">{PROTOCOLS[drill.kind].measures}</p>
     {config.kind === "putting-ladder" && <>
       <Distances label="Distances" unit="ft" values={config.distances} onChange={(distances) => update({ ...config, distances })} />
       <Stepper label="Putts per distance" value={config.reps} min={1} max={20} onChange={(reps) => update({ ...config, reps, goal: Math.min(config.goal, reps) })} />
@@ -123,11 +125,11 @@ export function DrillSettings({ drill, onChange }: { drill: PracticeDrill; onCha
     {config.kind === "up-and-down" && <>
       <Stepper label="Attempts" value={config.attempts} min={1} max={50} onChange={(attempts) => update({ ...config, attempts, goal: Math.min(config.goal, attempts) })} />
       <Stepper label="Goal" value={config.goal} min={1} max={config.attempts} onChange={(goal) => update({ ...config, goal })} />
-      <Chips label="Lies, in rotation" options={LIE_CHOICES} selected={config.lies} onChange={(lies) => lies.length && update({ ...config, lies })} />
+      <Choices label="Lies" options={LIE_CHOICES} selected={config.lies} onChange={(lies) => update({ ...config, lies })} />
     </>}
     {config.kind === "wedge-matrix" && <>
-      <Chips label="Clubs" options={BAG} selected={config.clubs} onChange={(clubs) => clubs.length && update({ ...config, clubs })} />
-      <Chips label="Swing lengths" options={[...new Set([...SWING_CHOICES, ...config.swings])]} selected={config.swings} onChange={(swings) => swings.length && update({ ...config, swings })} />
+      <Choices label="Clubs" options={BAG} selected={config.clubs} onChange={(clubs) => update({ ...config, clubs })} />
+      <Choices label="Swing lengths" options={[...new Set([...SWING_CHOICES, ...config.swings])]} selected={config.swings} onChange={(swings) => update({ ...config, swings })} />
       <Stepper label="Shots per cell" value={config.reps} min={1} max={10} onChange={(reps) => update({ ...config, reps })} />
     </>}
     {config.kind === "approach-random" && <>
@@ -142,7 +144,7 @@ export function DrillSettings({ drill, onChange }: { drill: PracticeDrill; onCha
       {config.criterion === "radius" && <Stepper label="Radius" unit="ft" value={config.radius} min={3} max={100} onChange={(radius) => update({ ...config, radius })} />}
     </>}
     {config.kind === "club-gapping" && <>
-      <Chips label="Clubs" options={BAG} selected={config.clubs} onChange={(clubs) => clubs.length && update({ ...config, clubs })} />
+      <Choices label="Clubs" options={BAG} selected={config.clubs} onChange={(clubs) => update({ ...config, clubs })} />
       <Stepper label="Shots per club" value={config.shots} min={1} max={10} onChange={(shots) => update({ ...config, shots })} />
     </>}
     {config.kind === "custom" && <>

@@ -71,7 +71,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await button(page, "All").click();
   await openMetric(page, "Fairways hit");
   await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
-  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuenow", String(DEMO_ROUNDS.length - 1));
+  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveValue(String(DEMO_ROUNDS.length - 1));
   await page.getByRole("link", { name: "History", exact: true }).click();
   await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
   await context.setOffline(false);
@@ -187,7 +187,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(DEMO_ROUNDS.length);
   await button(page, "Raw rounds").click();
   const chart = page.getByRole("slider", { name: "Select Round on Chart" });
-  const svg = chart.locator("svg");
+  const svg = page.locator(".chart-control .performance-chart");
   await expect(svg.locator(".chart-line")).toHaveAttribute("d", new RegExp(`^M[^MC]+(?:C[^MC]+){${DEMO_ROUNDS.length - 1}}$`));
   const path = (await svg.locator(".chart-line").getAttribute("d"))!;
   const stops = path.slice(1).split("C").map((segment) => Number(segment.split(" ").at(-1)!.split(",")[0]));
@@ -233,9 +233,9 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await page.mouse.move(0, 0);
   const idleStroke = await svg.locator(".chart-line").evaluate((line) => getComputedStyle(line).stroke);
   await chart.press("End");
-  await expect(chart).toHaveAttribute("aria-valuenow", "4");
+  await expect(chart).toHaveValue("4");
   await chart.press("ArrowLeft");
-  await expect(chart).toHaveAttribute("aria-valuenow", "3");
+  await expect(chart).toHaveValue("3");
   await svg.scrollIntoViewIfNeeded();
   await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){4}$/);
   await expect(svg.locator(".chart-line")).toHaveCSS("stroke-linejoin", "round");
@@ -243,9 +243,9 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(svg.locator(".chart-baseline")).toHaveCSS("stroke-dasharray", "1px, 5px");
   await expect(svg.locator(".chart-average")).toHaveCount(0);
   await chart.press("Home");
-  await expect(chart).toHaveAttribute("aria-valuenow", "0");
+  await expect(chart).toHaveValue("0");
   await chart.press("ArrowRight");
-  await expect(chart).toHaveAttribute("aria-valuenow", "1");
+  await expect(chart).toHaveValue("1");
   const point = svg.locator(".chart-point--active");
   await chart.press("End");
   await svg.evaluate((plot) => plot.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -261,7 +261,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
     await page.mouse.move(x, y);
     await page.mouse.down();
   }
-  await expect(chart).toHaveAttribute("aria-valuenow", "1");
+  await expect(chart).toHaveValue("1");
   await expect(svg.locator(".chart-line")).toHaveAttribute("mask", /^url/);
   await expect(svg.locator(".chart-line")).toHaveCSS("stroke", idleStroke);
   await expect.poll(async () => {
@@ -273,10 +273,10 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await touch.detach();
   } else await page.mouse.up();
-  await expect(chart).toHaveAttribute("aria-valuenow", "4");
+  await expect(chart).toHaveValue("4");
   if (isMobile && browserName === "webkit") {
     await page.touchscreen.tap(x, y);
-    await expect(chart).toHaveAttribute("aria-valuenow", "4");
+    await expect(chart).toHaveValue("4");
   }
   await openMetrics(page);
   await page.getByRole("checkbox", { name: "Moving average" }).check();
@@ -633,7 +633,7 @@ test("changing a template unit keeps old and new trends separate", async ({ page
     if (unit === "m") await openMetrics(page);
     await button(page, `Carry (${unit})`).click();
     const chart = page.getByRole("slider", { name: "Select Round on Chart" });
-    await expect(chart).toHaveAttribute("aria-valuemax", "0");
+    await expect(chart).toHaveAttribute("max", "0");
     await expect(chart).toHaveAttribute("aria-valuetext", new RegExp(`: ${value}\\.00$`));
   }
 });

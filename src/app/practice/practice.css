@@ -1,8 +1,4 @@
 .ps-library > .ps-list { max-inline-size: 42rem; }
-.ps-workout { display: grid; gap: var(--space-3); text-align: center; padding: 0 var(--space-4) var(--space-4); }
-.ps-workout__art { display: block; width: calc(100% + 2 * var(--space-4)); height: clamp(128px, 28vw, 216px); margin-inline: calc(-1 * var(--space-4)); background: var(--tint); }
-.ps-workout__title { font: var(--type-title-2); font-weight: 700; letter-spacing: var(--tracking-title-2); }
-.ps-workout .button { border-radius: 999px; width: 100%; }
 .ps-list .ps-recommended > h2, #ps-routines { padding-inline: 0; font: var(--type-title-2); font-weight: 700; color: var(--ink); letter-spacing: var(--tracking-title-2); }
 .ps-recommended > .text-button { margin-block-start: var(--space-1); }
 .ps-more { display: grid; gap: var(--space-3); }
@@ -218,11 +214,10 @@
 .ps-stepper output { text-align: center; font-size: 1.125rem; font-weight: 650; }
 .ps-stepper output small { font-size: .75em; color: var(--ink-secondary); font-weight: 500; }
 .ps-stepper .icon-button { font-size: 1.25rem; background: var(--tint); border-radius: 50%; }
-.ps-chips { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); min-width: 0; }
-.ps-chips legend { font-weight: 620; font-size: .875rem; padding: 0; margin-bottom: var(--space-2); }
-.ps-chips > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.ps-chips .segment { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding-inline: 14px; border-radius: 999px; }
-.ps-add { display: inline-flex; align-items: center; gap: 2px; border-radius: 999px; background: var(--tint); padding-inline-start: 12px; }
+.ps-options { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ps-options legend { font: var(--type-headline); padding: 0; margin-bottom: var(--space-2); }
+.ps-options .pin-row { justify-content: space-between; }
+.ps-add { min-width: 0; }
 .ps-add input { width: 4.5rem; min-height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 16px; }
 .ps-editor__drills { display: grid; gap: var(--space-2); }
 .ps-editor__drills h3 { font-size: .875rem; font-weight: 620; }

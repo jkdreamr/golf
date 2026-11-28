@@ -14,23 +14,23 @@ test("the gallery links measured rounds, signature holes, and course visits", as
     }
   };
   const chart = page.getByRole("slider", { name: "Select round on chart" });
-  await expect(chart).toHaveAttribute("aria-valuemax", String(DEMO_ROUNDS.length - 1));
+  await expect(chart).toHaveAttribute("max", String(DEMO_ROUNDS.length - 1));
   await chart.press("Home");
-  await expect(chart).toHaveAttribute("aria-valuenow", "0");
+  await expect(chart).toHaveValue("0");
   await chart.press("ArrowRight");
-  await expect(chart).toHaveAttribute("aria-valuenow", "1");
+  await expect(chart).toHaveValue("1");
   const terrain = page.getByRole("complementary", { name: "Terrain detail" });
   await expect(terrain).toContainText(DEMO_ROUNDS[1].courseName);
   await expect(terrain.getByText("Season average")).toBeVisible();
   await expect(terrain.getByText(String(DEMO_ROUNDS.length), { exact: true })).toBeVisible();
-  const plot = chart.locator("svg");
+  const plot = page.locator(".viz-terrain-plot svg");
   await expect(plot.locator(".viz-terrain-point:not([data-current])")).toHaveCount(DEMO_ROUNDS.length);
   await expect(plot.locator(".viz-terrain-ridge")).toHaveAttribute("d", /^M[^C]+C/);
   await chart.press("End");
   await expect(terrain.getByText(/^Trend · 30-day · n /)).toBeVisible();
   if (hasTouch) await plot.tap({ position: { x: 24, y: 85 } });
   else await plot.click({ position: { x: 24, y: 85 } });
-  await expect(chart).not.toHaveAttribute("aria-valuenow", String(DEMO_ROUNDS.length - 1));
+  await expect(chart).not.toHaveValue(String(DEMO_ROUNDS.length - 1));
   await chart.press("End");
   await capture("season-terrain");
   const roundData = page.getByRole("button", { name: "Round data" });
@@ -41,18 +41,18 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await page.getByRole("button", { name: "See round signature" }).click();
   const signature = page.getByRole("slider", { name: "Select signature hole" });
   await signature.press("Home");
-  await expect(signature).toHaveAttribute("aria-valuenow", "1");
+  await expect(signature).toHaveValue("1");
   await signature.press("ArrowRight");
-  await expect(signature).toHaveAttribute("aria-valuenow", "2");
+  await expect(signature).toHaveValue("2");
   await expect(signature).toHaveAttribute("aria-valuetext", /^Hole 2:/);
-  await signature.locator("svg").evaluate(async (svg) => {
+  await page.locator(".viz-signature__control svg").evaluate(async (svg) => {
     const { x, y, width, height } = svg.getBoundingClientRect();
     svg.dispatchEvent(new PointerEvent("pointermove", {
       bubbles: true, pointerId: 1, pointerType: "mouse", clientX: x + width / 2, clientY: y + height * .9
     }));
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   });
-  await expect(signature).toHaveAttribute("aria-valuenow", "2");
+  await expect(signature).toHaveValue("2");
   await page.evaluate(() => window.scrollTo(0, 0));
   await capture("round-signature");
   await page.getByRole("button", { name: "Signature data" }).click();
@@ -63,7 +63,7 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await hole.press("Home");
   await hole.press("ArrowRight");
   await hole.press("ArrowRight");
-  await expect(hole).toHaveAttribute("aria-valuenow", "3");
+  await expect(hole).toHaveValue("3");
   await expect(page.getByText(/Hole 3 · Average to par/)).toBeVisible();
   const memory = page.getByRole("complementary", { name: "Selected hole" });
   await expect(memory.getByText("Best", { exact: true })).toBeVisible();
@@ -164,7 +164,7 @@ test("practice completion shows the outcomes that were actually logged", async (
   await expect(pulse.locator(".viz-practice-beat[data-outcome='made']")).toHaveCount(2);
   await expect(pulse.locator(".viz-practice-beat[data-outcome='missed']")).toHaveCount(1);
   const attempt = pulse.getByRole("slider", { name: "Select attempt" });
-  for (const label of ["100%", "50%", "0%"]) await expect(attempt.getByText(label, { exact: true })).toBeVisible();
+  for (const label of ["100%", "50%", "0%"]) await expect(pulse.getByText(label, { exact: true })).toBeVisible();
   await attempt.press("Home");
   await expect(attempt).toHaveAttribute("aria-valuetext", "Attempt 1 of 3: Success");
   await attempt.press("End");

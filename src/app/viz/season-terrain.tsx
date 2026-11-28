@@ -67,9 +67,7 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
   const axisLabel = (tick: number) => unit === "percent" ? formatPercent(tick) : label(tick / displayScale, Number.isInteger(tick) ? 0 : 1);
   return <div className="viz-terrain">
     <div className="viz-terrain-layout">
-      <div className="viz-terrain-plot" tabIndex={0} role="slider" aria-label="Select Round on Chart"
-        aria-valuemin={0} aria-valuemax={rows.length - 1} aria-valuenow={index}
-        aria-valuetext={`${active.label}: ${label(active.value)}`} onKeyDown={scrub.key}>
+      <div className="viz-terrain-plot">
         <div className="viz-terrain-axes" aria-hidden="true">
           {terrainTicks(low, high).map((tick) => <span key={tick} style={{ top: `${y(tick)}%` }}>{axisLabel(tick)}</span>)}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" {...scrub.surface((event) => {
@@ -93,6 +91,7 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
         </div>
         <div className="viz-terrain-dates" aria-hidden="true">{months.map(({ x, date, showYear }) =>
           <span key={date} style={{ left: `${x}%` }}>{formatDate(date, { month: "short", year: showYear ? "2-digit" : undefined, timeZone: "UTC" })}</span>)}</div>
+        <input {...scrub.range("Select Round on Chart", `${active.label}: ${label(active.value)}`)} />
       </div>
       <aside className="viz-terrain-panel" aria-label="Terrain detail">
         <h2>{heading}</h2>
