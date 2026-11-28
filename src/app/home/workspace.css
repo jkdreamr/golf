@@ -2,10 +2,8 @@
 
 @media (max-width: 720px) {
   html:has(.workspace) { scroll-padding-block-end: calc(76px + env(safe-area-inset-bottom)); }
-  html:has(.workspace[data-has-session]) { scroll-padding-block-end: calc(140px + env(safe-area-inset-bottom)); }
 }
 
 @media (721px <= width < 1120px) {
   .workspace-rail .workspace-nav { grid-template-columns: minmax(0, 1fr); }
-  .workspace-rail .workspace-record { min-width: 0; }
 }

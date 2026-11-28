@@ -1,3 +1,5 @@
+.pin-game .pin-analytics { grid-template-columns: minmax(0, 1fr); }
+.game-more > :not(summary) { margin-block: var(--space-3); }
 .game-sections { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .game-sections button, .game-chart-option { min-height: 44px; }
 .game-sections button {

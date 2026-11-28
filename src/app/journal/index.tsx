@@ -8,7 +8,8 @@ import { layoutKey, teeKey } from "../../stats/explorer";
 import { Dialog, EmptyState, Icon, SignedScore, formatDate } from "../common";
 import { hidesUnfinishedTournamentStats } from "../../domain/round-privacy";
 import { GolfYear, PerformanceTimeline, RoundSignature } from "../viz";
-import { Segmented, Skeleton } from "../ui/primitives";
+import { Skeleton } from "../ui/primitives";
+import { SampleChart } from "../game";
 import { routeHref, useRoute } from "../shell/router";
 import "./journal.css";
 
@@ -17,7 +18,7 @@ const singular = { round: "Round", practice: "Practice", lesson: "Lesson", equip
 
 type Item = { id: string; kind: JournalKind; title: string; date: string; body: string; detail: string; round?: Round; session?: PracticeSession; entry?: JournalEntry };
 
-export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Round[]; onRound: (round: Round) => void; showNote: boolean; onNoteClose: () => void }) {
+export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round: Round) => void }) {
   const entries = useJournalEntries();
   const sessions = usePracticeSessions();
   const route = useRoute();
@@ -31,7 +32,7 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
   const [selected, setSelected] = useState<Item | null>(null);
   const [localComposer, setLocalComposer] = useState(false);
   const [filterMenu, setFilterMenu] = useState(false);
-  const [limit, setLimit] = useState(40);
+  const [limit, setLimit] = useState(8);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const timeline = useMemo<Item[]>(() => [
@@ -40,7 +41,9 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
       return {
         id: round.id, kind: "round", title: round.courseName, date: round.startedAt,
         body: privateStats ? "" : [round.teeName, round.notes, ...round.holes.map((hole) => hole.note)].filter(Boolean).join(", "),
-        detail: privateStats || round.status === "in-progress" ? "In progress" : `${round.holeCount} holes · ${round.classification}`,
+        detail: privateStats || round.status === "in-progress" ? "In progress" : round.aggregate
+          ? `${round.aggregate.holesPlayed} holes · Totals`
+          : `${round.holes.filter((hole) => hole.score !== null).length} scored · ${round.classification}`,
         round
       };
     }),
@@ -70,7 +73,6 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
     setError("");
     setLocalComposer(false);
     if (linkedRound) clearLink();
-    if (showNote) onNoteClose();
   }
   function closeDetail() { setSelected(null); if (session || linkedEntry) clearLink(); }
 
@@ -91,16 +93,26 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
     } finally { setSaving(false); }
   }
 
+  const recent = rounds.filter((round) => round.status === "complete" && summarizePerformance([round]).scoring.recorded > 0)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 5);
+  const firstScore = recent.length === 1 ? summarizePerformance(recent).scoring : undefined;
   return <div className="page-content journal-workspace">
-    <div className="page-heading journal-heading"><h1>Journal</h1><button className="button button--secondary" onClick={() => setLocalComposer(true)}><Icon name="plus" size={17} /> New entry</button></div>
-    <Segmented label="Journal view" value={view} onChange={setView} options={[{ id: "entries", label: "Entries" }, { id: "timeline", label: "Timeline" }, { id: "year", label: "Year" }]} />
+    <div className="page-heading journal-heading"><h1>History</h1></div>
+    <section className="history-headline" aria-label="Scoring trend">
+      {recent.length > 1 ? <SampleChart rounds={recent} /> : <div className="history-headline__reading">
+        <h2>Scoring trend</h2>
+        {firstScore && <span><strong>{firstScore.total}</strong> strokes · {firstScore.recorded} scored</span>}
+      </div>}
+      <a className="pin-row" href={routeHref("history", { view: "trends" })}>Trends <Icon name="chevron" size={16} /></a>
+    </section>
+    <div className="history-timeline-heading"><h2>{view === "year" ? "Golf year" : "Timeline"}</h2><button className="button button--secondary" onClick={() => setLocalComposer(true)}><Icon name="plus" size={17} /> Add note</button></div>
     {view === "timeline" && <PerformanceTimeline events={timeline.map((item) => ({
       key: `${item.kind}:${item.id}`, kind: item.kind, title: item.title, date: item.date,
       open: () => item.round ? onRound(item.round) : setSelected(item)
     }))} />}
     {view === "year" && <GolfYear rounds={rounds} sessions={sessions ?? []} />}
     {view === "entries" && <><div className="pin-journal-filters">
-      <label className="pin-search"><Icon name="search" size={17} /><input name="journal-search" autoComplete="off" type="search" aria-label="Search History" placeholder="Search history…" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(40); }} /></label>
+      <label className="pin-search"><Icon name="search" size={17} /><input name="journal-search" autoComplete="off" type="search" aria-label="Search History" placeholder="Search history…" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(8); }} /></label>
       <button className="button button--secondary journal-kind" aria-label={`Entry type: ${kind === "all" ? "All entries" : kinds[kind as JournalKind]}`} onClick={() => setFilterMenu(true)}>{kind === "all" ? "All entries" : kinds[kind as JournalKind]}</button>
     </div>
     {items.length ? <div className="journal-list">{[...months].map(([month, monthEntries]) => <section className="journal-month" key={month}>
@@ -109,9 +121,19 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
     </section>)}{limit < items.length && <button className="button button--secondary" onClick={() => setLimit((previous) => previous + 40)}>Show older entries</button>}</div> :
       !entries || !sessions ? <Skeleton label="Loading journal" /> :
       <EmptyState title={query || kind !== "all" ? "No matching entries" : "No entries yet"} />}
-    {kind === "all" && !query && <RoundBests rounds={rounds} onRound={onRound} />}</>}
+    </>}
+    <details className="pin-group">
+      <summary className="pin-row">More</summary>
+      <div className="button-row" role="group" aria-label="History views">
+        {([["entries", "Entries"], ["timeline", "Activity chart"], ["year", "Golf year"]] as const).map(([id, label]) =>
+          <button className="button button--secondary" key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
+      </div>
+      {kind === "all" && !query && <RoundBests rounds={rounds} onRound={onRound} />}
+      <a className="pin-row" href={routeHref("viz")}>Chart gallery</a>
+      <a className="pin-row" href={routeHref("demo")}>View demo</a>
+    </details>
     {filterMenu && <Dialog title="Entry type" className="pin-sheet" onClose={() => setFilterMenu(false)}><div className="pin-group">
-      {[["all", "All entries"], ...Object.entries(kinds)].map(([value, label]) => <button type="button" key={value} className="pin-row" aria-pressed={kind === value} onClick={() => { setKind(value); setLimit(40); setFilterMenu(false); }}>{label}</button>)}
+      {[["all", "All entries"], ...Object.entries(kinds)].map(([value, label]) => <button type="button" key={value} className="pin-row" aria-pressed={kind === value} onClick={() => { setKind(value); setLimit(8); setFilterMenu(false); }}>{label}</button>)}
     </div></Dialog>}
     {detail && <Dialog title={detail.title} className="pin-sheet" onClose={closeDetail}>
       <div className="journal-detail"><small>{formatDate(detail.date)} · {detail.detail}</small>
@@ -120,7 +142,7 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
         {detail.entry?.practiceSessionId && <a className="button button--secondary" href={routeHref("journal", { session: detail.entry.practiceSessionId })} onClick={() => setSelected(null)}>Open source session</a>}
       </div>
     </Dialog>}
-    {(showNote || localComposer || linkedRound) && <Dialog title={linkedRound ? "Annotate round" : "New journal entry"} className="pin-sheet" onClose={closeComposer}><form className="form-stack" onSubmit={(event) => void saveNote(event)}>
+    {(localComposer || linkedRound) && <Dialog title={linkedRound ? "Annotate round" : "New journal entry"} className="pin-sheet" onClose={closeComposer}><form className="form-stack" onSubmit={(event) => void saveNote(event)}>
       {linkedRound && <p className="journal-linked">{linkedRound.courseName} · {formatDate(linkedRound.startedAt)}</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <label className="field"><span>Type</span><select name="kind"><option value="note">Note</option><option value="equipment">Equipment</option><option value="lesson">Lesson</option><option value="swing-thought">Swing thought</option><option value="goal">Goal</option></select></label>

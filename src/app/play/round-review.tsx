@@ -101,7 +101,7 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
         {relative !== null && <div className="play-review__relative"><strong><SignedScore score={relative} /></strong><span>To par{paired < summary.scoring.recorded ? ` across ${paired} ${paired === 1 ? "hole" : "holes"}` : ""}</span></div>}
         {exceptional.length > 0 && <p className="play-review__highlights">{exceptional.map((entry) => <span key={entry}>{entry}</span>)}</p>}
       </section>
-      <RoundSignature round={round} selected={selected} onSelect={onSelect} animate={complete} />
+      {complete && <RoundSignature round={round} selected={selected} onSelect={onSelect} animate />}
     </div>
     <div className="play-review__body">
       <section className="play-card" aria-label="Living scorecard">
@@ -154,5 +154,9 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
       <Button tone="quiet" onClick={onClassify}>{round.classification[0].toUpperCase() + round.classification.slice(1)}</Button>
       <Button tone="quiet" onClick={onNotes}>Round notes</Button>
     </footer>}
+    {!complete && <details className="play-review__signature">
+      <summary className="pin-row">Round signature</summary>
+      <RoundSignature round={round} selected={selected} onSelect={onSelect} />
+    </details>}
   </article>;
 }

@@ -200,6 +200,10 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
               }}
             />
           </label>
+          <Button className="play-setup__start" type="submit" aria-label="Start Round" disabled={saving}>{saving ? "Starting…" : "Start round"}</Button>
+        </div>
+        <details className="play-setup__options">
+        <summary>Round options</summary>
           <fieldset className="play-setup__holes">
             <legend>Holes</legend>
             <div>{([["full", "18", "18"], ["front", "9", "9"], ["back", "Back nine", "Back nine"], ["partial", "Partial", "Partial"]] as const).map(([id, label, accessible]) =>
@@ -217,10 +221,6 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
             </select>
           </label>}
           {entryMode === "table" && <label className="field"><span>Date played</span><input type="date" required value={playedOn} onChange={(event) => setPlayedOn(event.target.value)} /></label>}
-          <Button className="play-setup__start" type="submit" aria-label="Start Round" disabled={saving}>{saving ? "Starting…" : "Start round"}</Button>
-        </div>
-        <div className="play-setup__options">
-        <h3>Round options</h3>
         <div className="play-setup__entry">
           <label className="field">
             <span>Tees <small>optional</small></span>
@@ -268,7 +268,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
           <input type="checkbox" aria-label="Distraction-free tournament mode" checked={tournamentMode} onChange={(event) => setTournamentMode(event.target.checked)} />
           <span><strong>Tournament mode</strong></span>
         </label>
-        <details className="course-details play-setup__card" open>
+        <details className="course-details play-setup__card">
           <summary>Course card</summary>
           <div className="play-setup__course-legend"><span>Hole</span><span>Par</span><span>Yards</span></div>
           <div className="play-setup__course-grid" aria-label="Enter par and yardage for each hole">
@@ -290,7 +290,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
         {saved.length > 0 && <details className="course-details"><summary>Saved course shortcuts</summary>
           {saved.map((course) => <ListRow key={course.id} title={course.name} label={`Quick start ${course.name}`} onClick={() => quickStart(course)} />)}
         </details>}
-        </div>
+        </details>
       </form>
     </Dialog>
   );
@@ -540,8 +540,9 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
     {round.aggregate ? <div className="pin-group"><div className="pin-row"><strong>{round.aggregate.strokes ?? "—"}</strong><span>Strokes · {round.aggregate.holesPlayed} holes</span></div><p className="pin-row">Round totals only</p></div> : <InlineNotice tone="warning">No hole data</InlineNotice>}
   </section>;
 
+  function done() { setMode("review"); onDone(round); }
   const review = (complete: boolean) => <RoundReview round={round} selected={selectedHole} onSelect={selectHole} complete={complete}
-    onBack={complete ? () => onDone(round) : onBack} onEdit={() => setSheet("Edit holes")} onNotes={() => setSheet("Round notes")} onClassify={() => setSheet("Classification")} />;
+    onBack={complete ? done : onBack} onEdit={() => setSheet("Edit holes")} onNotes={() => setSheet("Round notes")} onClassify={() => setSheet("Classification")} />;
 
   return <>
     {mode === "hole" && <Fullscreen label="Record round" className="play-record-dialog" onClose={() => void close()}>
@@ -563,7 +564,7 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
     {mode === "table" && <Spreadsheet round={round} order={order} selected={selectedHole} tournament={isTournament} status={syncState} canUndo={!!undoState} blocked={blocked}
       onRecord={record} onSelect={selectHole} onBatch={apply} onRetry={() => void drain()} onClose={() => void close()} onHoleMode={() => switchEntryMode("hole")}
       onUndo={undo} onFinish={round.status === "in-progress" ? () => void finish() : undefined} />}
-    {mode === "finish" && <Fullscreen label="Round complete" onClose={() => onDone(round)}>{review(true)}</Fullscreen>}
+    {mode === "finish" && <Fullscreen label="Round complete" onClose={done}>{review(true)}</Fullscreen>}
     {mode === "review" && review(false)}
     {sheet && <Dialog title={sheet} className="pin-sheet" onClose={() => setSheet("")}>
       {sheet === "Edit holes" && <div className="pin-group"><ListRow title="Hole by hole" onClick={() => switchEntryMode("hole")} /><ListRow title="Spreadsheet" onClick={() => switchEntryMode("table")} /></div>}

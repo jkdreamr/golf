@@ -46,11 +46,11 @@ function App() {
   const { page } = route;
   const isPersonal = page !== "landing" && page !== "demo" && page !== "viz";
   const [theme, setTheme] = useState<"light" | "dark" | null>(() => localStorage.getItem("pin-theme") === "dark" ? "dark" : localStorage.getItem("pin-theme") === "light" ? "light" : null);
-  const [dialog, setDialog] = useState<"record" | "round" | "print" | "install" | "note" | "search" | null>(null);
+  const [dialog, setDialog] = useState<"round" | "print" | "install" | "search" | null>(null);
   const [query, setQuery] = useState("");
   const [inspected, setInspected] = useState<Round>();
   const [gameFilters, setGameFilters] = useState(defaultGameFilters);
-  const [demoFilters, setDemoFilters] = useState(defaultGameFilters);
+  const [demoFilters, setDemoFilters] = useState<typeof defaultGameFilters>({ ...defaultGameFilters, range: "5r" });
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [storageError, setStorageError] = useState(false);
   const standalone = isStandalone();
@@ -89,13 +89,13 @@ function App() {
         return;
       }
       if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]"))) return;
-      const pages = { h: "home", g: "game", p: "practice", j: "journal", f: "focus" } as const;
-      if (key === "r") setDialog("record");
+      const pages = { h: "play", g: "game", p: "practice", j: "history", f: "focus" } as const;
+      if (key === "r" && isPersonal) setDialog("round");
       if (key === "h" || key === "g" || key === "p" || key === "j" || key === "f") location.hash = routeHref(pages[key]);
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [page]);
+  }, [page, isPersonal]);
 
   useEffect(() => {
     if (theme) { document.documentElement.dataset.theme = theme; localStorage.setItem("pin-theme", theme); }
@@ -120,31 +120,36 @@ function App() {
 
   const onStartRound = () => setDialog("round");
   const onPrint = () => setDialog("print");
-  const active = rounds.filter((item) => item.status === "in-progress");
   const complete = rounds.filter((item) => item.status === "complete" && (item.aggregate || item.holes.some((hole) => hole.played)));
   function openRound(item: Round) {
-    location.hash = routeHref(page === "record" || page === "landing" ? "game" : page, { round: item.id });
+    location.hash = routeHref(item.status === "in-progress" ? "record" : "history", { round: item.id });
   }
-  function closeRound() { location.replace(routeHref(page === "record" ? "game" : page)); }
+  function closeRound() { location.replace(routeHref(page === "record" ? "play" : page, route.view ? { view: route.view } : undefined)); }
 
   const main = <main className="app-main" id="main" tabIndex={-1}>
-    {!round && page !== "data" && <a className="icon-button pin-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
+    {!round && page !== "settings" && <a className="icon-button pin-mobile-settings" href="#settings" aria-label="Settings"><Icon name="settings" /></a>}
     <Suspense fallback={<div className="page-content"><Skeleton label="Loading" /></div>}>
-    {round && page !== "demo" ? <RoundRecorder key={round.id} initialRound={round} onDone={closeRound} onBack={closeRound} /> : <>
+    {round && page !== "demo" ? <RoundRecorder key={`${page}:${round.id}`} initialRound={round} onDone={(item) => location.replace(routeHref("history", { round: item.id }))} onBack={closeRound} /> : <>
       {route.recordId && !round && (page === "demo" ? demoRounds.length > 0 : loadedRounds) && <div className="page-content"><EmptyState title="Round not found." action={<button className="button button--secondary" onClick={closeRound}>Back</button>} /></div>}
-      {!route.recordId && page === "record" && <div className="page-content"><div className="page-heading"><h1>Record</h1></div><button className="button button--primary" onClick={onStartRound}>Record a Round</button></div>}
-      {page === "home" && !route.recordId && <Home rounds={loadedRounds} sessions={loadedPracticeSessions} standalone={standalone} unavailable={storageError} onStart={onStartRound} onRound={openRound} onInstall={() => void install()} />}
-      {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} loading={!loadedRounds && !storageError} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />}
-      {page === "focus" && <FocusPage rounds={rounds} sessions={practiceSessions} />}
-      {page === "journal" && <Journal rounds={rounds} onRound={openRound} showNote={dialog === "note"} onNoteClose={() => setDialog(null)} />}
-      {page === "practice" && <PracticePage key={route.sessionId ?? "practice"} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />}
-      {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
+      {!route.recordId && (page === "play" || page === "record") && <Home rounds={loadedRounds} onStart={onStartRound} onRound={openRound} />}
+      {page === "history" && (route.view === "trends" ?
+        <PerformanceExplorer rounds={complete} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} loading={!loadedRounds && !storageError} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />
+        : <Journal rounds={rounds} onRound={openRound} />)}
+      {page === "practice" && (route.view === "focus" ? <FocusPage rounds={rounds} sessions={practiceSessions} /> :
+        <PracticePage key={route.sessionId ?? "practice"} rounds={rounds} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />)}
+      {page === "settings" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
       {page === "courses" && <Courses onRecord={onStartRound} />}
       {page === "viz" && <VizGallery onInspect={setInspected} />}
-      {page === "demo" && <><div className="page-content demo-workspace">
-        <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#home" className="button button--secondary">Start with Your Own Data</a></div>
-        {demoRound && <DemoScorecard key={demoRound.id} round={demoRound} />}
-      </div><PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo filters={demoFilters} onFiltersChange={setDemoFilters} onStartRound={onStartRound} onInspectRound={setInspected} /></>}
+      {page === "demo" && (route.view === "trends" ?
+        <PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo filters={demoFilters} onFiltersChange={setDemoFilters} onStartRound={onStartRound} onInspectRound={setInspected} /> :
+        <div className="page-content demo-workspace">
+          <div className="page-heading"><h1>Demo</h1></div>
+          <div className="pin-group">
+            <a href={routeHref("demo", { view: "trends" })} className="pin-row">Sample trends</a>
+            <a href="#play" className="pin-row">Play a round</a>
+          </div>
+          {demoRound && <details open={round ? true : undefined}><summary className="pin-row">Sample scorecard</summary><DemoScorecard key={demoRound.id} round={demoRound} /></details>}
+        </div>)}
     </>}
     </Suspense>
   </main>;
@@ -157,12 +162,11 @@ function App() {
     {page === "landing" ? <Suspense fallback={<main id="main" tabIndex={-1} className="app-main"><Skeleton label="Loading Pin" /></main>}>
       <Landing onPrint={onPrint} onInstall={() => void install()} />
     </Suspense>
-      : <Workspace page={page} standalone={standalone} rounds={active} sessions={isPersonal ? practiceSessions : undefined} inspector={round?.status === "complete" ? round : page === "game" || page === "demo" || page === "viz" ? inspected : undefined} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
+      : <Workspace page={page} standalone={standalone} inspector={page === "viz" ? inspected : undefined}>{main}</Workspace>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-      <div className="pin-group">{["Home", "Game", "Practice", "Focus", "Journal", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}
+      <div className="pin-group">{["Play", "Practice", "History", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}
       {query.trim() && rounds.filter((item) => item.courseName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8).map((item) => <ListRow key={item.id} title={item.courseName} onClick={() => { setDialog(null); location.hash = routeHref("journal", { round: item.id }); }} />)}</div></Dialog>}
-    {dialog === "record" && <Dialog title="What are you recording?" onClose={() => setDialog(null)}><div className="form-stack"><button className="button button--primary" onClick={onStartRound}>Record a Round</button><a className="button button--secondary" href="#practice" onClick={() => setDialog(null)}>Practice Session</a><a href="#journal" className="button button--secondary" onClick={() => setDialog("note")}>Journal entry</a></div></Dialog>}
-    {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item) => { setDialog(null); location.hash = routeHref("game", { round: item.id }); }} />}
+    {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item) => { setDialog(null); openRound(item); }} />}
     <Suspense fallback={null}>
       {dialog === "print" && <PrintableSheet onClose={() => setDialog(null)} />}
       {dialog === "install" && !standalone && <InstallGuide onClose={() => setDialog(null)} />}

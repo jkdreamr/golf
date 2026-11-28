@@ -1,8 +1,10 @@
 .dialog.play-setup { width: min(760px, calc(100% - 28px)); }
 .play-setup__form { display: grid; gap: var(--space-6); }
 .play-setup__form :is(h3, legend) { color: var(--ink); font-size: .875rem; font-weight: 650; margin: 0 0 var(--space-2); }
-.play-setup__main, .play-setup__options { min-width: 0; display: grid; gap: var(--space-3); align-content: start; }
-.play-setup__options { border-top: 1px solid var(--line); padding-top: var(--space-5); }
+.play-setup__main { min-width: 0; display: grid; gap: var(--space-3); align-content: start; }
+.play-setup__options { border-top: 1px solid var(--line); }
+.play-setup__options > summary { min-height: 44px; align-content: center; cursor: pointer; }
+.play-setup__options > :not(summary) { margin-block-end: var(--space-3); }
 .play-setup__recents .pin-row { border-block-end: 1px solid var(--line); padding-inline: 0; }
 .play-setup__recents .play-signature__art { flex: 0 0 48px; }
 .play-setup__entry, .play-setup__holes > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
@@ -17,11 +19,6 @@
 .play-setup__card summary { min-height: 44px; align-content: center; }
 .play-setup__card .course-grid__row { margin-bottom: var(--space-1); }
 .play-setup__start { min-height: 48px; margin-top: var(--space-2); }
-@media (min-width: 760px) {
-  .play-setup__form { grid-template-columns: 1fr 1fr; }
-  .play-setup__form > :is(.notice, .play-setup__recents) { grid-column: 1 / -1; }
-  .play-setup__options { padding: 0 0 0 var(--space-5); border: 0; border-left: 1px solid var(--line); }
-}
 
 .play-record-dialog { overflow: hidden; }
 .play-recorder {

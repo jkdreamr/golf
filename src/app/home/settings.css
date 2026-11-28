@@ -1,3 +1,6 @@
+.settings-book .settings-directory { grid-template-columns: minmax(0, 38rem); gap: var(--space-3); }
+.settings-directory details { border-radius: var(--radius-md); padding-inline: var(--space-3); background: var(--surface-muted); }
+.settings-directory summary { min-height: 48px; cursor: pointer; align-content: center; font-weight: 600; }
 .settings-book { display: grid; gap: var(--space-6); }
 .settings-title h1 { margin: 0; font-size: var(--text-title); line-height: 1; letter-spacing: -.06em; }
 .settings-directory, .settings-directory > div { display: grid; align-content: start; gap: var(--space-6); min-width: 0; }

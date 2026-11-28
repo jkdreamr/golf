@@ -110,8 +110,19 @@ function FavoriteRoutines() {
   </>;
 }
 
-type Panel = "" | "Appearance" | "Templates" | "Favorite routines" | "Import" | "Export" | "Backup & restore" | "Storage info";
+type Panel = "" | "Templates" | "Favorite routines" | "Import" | "Export" | "Backup & restore" | "Storage info";
 const modes = [{ id: "system", label: "System" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }] as const;
+const openGroups = new Set<string>();
+
+function settingsGroup(name: string) {
+  return {
+    open: openGroups.has(name),
+    onToggle: (event: React.SyntheticEvent<HTMLDetailsElement>) => {
+      if (event.currentTarget.open) openGroups.add(name);
+      else openGroups.delete(name);
+    }
+  };
+}
 
 export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: { rounds: Round[]; onPrint: () => void; theme: "light" | "dark" | null; onThemeChange: (theme: "light" | "dark" | null) => void; onInstall?: () => void }) {
   const [panel, setPanel] = useState<Panel>("");
@@ -125,7 +136,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
   const [busy, setBusy] = useState(false);
   const preview = useMemo(() => sheet ? previewImport(sheet, mapping) : null, [sheet, mapping]);
   function closePanel() {
-    if (linkedImport) location.replace("#data");
+    if (linkedImport) location.replace("#settings");
     setPanel("");
     setBackup(null);
     setError("");
@@ -147,44 +158,42 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
     <div className="settings-title"><h1>Settings</h1></div>
     {message && <p role="status" className="notice">{message}</p>}
     <div className="settings-directory">
-      <div>
         <section className="settings-section">
-          <h2>Preferences</h2>
+          <h2>Appearance</h2>
+          <Segmented label="Appearance" options={modes} value={theme ?? "system"} onChange={(mode) => onThemeChange(mode === "system" ? null : mode)} />
+        </section>
+        <details className="settings-section" {...settingsGroup("preferences")}>
+          <summary>Preferences</summary>
           <InsetGroup>
-            <ListRow title="Appearance" detail={theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System"} onClick={() => openPanel("Appearance")} />
-            <ListRow title="Favorite routines" detail="Quick access from Home" onClick={() => openPanel("Favorite routines")} />
+            <ListRow title="Favorite routines" onClick={() => openPanel("Favorite routines")} />
             <IntelligenceSettings />
           </InsetGroup>
-        </section>
-        <section className="settings-section">
-          <h2>On the course</h2>
+        </details>
+        <details className="settings-section" {...settingsGroup("recording")}>
+          <summary>Recording</summary>
           <InsetGroup>
             <a href="#courses" className="pin-row settings-link"><span className="pin-row__copy"><strong>Courses</strong></span><Icon name="chevron" size={16} /></a>
             <ListRow title="Templates" onClick={() => openPanel("Templates")} />
             <ListRow title="Print stat sheet" onClick={onPrint} />
           </InsetGroup>
-        </section>
-      </div>
-      <div>
-        <section className="settings-section">
-          <h2>Data</h2>
+        </details>
+        <details className="settings-section" {...settingsGroup("data")}>
+          <summary>Data</summary>
           <InsetGroup>
             <ListRow title="Import" onClick={() => openPanel("Import")} />
             <ListRow title="Export" onClick={() => openPanel("Export")} />
             <ListRow title="Backup & restore" detail="Pin JSON backup" onClick={() => openPanel("Backup & restore")} />
           </InsetGroup>
-        </section>
-        <section className="settings-section">
-          <h2>This device</h2>
+        </details>
+        <details className="settings-section" {...settingsGroup("device")}>
+          <summary>This device</summary>
           <InsetGroup>
             <ListRow title="Storage info" onClick={() => openPanel("Storage info")} />
             {onInstall && <ListRow title="Install Pin" onClick={onInstall} />}
           </InsetGroup>
-        </section>
-      </div>
+        </details>
     </div>
     {section && <Dialog title={section} className="pin-sheet settings-sheet" onClose={() => { if (!busy) closePanel(); }}>
-    {section === "Appearance" && <Segmented label="Appearance" options={modes} value={theme ?? "system"} onChange={(mode) => onThemeChange(mode === "system" ? null : mode)} />}
     {section === "Favorite routines" && <FavoriteRoutines />}
     {section === "Templates" && <TemplateManager />}
     {section === "Storage info" && <p className="settings-note">Records stay here. Back up before switching devices.</p>}

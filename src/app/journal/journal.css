@@ -1,3 +1,13 @@
+.history-headline { display: grid; gap: var(--space-2); background: var(--surface-muted); border-radius: var(--radius-md); padding: var(--space-3); }
+.workspace .journal-workspace { max-inline-size: 56rem; margin-inline: 0 auto; }
+.history-headline .performance-chart { height: 112px; }
+.history-headline .chart-wrap { margin: 0; }
+.history-headline__reading { display: grid; gap: var(--space-2); }
+.history-headline__reading span { color: var(--ink-secondary); }
+.history-headline__reading strong { color: var(--ink); font-size: 1.5rem; }
+.history-headline h2, .history-timeline-heading h2 { margin: 0; font-size: var(--text-title); }
+.history-headline > .pin-row { justify-content: space-between; }
+.history-timeline-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .journal-workspace > .segmented-control .segment { min-height: 44px; }
 .journal-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .journal-heading .button { min-height: 44px; }

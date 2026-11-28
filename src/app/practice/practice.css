@@ -1,3 +1,8 @@
+.ps-library > .ps-list { max-inline-size: 42rem; }
+.ps-recommended .pin-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); }
+.ps-recommended > .text-button { margin-block-start: var(--space-1); }
+.ps-more { display: grid; gap: var(--space-3); }
+.ps-more > section { margin-block: var(--space-3); }
 /* Practice Studio — owned by workstream D. Uses shared tokens only. */
 .ps-library { display: grid; gap: var(--space-5); align-content: start; font-variant-numeric: tabular-nums; }
 .ps-library .page-heading { margin-bottom: 0; }
