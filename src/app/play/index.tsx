@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { Course, FairwayResult, HoleRecord, MissDirection, Round, RoundClassification, RoundEntryMode, StatField } from "../../domain/types";
 import { DEFAULT_TEMPLATES } from "../../data/templates";
@@ -15,10 +15,12 @@ import { HoleEntry, tooManyPutts, type HolePatch } from "./hole-entry";
 import { Spreadsheet } from "./spreadsheet";
 import { RoundReview } from "./round-review";
 import { RoundSignature } from "../viz";
+import type { ConfirmedCourse } from "./catalog-picker";
 import "./play.css";
 
 type CardEdits = Array<number | null | undefined>;
 type HoleChange = { index: number; changes: HolePatch };
+const CatalogPicker = lazy(() => import("./catalog-picker").then(({ CatalogPicker }) => ({ default: CatalogPicker })));
 
 export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; onStarted: (round: Round) => void }) {
   const courses = useCourses();
@@ -26,6 +28,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
   const recent = useLiveQuery(() => db.rounds.orderBy("startedAt").reverse().filter((round) => !!round.courseId && !round.tournamentMode).limit(30).toArray(), []);
   const templates = storedTemplates?.length ? storedTemplates : DEFAULT_TEMPLATES;
   const [courseId, setCourseId] = useState("");
+  const [catalogCourseId, setCatalogCourseId] = useState("");
+  const [searchCatalog, setSearchCatalog] = useState(false);
   const [courseName, setCourseName] = useState("");
   const [location, setLocation] = useState("");
   const [teeName, setTeeName] = useState("");
@@ -61,6 +65,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
   }
 
   function selectCourse(course: Course | undefined) {
+    setCatalogCourseId("");
+    setSearchCatalog(false);
     setCourseId(course?.id ?? "");
     setCourseName(course?.name ?? "");
     setLocation(course?.location ?? "");
@@ -68,6 +74,19 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     setTeeName(tee?.name ?? "");
     setTeeId(tee?.id ?? "");
     resetCardEdits();
+  }
+
+  function confirmCatalog({ course, layout, tee, pars }: ConfirmedCourse) {
+    setCatalogCourseId(course.id);
+    setCourseId("");
+    setCourseName(course.name);
+    setLocation(course.location);
+    setTeeId("");
+    setTeeName(tee);
+    changeLayout(layout);
+    setPars(pars);
+    setYardages([]);
+    setSearchCatalog(false);
   }
 
   function changeLayout(value: Layout) {
@@ -98,6 +117,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (searchCatalog) return;
     const invalidPar = pars.slice(0, holeCount).find((par) => typeof par === "number" && (!Number.isInteger(par) || par < 3 || par > 6));
     if (invalidPar !== undefined) {
       setError("Par: whole numbers 3–6 or blank.");
@@ -112,6 +132,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     const template = templates.find((candidate) => candidate.id === templateId) ?? DEFAULT_TEMPLATES[0];
     await begin({
         courseName,
+        catalogCourseId: catalogCourseId || undefined,
+        catalogLayout: catalogCourseId && layout !== "partial" ? layout : undefined,
         entryMode,
         startedAt: entryMode === "table" ? new Date(`${playedOn}T12:00:00`).toISOString() : undefined,
         location,
@@ -166,7 +188,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     <Dialog title="Start a round" onClose={onClose} className="round-setup-dialog play-setup">
       <form className="play-setup__form" onSubmit={(event) => void submit(event)}>
         {error && <InlineNotice tone="warning">{error}</InlineNotice>}
-        {recentCourses.length > 0 && <section className="play-setup__recents" aria-label="Recent courses">
+        {!searchCatalog && recentCourses.length > 0 && <section className="play-setup__recents" aria-label="Recent courses">
           <h3>Recent courses</h3>
           {recentCourses.map(({ course, round }) => <button type="button" className="pin-row" disabled={saving} key={course.id}
             aria-label={`Quick start ${course.name}`} onClick={() => quickStart(course, round)}>
@@ -175,7 +197,10 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
             <Icon name="chevron" size={18} />
           </button>)}
         </section>}
-        <div className="play-setup__main">
+        {searchCatalog ? <Suspense fallback={<p role="status">Loading courses…</p>}>
+          <CatalogPicker onConfirm={confirmCatalog} onCancel={() => setSearchCatalog(false)} />
+        </Suspense> : <div className="play-setup__main">
+          <button type="button" className="button button--secondary" onClick={() => setSearchCatalog(true)}>Find a course</button>
         {courses && courses.length > 0 && (
           <label className="field">
             <span>Use a saved course</span>
@@ -197,14 +222,18 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
               onChange={(event) => {
                 setCourseName(event.target.value);
                 if (courseId && event.target.value !== selectedCourse?.name) setCourseId("");
+                if (catalogCourseId) {
+                  setCatalogCourseId("");
+                  resetCardEdits();
+                }
               }}
             />
           </label>
-          <fieldset className="play-setup__holes">
+          {catalogCourseId ? <p>{layout === "back" ? "Back nine" : layout === "front" ? "9 holes" : "18 holes"} · {teeName || "Unknown tee"}</p> : <fieldset className="play-setup__holes">
             <legend>Holes</legend>
             <div>{([["full", "18", "18"], ["front", "9", "9"], ["back", "Back nine", "Back nine"], ["partial", "Partial", "Partial"]] as const).map(([id, label, accessible]) =>
               <Tile key={id} selected={layout === id} aria-label={accessible} onClick={() => changeLayout(id)}>{label}</Tile>)}</div>
-          </fieldset>
+          </fieldset>}
           <div className="play-setup__entry">
             <label className="field"><span>Starting hole</span><select value={start} onChange={(event) => setStart(Number(event.target.value))}>
               {holeOrder(holeCount, { layout, start: 0 }).map((hole) => <option key={hole} value={hole}>{hole + 1}</option>)}
@@ -218,8 +247,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
           </label>}
           {entryMode === "table" && <label className="field"><span>Date played</span><input type="date" required value={playedOn} onChange={(event) => setPlayedOn(event.target.value)} /></label>}
           <Button className="play-setup__start" type="submit" aria-label="Start Round" disabled={saving}>{saving ? "Starting…" : "Start round"}</Button>
-        </div>
-        <div className="play-setup__options">
+        </div>}
+        {!searchCatalog && <div className="play-setup__options">
         <h3>Round options</h3>
         <div className="play-setup__entry">
           <label className="field">
@@ -235,7 +264,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
                 {selectedCourse.tees.map((tee) => <option value={tee.id} key={tee.id}>{tee.name || "Unnamed tee"}</option>)}
               </select>
             ) : (
-              <input name="teeName" autoComplete="off" value={teeName} maxLength={40} onChange={(event) => changeTee(event.target.value)} />
+              <input name="teeName" autoComplete="off" value={teeName} maxLength={40} readOnly={!!catalogCourseId} onChange={(event) => changeTee(event.target.value)} />
             )}
           </label>
           <label className="field"><span>Location</span><input name="courseLocation" autoComplete="off" value={location} maxLength={80} onChange={(event) => setLocation(event.target.value)} /></label>
@@ -290,7 +319,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
         {saved.length > 0 && <details className="course-details"><summary>Saved course shortcuts</summary>
           {saved.map((course) => <ListRow key={course.id} title={course.name} label={`Quick start ${course.name}`} onClick={() => quickStart(course)} />)}
         </details>}
-        </div>
+        </div>}
       </form>
     </Dialog>
   );

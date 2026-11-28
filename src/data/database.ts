@@ -2,6 +2,7 @@ import Dexie, { type Table } from "dexie";
 import type {
   AggregateRound,
   Course,
+  CourseHoleNote,
   JournalEntry,
   PracticeRoutine,
   PracticeSession,
@@ -16,6 +17,7 @@ export class PinDatabase extends Dexie {
   rounds!: Table<Round, string>;
   aggregateRounds!: Table<AggregateRound, string>;
   courses!: Table<Course, string>;
+  courseHoleNotes!: Table<CourseHoleNote, string>;
   templates!: Table<StatTemplate, string>;
   routines!: Table<PracticeRoutine, string>;
   practiceSessions!: Table<PracticeSession, string>;
@@ -53,6 +55,7 @@ export class PinDatabase extends Dexie {
         Object.assign(session, snapshotLegacySession(session, routines.get(session.routineId ?? "")));
       });
     });
+    this.version(4).stores({ courseHoleNotes: "&id, courseId" });
   }
 }
 

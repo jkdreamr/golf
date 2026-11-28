@@ -13,6 +13,7 @@ export function Courses({ onRecord }: { onRecord: () => void }) {
   const layout = layouts.find(({ key }) => key === layoutKey) ?? layouts[0];
   return <div className="page-content">
     <div className="page-heading"><h1>Courses</h1></div>
+    <a className="button button--secondary" href="#yardage">Yardage books</a>
     {courses === undefined ? <Skeleton label="Loading courses" /> : courses.length ? <InsetGroup label="Saved courses">
       {courses.map((item) => <div className="pin-row" key={item.id}><span className="pin-row__copy"><strong>{item.name}</strong>
         <small>{[item.location, ...item.tees.map((tee) => tee.name)].filter(Boolean).join(" · ") || "No tees saved"}</small></span></div>)}

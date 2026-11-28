@@ -17,12 +17,14 @@ export function holeOrder(count: number, { layout, start, limit }: Omit<RoundPla
 }
 
 export function readPlan(round: Round): RoundPlan {
+  const layout = round.catalogLayout ?? (round.holeCount === 9 ? "front" : "full");
+  const start = layout === "back" ? 9 : 0;
+  const cursor = holeOrder(round.holes.length, { layout, start }).find((index) =>
+    round.status === "complete" ? round.holes[index].played : !round.holes[index].played);
   const fallback: RoundPlan = {
-    layout: round.holeCount === 9 ? "front" : "full",
-    start: 0,
-    cursor: round.status === "complete"
-      ? Math.max(0, round.holes.findIndex((hole) => hole.played))
-      : Math.max(0, round.holes.findIndex((hole) => !hole.played))
+    layout,
+    start,
+    cursor: cursor ?? start
   };
   try {
     const plan: RoundPlan | null = JSON.parse(localStorage.getItem(planKey(round.id)) ?? "null");

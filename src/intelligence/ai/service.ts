@@ -193,6 +193,28 @@ async function narrative(name: string, lines: EvidenceLine[], maximum = 2, conte
 }
 
 export const ai = {
+  async courseBrief(courseId: string, options: TextOptions = {}): Promise<AiResult<string[]>> {
+    if (await tournamentActive().catch(() => true)) return noResult("tournament");
+    const [notes, rounds] = await Promise.all([db.courseHoleNotes.where("courseId").equals(courseId).sortBy("hole"), listRounds()]);
+    const count = rounds.filter((round) => round.status === "complete" && round.catalogCourseId === courseId).length;
+    const evidence = notes.map(({ hole, text }) => ({ id: String(hole), text: `Hole ${hole}: ${text}` }));
+    if (count) evidence.push({ id: "history", text: `${count} completed ${count === 1 ? "round" : "rounds"} here.` });
+    if (!evidence.length) return noResult("empty");
+    const ids = evidence.map(({ id }) => id);
+    const { value, ...result } = await run({
+      name: "course brief",
+      input: { holesWithNotes: notes.map(({ hole }) => hole), completedRounds: count },
+      fallback: { order: count ? [...ids.filter((id) => id !== "history").slice(0, 1), "history"] : ids.slice(0, 2) },
+      schema: narrativeSchema,
+      privateText: notes.length ? { raw: evidence.filter(({ id }) => id !== "history").map(({ text }) => text).join("\n"), allowCloud: options.allowCloudText === true } : undefined,
+      instruction: "Select up to two evidence IDs for course preparation. Use a hole number as a string for a note. Use history for completed rounds.",
+      accept: (value): value is { order: string[] } => {
+        const order = (value as { order?: unknown } | null)?.order;
+        return Array.isArray(order) && order.length > 0 && order.length <= 2 && new Set(order).size === order.length && order.every((id) => ids.includes(id));
+      }
+    });
+    return { ...result, value: value && value.order.map((id) => evidence.find((line) => line.id === id)!.text) };
+  },
   async roundStory(roundId: string): Promise<AiResult<string>> {
     if (await tournamentActive().catch(() => true)) return noResult("tournament");
     const round = await db.rounds.get(roundId) ?? await db.aggregateRounds.get(roundId);

@@ -49,9 +49,13 @@ export interface AggregateRoundFacts {
   greens?: { hits: number; recorded: number };
 }
 
+export type CatalogLayout = "front" | "back" | "full";
+
 export interface Round {
   id: string;
   courseId: string | null;
+  catalogCourseId?: string;
+  catalogLayout?: CatalogLayout;
   courseName: string;
   teeId: string | null;
   teeName: string;
@@ -191,6 +195,8 @@ export interface Preferences {
 
 export interface RoundStartInput {
   courseName: string;
+  catalogCourseId?: string;
+  catalogLayout?: CatalogLayout;
   entryMode?: RoundEntryMode;
   startedAt?: string;
   location?: string;
@@ -203,6 +209,13 @@ export interface RoundStartInput {
   templateId?: string;
   templateName?: string;
   templateFields?: StatField[];
+}
+
+export interface CourseHoleNote {
+  id: string;
+  courseId: string;
+  hole: number;
+  text: string;
 }
 
 export interface BackupPayload {
@@ -219,5 +232,6 @@ export interface BackupPayload {
     journalEntries: JournalEntry[];
     settings: Setting[];
     preferences: Preferences[];
+    courseHoleNotes?: CourseHoleNote[];
   };
 }

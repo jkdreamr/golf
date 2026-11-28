@@ -35,7 +35,7 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
   let pars = input.pars;
   let yardages = input.yardages;
 
-  if (courseName) {
+  if (courseName && !input.catalogCourseId) {
     const normalizedName = normalizeCourseName(courseName);
     const course = await db.transaction("rw", db.courses, async () => {
       const existing = await db.courses.where("normalizedName").equals(normalizedName).first();
@@ -87,6 +87,7 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
   const round: Round = {
     id: createId(),
     courseId,
+    ...(input.catalogCourseId ? { catalogCourseId: input.catalogCourseId, catalogLayout: input.catalogLayout } : {}),
     courseName,
     teeId,
     teeName,

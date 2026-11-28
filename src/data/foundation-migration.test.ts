@@ -35,7 +35,7 @@ describe("foundation storage migration", () => {
     const next = new PinDatabase(name);
     databases.push(next);
     await next.open();
-    expect(next.verno).toBe(3);
+    expect(next.verno).toBe(4);
     const exported = await createBackup(next);
     expect(exported.data).toEqual({ ...data, practiceSessions: [migratedSession], aggregateRounds: [], preferences: [] });
     await next.routines.update(routine.id, { drills: [] });

@@ -1,12 +1,14 @@
-import type { AggregateRound, BackupPayload, Course, JournalEntry, PracticeRoutine, PracticeSession, Preferences, Round, Setting, StatTemplate } from "../domain/types";
+import type { AggregateRound, BackupPayload, Course, CourseHoleNote, JournalEntry, PracticeRoutine, PracticeSession, Preferences, Round, Setting, StatTemplate } from "../domain/types";
 import { db, type PinDatabase } from "./database";
+import { courseNoteId, maxCourseNote } from "./course-notes";
 import { snapshotLegacySession } from "./schema";
 
 const legacyTables = ["rounds", "courses", "templates", "routines", "practiceSessions", "journalEntries", "settings"] as const;
 const tables = [...legacyTables, "aggregateRounds", "preferences"] as const;
+const backupTables = [...tables, "courseHoleNotes"] as const;
 
 export async function createBackup(database: PinDatabase = db): Promise<BackupPayload> {
-  const [rounds, courses, templates, routines, practiceSessions, journalEntries, settings, aggregateRounds, preferences] = await database.transaction("r", tables.map((table) => database.table(table)), () => Promise.all([
+  const [rounds, courses, templates, routines, practiceSessions, journalEntries, settings, aggregateRounds, preferences, courseHoleNotes] = await database.transaction("r", backupTables.map((table) => database.table(table)), () => Promise.all([
     database.rounds.toArray(),
     database.courses.toArray(),
     database.templates.toArray(),
@@ -15,14 +17,16 @@ export async function createBackup(database: PinDatabase = db): Promise<BackupPa
     database.journalEntries.toArray(),
     database.settings.toArray(),
     database.aggregateRounds.toArray(),
-    database.preferences.toArray()
+    database.preferences.toArray(),
+    database.courseHoleNotes.toArray()
   ]));
 
   return {
     format: "pin-local-backup",
     version: 2,
     exportedAt: new Date().toISOString(),
-    data: { rounds, aggregateRounds, courses, templates, routines, practiceSessions, journalEntries, settings, preferences }
+    data: { rounds, aggregateRounds, courses, templates, routines, practiceSessions, journalEntries, settings, preferences,
+      ...(courseHoleNotes.length ? { courseHoleNotes } : {}) }
   };
 }
 
@@ -62,6 +66,8 @@ const validAggregate = (facts: unknown, limit: number) => isRecord(facts) && cou
 const validRoutine = (row: Record<string, unknown>) => [row.name, row.category, row.description].every(text) && typeof row.isSystem === "boolean"
   && records(row.drills, (drill) => text(drill.id) && text(drill.name) && text(drill.kind) && isRecord(drill.settings));
 const roundHeader = (row: Record<string, unknown>) => [row.courseName, row.teeName, row.templateId, row.templateName, row.notes].every(text) && strings(row.tags)
+  && (row.catalogCourseId === undefined || text(row.catalogCourseId))
+  && (row.catalogLayout === undefined || (text(row.catalogCourseId) && ["front", "back", "full"].includes(String(row.catalogLayout))))
   && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt)) && (row.holeCount === 9 || row.holeCount === 18)
   && ["casual", "competitive", "tournament"].includes(String(row.classification)) && ["in-progress", "complete", "abandoned"].includes(String(row.status))
   && typeof row.tournamentMode === "boolean" && statFields(row.templateFields);
@@ -105,6 +111,13 @@ export function parseBackup(value: unknown): BackupPayload {
   }
 
   const data = value.data;
+  const noteIds = new Set<string>();
+  if (data.courseHoleNotes !== undefined && !records(data.courseHoleNotes, ({ id, courseId, hole, text }) => {
+    if (typeof courseId !== "string" || !courseId || !count(hole) || hole < 1 || hole > 18 || typeof text !== "string"
+      || !text.trim() || text.length > maxCourseNote || id !== courseNoteId(courseId, hole) || noteIds.has(id)) return false;
+    noteIds.add(id);
+    return true;
+  })) throw new Error("The backup is missing valid courseHoleNotes data.");
   const rounds = data.rounds as Round[];
   const aggregateRounds = value.version === 1 ? [] : data.aggregateRounds as AggregateRound[];
   const roundIds = new Set(rounds.map((round) => round.id));
@@ -124,15 +137,16 @@ export function parseBackup(value: unknown): BackupPayload {
       practiceSessions: (data.practiceSessions as PracticeSession[]).map((session) => snapshotLegacySession(session, routineLookup.get(session.routineId ?? ""))),
       journalEntries: data.journalEntries as JournalEntry[],
       settings: data.settings as Setting[],
-      preferences: value.version === 1 ? [] : data.preferences as Preferences[]
+      preferences: value.version === 1 ? [] : data.preferences as Preferences[],
+      ...(data.courseHoleNotes === undefined ? {} : { courseHoleNotes: data.courseHoleNotes as CourseHoleNote[] })
     }
   };
 }
 
 export async function restoreBackup(value: unknown, database: PinDatabase = db): Promise<void> {
   const backup = parseBackup(value);
-  await database.transaction("rw", tables.map((table) => database.table(table)), async () => {
-    for (const table of tables) await database.table(table).clear();
+  await database.transaction("rw", backupTables.map((table) => database.table(table)), async () => {
+    for (const table of backupTables) await database.table(table).clear();
     await Promise.all([
       database.rounds.bulkPut(backup.data.rounds),
       database.aggregateRounds.bulkPut(backup.data.aggregateRounds),
@@ -142,7 +156,8 @@ export async function restoreBackup(value: unknown, database: PinDatabase = db):
       database.practiceSessions.bulkPut(backup.data.practiceSessions),
       database.journalEntries.bulkPut(backup.data.journalEntries),
       database.settings.bulkPut(backup.data.settings),
-      database.preferences.bulkPut(backup.data.preferences)
+      database.preferences.bulkPut(backup.data.preferences),
+      database.courseHoleNotes.bulkPut(backup.data.courseHoleNotes ?? [])
     ]);
   });
 }

@@ -29,7 +29,7 @@ async function seed(page: Page, includeDistances = false) {
   await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
   await page.evaluate(async ({ rounds, totals, entries, sessions }) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("pin-local", 30);
+      const request = indexedDB.open("pin-local");
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });

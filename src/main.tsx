@@ -26,6 +26,7 @@ const DataPage = lazy(() => import("./app/home/settings").then(({ DataPage }) =>
 const PrintableSheet = lazy(() => import("./app/home/settings").then(({ PrintableSheet }) => ({ default: PrintableSheet })));
 const InstallGuide = lazy(() => import("./app/home/settings").then(({ InstallGuide }) => ({ default: InstallGuide })));
 const VizGallery = lazy(() => import("./app/viz/gallery").then(({ VizGallery }) => ({ default: VizGallery })));
+const YardageBook = lazy(() => import("./app/play/yardage-book").then(({ YardageBook }) => ({ default: YardageBook })));
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -140,6 +141,7 @@ function App() {
       {page === "practice" && <PracticePage key={route.sessionId ?? "practice"} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />}
       {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
       {page === "courses" && <Courses onRecord={onStartRound} />}
+      {page === "yardage" && <YardageBook key={route.catalogCourseId} courseId={route.catalogCourseId} />}
       {page === "viz" && <VizGallery onInspect={setInspected} />}
       {page === "demo" && <><div className="page-content demo-workspace">
         <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#home" className="button button--secondary">Start with Your Own Data</a></div>
