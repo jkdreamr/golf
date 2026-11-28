@@ -1,0 +1,577 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { read, utils, write } from "xlsx";
+import { readFile } from "node:fs/promises";
+
+test("records a partial round, keeps zero and false, and shows it in Journal", async ({ page }) => {
+  await page.goto("/#game");
+  await page.getByRole("button", { name: "Record a Round" }).click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Pine Ridge");
+  await page.getByRole("button", { name: "9", exact: true }).click();
+  await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
+  await page.getByRole("combobox", { name: /Entry/ }).selectOption("table");
+  await button(page, "Start Round").click();
+  await page.getByRole("spinbutton", { name: "Hole 1 score", exact: true }).fill("4");
+  await page.getByRole("spinbutton", { name: "Hole 1 putts", exact: true }).fill("0");
+  await page.getByRole("combobox", { name: "Hole 1 GIR", exact: true }).selectOption("false");
+  await button(page, "Close dialog").click();
+  await page.reload();
+  const resume = button(page, "Resume Round: Pine Ridge");
+  await resume.click();
+  await expect(page.getByRole("dialog", { name: "Spreadsheet" })).toBeVisible();
+  await button(page, "Hole by hole").click();
+  await button(page, "Close round").click();
+  await page.reload();
+  await resume.click();
+  await expect(page.getByRole("dialog", { name: "Record round" })).toBeVisible();
+  await button(page, "More").click();
+  await button(page, "Spreadsheet").click();
+  await page.getByRole("button", { name: "Finish round", exact: true }).click();
+  await button(page, "Done").click();
+  await expect(button(page, /Pine Ridge.*Last round/)).toBeVisible();
+  await page.reload();
+  await page.getByRole("link", { name: "Journal", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search History" }).fill("pine");
+  await button(page, /Pine Ridge/).click();
+  await button(page, "Edit holes").click();
+  await button(page, "Spreadsheet").click();
+  await expect(page.getByRole("spinbutton", { name: "Hole 1 putts", exact: true })).toHaveValue("0");
+  await expect(page.getByRole("combobox", { name: "Hole 1 GIR", exact: true })).toHaveValue("false");
+  await expect(page.getByRole("spinbutton", { name: "Hole 2 score", exact: true })).toHaveValue("");
+  await button(page, "Close dialog").click();
+  await expect(page.getByRole("heading", { name: "Pine Ridge" })).toBeVisible();
+  await button(page, "Record").click();
+  await page.getByRole("link", { name: "Journal entry", exact: true }).click();
+  const note = page.getByRole("dialog", { name: "New journal entry" });
+  await expect(note).toBeVisible();
+  await note.getByRole("textbox", { name: "Title", exact: true }).fill("Round reflection");
+  await note.getByRole("button", { name: "Save Entry" }).click();
+  await expect(note).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Search History" }).fill("");
+  await expect(button(page, /Round reflection/)).toBeVisible();
+});
+
+test("opens offline after precaching and keeps demo data out of Journal", async ({ page, context }) => {
+  await page.goto("/");
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state), { timeout: 10_000 }).toBe("activated");
+  await context.setOffline(true);
+  const response = await page.reload();
+  expect(response?.fromServiceWorker()).toBe(true);
+  await page.goto("/#demo");
+  await expect(page.getByRole("heading", { name: "Game Trends" })).toBeVisible();
+  await page.getByRole("button", { name: /^Fairways / }).click();
+  await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
+  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuenow", "39");
+  await page.getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
+  await context.setOffline(false);
+});
+
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
+
+test("keeps unfinished tournament results private outside the recorder", async ({ page }) => {
+  await page.goto("/#game");
+  await button(page, "Record a Round").click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Tournament Course");
+  await page.getByRole("combobox", { name: "Classify As" }).selectOption("tournament");
+  await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
+  await button(page, "Start Round").click();
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("3");
+  await expect(page.getByText("Saved on this Device", { exact: true })).toBeAttached();
+  await button(page, "Close round").click();
+  await expect(page.getByText("In progress", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(page.getByText(/In progress/)).toBeVisible();
+  await expect(page.locator(".journal-score")).toHaveCount(0);
+});
+
+test("spreadsheet keeps distraction-free tournament controls hidden after switching and resuming", async ({ page }) => {
+  await page.goto("/#game");
+  await button(page, "Record a Round").click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Distraction-Free Links");
+  await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
+  await page.getByRole("checkbox", { name: /Distraction-free tournament mode/ }).check();
+  await button(page, "Start Round").click();
+  await button(page, "More").click();
+  await button(page, "Spreadsheet").click();
+
+  const spreadsheet = page.getByRole("dialog", { name: "Spreadsheet" });
+  const score = spreadsheet.getByRole("spinbutton", { name: "Hole 1 score" });
+  const putts = spreadsheet.getByRole("spinbutton", { name: "Hole 1 putts" });
+  const extraColumns = spreadsheet.getByRole("columnheader", { name: /^(GIR|Fairway|Penalties)$/ });
+  const extraControls = spreadsheet.getByLabel(/^Hole \d+ (GIR|fairway|penalties)$/);
+  for (const session of ["switched", "resumed"]) {
+    await expect(score).toBeVisible();
+    await expect(putts).toBeVisible();
+    await expect(extraColumns).toHaveCount(0, { timeout: 1000 });
+    await expect(extraControls).toHaveCount(0);
+    if (session === "switched") {
+      await score.fill("4");
+      await putts.fill("2");
+      await spreadsheet.getByRole("button", { name: "Close dialog" }).click();
+      await page.reload();
+      await button(page, "Resume Round: Distraction-Free Links").click();
+    }
+  }
+  await expect(score).toHaveValue("4");
+  await expect(putts).toHaveValue("2");
+  await spreadsheet.getByRole("button", { name: "Finish round" }).click();
+  await button(page, "Done").click();
+  await button(page, /Distraction-Free Links.*Last round/).click();
+  await button(page, "Edit holes").click();
+  await button(page, "Spreadsheet").click();
+  await expect(extraColumns).toHaveCount(3);
+  await expect(spreadsheet.getByRole("combobox", { name: "Hole 1 fairway", exact: true })).toBeEnabled();
+});
+
+test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile, browserName, colorScheme }) => {
+  await page.goto("/");
+  const positive = colorScheme === "dark" ? "rgb(111, 197, 157)" : "rgb(17, 100, 66)";
+  const negative = colorScheme === "dark" ? "rgb(240, 139, 132)" : "rgb(189, 63, 63)";
+  const preview = page.getByRole("region", { name: "Interactive Game preview" });
+  await expect(preview.locator(".chart-line")).toHaveCSS("stroke", positive);
+  const instrument = page.getByRole("region", { name: "Interactive Record preview" });
+  await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
+  await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 3");
+  await instrument.getByRole("button", { name: "Increase strokes" }).click();
+  await instrument.getByRole("button", { name: "Next hole" }).click();
+  await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
+  await page.getByRole("link", { name: "Try the demo" }).click();
+  await expect(page.getByText(/^(To par|Strokes) per 18 · 40 rounds$/)).toBeVisible();
+  const chart = page.getByRole("slider", { name: "Select Round on Chart" });
+  const svg = chart.locator("svg");
+  await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){39}$/);
+  const path = (await svg.locator(".chart-line").getAttribute("d"))!;
+  const stops = path.slice(1).split("C").map((segment) => Number(segment.split(" ").at(-1)!.split(",")[0]));
+  expect((stops[1] - stops[0]) / (stops[2] - stops[1])).toBeCloseTo(17 / 16, 6);
+  for (const [range, stroke] of [["5R", positive], ["20R", negative], ["1Y", positive], ["All", positive]]) {
+    await button(page, range).click();
+    await expect(svg.locator(".chart-line")).toHaveCSS("stroke", stroke);
+  }
+  await expect(button(page, /Hole 4, Score/)).toHaveClass(/scorecard__cell--eagle/);
+  await button(page, /Hole 3, Score/).click();
+  await expect(page.locator(".instrument-footer")).toContainText("Hole 3");
+  await button(page, /Hole 3, Score/).press("ArrowRight");
+  await expect(page.locator(".instrument-footer")).toContainText("Hole 4");
+  await button(page, "Back 9").click();
+  await expect(page.locator(".instrument-footer")).toContainText("Hole 10");
+  await button(page, "Putts").click();
+  await expect(button(page, /Hole 10, Putts/)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("combobox", { name: "Chart Metric", exact: true })).toHaveCount(0);
+  await button(page, "More metrics").click();
+  await button(page, "Putts / hole").click();
+  await expect(page.getByRole("heading", { name: "Putts / hole", exact: true })).toBeVisible();
+  await expect(button(page, /^Putts /)).toHaveAttribute("aria-pressed", "true");
+  await button(page, "More metrics").click();
+  await button(page, "Penalties / hole").click();
+  await expect(page.getByRole("heading", { name: "Penalties / hole", exact: true })).toBeVisible();
+  await button(page, /^Fairways /).click();
+  await expect(button(page, /^Fairways /)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Fairways hit", exact: true })).toBeVisible();
+  await button(page, "5R").click();
+  const idleStroke = await svg.locator(".chart-line").evaluate((line) => getComputedStyle(line).stroke);
+  await chart.press("End");
+  await expect(chart).toHaveAttribute("aria-valuenow", "4");
+  await chart.press("ArrowLeft");
+  await expect(chart).toHaveAttribute("aria-valuenow", "3");
+  await svg.scrollIntoViewIfNeeded();
+  await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){4}$/);
+  await expect(svg.locator(".chart-line")).toHaveCSS("stroke-linejoin", "round");
+  await expect(svg.locator(".chart-line")).toHaveCSS("stroke-width", "2px");
+  await expect(svg.locator(".chart-baseline")).toHaveCSS("stroke-dasharray", "1px, 5px");
+  await expect(svg.locator(".chart-average")).toHaveCount(0);
+  await chart.press("Home");
+  await chart.press("ArrowRight");
+  const point = svg.locator("circle");
+  const bounds = (await point.boundingBox())!;
+  await chart.press("End");
+  const x = bounds.x + bounds.width / 2 + 6;
+  const y = bounds.y + bounds.height / 2;
+  const touch = isMobile && browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+  if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+  }
+  await expect(chart).toHaveAttribute("aria-valuenow", "1");
+  await expect(svg.locator(".chart-line")).toHaveAttribute("mask", /^url/);
+  await expect(svg.locator(".chart-line")).toHaveCSS("stroke", idleStroke);
+  await expect.poll(async () => (await point.boundingBox())!.x).toBeGreaterThan(bounds.x + 2);
+  await expect(page.locator(".chart__reading")).toContainText("Single Round:");
+  if (touch) {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await touch.detach();
+  } else await page.mouse.up();
+  await expect(chart).toHaveAttribute("aria-valuenow", "4");
+  if (isMobile && browserName === "webkit") {
+    await page.touchscreen.tap(x, y);
+    await expect(chart).toHaveAttribute("aria-valuenow", "4");
+  }
+  await button(page, "More metrics").click();
+  await page.getByRole("checkbox", { name: "Moving average" }).check();
+  await page.getByRole("dialog", { name: "More metrics" }).getByRole("button", { name: "Close dialog" }).click();
+  await expect(svg.locator(".chart-average")).toBeVisible();
+  await page.getByRole("link", { name: "Journal" }).click();
+  await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
+});
+
+test("Game compares equivalent scoring windows and keeps tile values on one line", async ({ page, colorScheme }) => {
+  const rows = Array.from({ length: 10 }, (_, i) => `Course ${i + 1},2025-01-${10 + i},Blue,9,1,4,${i < 5 ? 5 : 4},2,hit`);
+  await page.goto("/#data");
+  await button(page, "Import").click();
+  await page.getByLabel("CSV or XLSX File").setInputFiles({
+    name: "rounds.csv", mimeType: "text/csv",
+    buffer: Buffer.from(["Course,Date,Tee,Holes,Hole,Par,Score,Putts,Fairway", ...rows].join("\n"))
+  });
+  await button(page, "Import Rounds").click();
+  await expect(page.getByText("Imported 10 rounds; skipped 0 duplicates.")).toBeVisible();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
+  await expect(page.getByText("To par per 18 · 10 rounds")).toBeVisible();
+  await expect(page.getByText("Last 5: −18.0 vs previous 5")).toBeVisible();
+  await button(page, "5R").click();
+  await expect(page.getByText("To par per 18 · 5 rounds")).toBeVisible();
+  await expect(page.getByText("−18.0 vs previous 5", { exact: true })).toHaveAttribute("data-direction", "better");
+  await expect(page.locator(".chart-line")).toHaveCSS("stroke", colorScheme === "dark" ? "rgb(176, 177, 183)" : "rgb(97, 99, 106)");
+  await expect(page.locator(".performance-chart")).toHaveCSS("height", page.viewportSize()!.width <= 720 ? "220px" : "320px");
+  const values = page.locator(".performance-summary .metric-summary strong");
+  await expect(values).toHaveCount(4);
+  for (const value of await values.all()) {
+    await expect(value).toHaveCSS("white-space", "nowrap");
+    expect(await value.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+  await button(page, "20R").click();
+  await expect(page.locator(".pin-delta")).toHaveCount(0);
+});
+
+test("keeps Game filters when returning from a source scorecard", async ({ page }) => {
+  await page.goto("/#data");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.getByLabel("CSV or XLSX File").setInputFiles({
+    name: "rounds.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Course,Date,Tee,Holes,Hole,Par,Score,Putts\nFilter Links,2025-01-10,Blue,9,1,4,5,2")
+  });
+  await page.getByRole("button", { name: "Import Rounds" }).click();
+  await expect(page.getByText("Imported 1 rounds; skipped 0 duplicates.")).toBeVisible();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
+  const metric = page.getByRole("button", { name: /^Putts/ });
+  const range = page.getByRole("button", { name: "5R", exact: true });
+  await metric.click();
+  await range.click();
+  if (page.viewportSize()!.width >= 1120) {
+    await page.getByRole("slider", { name: "Select Round on Chart" }).press("Home");
+    await page.getByRole("link", { name: "Open scorecard" }).click();
+  } else {
+    await page.getByRole("button", { name: /Filter Links/ }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Filter Links", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(metric).toHaveAttribute("aria-pressed", "true");
+  await expect(range).toHaveAttribute("aria-pressed", "true");
+});
+
+async function finishEarly(page: Page) {
+  if (!(await button(page, "Finish round").isVisible())) await button(page, "More").click();
+  await button(page, "Finish round").click();
+  await button(page, "Done").click();
+}
+
+async function startRound(page: Page, course: string, template?: string) {
+  await page.goto("/#game");
+  await button(page, "Record").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Record a Round", exact: true }).click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill(course);
+  await button(page, "9").click();
+  if (template) await page.getByRole("combobox", { name: "Stat Sheet" }).selectOption({ label: template });
+  await button(page, "Start Round").click();
+  await expect(page.getByRole("heading", { name: course, exact: true }).first()).toBeVisible();
+}
+
+test("live nine holes survive undo, autosave, reload, and finish", async ({ page, isMobile }) => {
+  await startRound(page, "Juniper Live");
+  const score = page.getByRole("spinbutton", { name: "Strokes on this Hole" });
+  const progress = page.getByRole("button", { name: "Go to hole 1, recorded", exact: true });
+  const modal = page.getByRole("dialog", { name: "Record round" });
+  expect(await modal.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
+  const steppers = [button(page, "Decrease strokes"), score, button(page, "Increase strokes")];
+  if (isMobile) for (const control of steppers) {
+    const bounds = (await control.boundingBox())!;
+    expect(bounds.width).toBeGreaterThanOrEqual(56);
+    expect(bounds.height).toBeGreaterThanOrEqual(64);
+  }
+  await expect(button(page, "Set 2 putts")).toHaveCSS("min-height", "64px");
+  const holeBody = page.locator(".pin-fullscreen--record .pin-hole-body");
+  await expect(holeBody).toHaveCSS("row-gap", "22px");
+  const groups = await holeBody.locator(":scope > div").evaluateAll((children) => children.map((child) => {
+    const { top, bottom } = child.getBoundingClientRect();
+    return { top, bottom };
+  }));
+  for (let i = 1; i < groups.length; i++) expect(groups[i].top - groups[i - 1].bottom).toBeCloseTo(22);
+  for (let hole = 1; hole <= 9; hole += 1) {
+    await score.fill(String(hole === 9 ? 5 : 4));
+    if (hole === 1) {
+      await button(page, "Set 2 putts").click();
+      await expect(button(page, "Set 2 putts")).toHaveAttribute("aria-pressed", "true");
+      await button(page, "Increase strokes").click();
+      await expect(score).toHaveValue("5");
+      await button(page, "Decrease strokes").click();
+      await expect(score).toHaveValue("4");
+    }
+    if (hole < 9) await page.getByRole("button", { name: "Next hole", exact: true }).last().click();
+  }
+  await button(page, "More").click();
+  await button(page, "Undo Last Change").click();
+  await expect(score).toHaveValue("");
+  await score.fill("4");
+  await expect(progress).toBeVisible();
+  await expect(page.getByText("Saved on this Device", { exact: true })).toBeAttached();
+  await page.reload();
+  await expect(modal).toBeVisible();
+  await button(page, "Close round").click();
+  await button(page, /Resume Round: Juniper Live/).click();
+  await button(page, /Go to hole 9, recorded/i).click();
+  await expect(score).toHaveValue("4");
+  await button(page, "Finish round").click();
+  await button(page, "Done").click();
+  await expect(button(page, /Juniper Live.*Last round/)).toBeVisible();
+  await page.getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(page.getByText("9 holes · casual")).toBeVisible();
+  await button(page, /Juniper Live/).click();
+  await expect(button(page, /Hole 1, Score: 4/)).toBeVisible();
+});
+
+test("round completion distinguishes an albatross from an eagle", async ({ page }) => {
+  await page.goto("/#game");
+  await button(page, "Record a Round").click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Albatross Links");
+  await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("5");
+  await page.getByRole("spinbutton", { name: "Hole 2 par", exact: true }).fill("4");
+  await button(page, "Start Round").click();
+  const strokes = page.getByRole("spinbutton", { name: "Strokes on this Hole" });
+  await strokes.fill("2");
+  await button(page, "Next hole").click();
+  await strokes.fill("2");
+  await button(page, "More").click();
+  await button(page, "Finish round").click();
+  const completion = page.getByRole("dialog", { name: "Round complete" });
+  await expect(completion.getByText("1 albatross", { exact: true })).toBeVisible();
+  await expect(completion.getByText("1 eagle", { exact: true })).toBeVisible();
+  await expect(completion.getByRole("button", { name: "Hole 1, Score: 2" })).toHaveClass(/scorecard__cell--eagle/);
+});
+
+test("short landscape Record scrolls its controls without covering Next hole", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await startRound(page, "Landscape Links");
+  const main = page.locator(".pin-instrument__main");
+  const next = button(page, "Next hole");
+  const footerTop = (await next.boundingBox())!.y;
+  expect(await main.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const gir = page.getByRole("group", { name: "Green in Regulation" });
+  await gir.scrollIntoViewIfNeeded();
+  const bounds = (await gir.boundingBox())!;
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(footerTop);
+  expect((await next.boundingBox())!.y).toBe(footerTop);
+  await next.click();
+  await expect(page.locator(".pin-hole-label")).toContainText("Hole 2");
+});
+
+test("adding a tee starts with a blank course card", async ({ page }) => {
+  await page.goto("/#game");
+  await button(page, "Record a Round").click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Saved Course");
+  await page.getByRole("textbox", { name: /Tees/ }).fill("Blue");
+  await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
+  await page.getByRole("spinbutton", { name: "Hole 1 yardage", exact: true }).fill("380");
+  await button(page, "Start Round").click();
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await finishEarly(page);
+  await button(page, "Record").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Record a Round", exact: true }).click();
+  await page.getByRole("combobox", { name: "Use a Saved Course" }).selectOption({ label: "Saved Course" });
+  const par = page.getByRole("spinbutton", { name: "Hole 1 par", exact: true });
+  const yardage = page.getByRole("spinbutton", { name: "Hole 1 yardage", exact: true });
+  await expect(par).toHaveValue("4");
+  await expect(yardage).toHaveValue("380");
+  await page.getByRole("combobox", { name: /Tees/ }).selectOption({ label: "Add a tee" });
+  await expect(par).toBeEmpty();
+  await expect(yardage).toBeEmpty();
+  await page.getByRole("combobox", { name: /Tees/ }).selectOption({ label: "Blue" });
+  await expect(par).toHaveValue("4");
+  await expect(yardage).toHaveValue("380");
+  await par.clear();
+  await yardage.clear();
+  await button(page, "Start Round").click();
+  await expect(page.locator(".pin-hole-label")).toHaveText("Hole 1");
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await finishEarly(page);
+  await button(page, "Record").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Record a Round", exact: true }).click();
+  await page.getByRole("combobox", { name: "Use a Saved Course" }).selectOption({ label: "Saved Course" });
+  await expect(par).toBeEmpty();
+  await expect(yardage).toBeEmpty();
+});
+
+const drills = [
+  ["Putting ladder", "Made"],
+  ["Lag putting", "Inside 3 ft"],
+  ["Up & down challenge", "Made"],
+  ["Wedge distance matrix", "Save Carry", /Measured Carry/],
+  ["Random approach challenge", "Made"],
+  ["Club gapping", "Save Measurement", /Carry.*yd/]
+] as const;
+
+test("all six practice drills record and undo a result", async ({ page }) => {
+  await page.goto("/#practice");
+  await expect(page.getByText("Practice instrument", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Six ways to work", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".routine-row__mark, .routine-row__content .eyebrow")).toHaveCount(0);
+  for (const [routine, action, input] of drills) {
+    await button(page, new RegExp("^" + routine)).click();
+    const dialog = page.getByRole("dialog", { name: routine });
+    expect(await dialog.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
+    if (routine === "Lag putting") {
+      await expect(dialog.getByText("Target: 3 ft from the cup")).toBeVisible();
+      await expect(button(page, "Outside")).toBeVisible();
+    }
+    if (input) await page.getByRole("spinbutton", { name: input }).fill("70");
+    await button(page, action).click();
+    await expect(page.locator(".pin-attempt-dots [data-result]")).toHaveCount(1);
+    await button(page, "Undo").click();
+    await expect(page.locator(".pin-attempt-dots [data-result]")).toHaveCount(0);
+    await expect(button(page, "Undo")).toBeDisabled();
+    await button(page, "Finish Session").click();
+    await button(page, "Done").click();
+  }
+});
+
+test("can undo the attempt that automatically completes a drill", async ({ page }) => {
+  await page.goto("/#practice");
+  await button(page, /^Up & down challenge/).click();
+  const made = button(page, "Made");
+  for (let i = 0; i < 10; i++) await made.click();
+  await expect(page.getByRole("dialog", { name: "Practice complete" })).toBeVisible();
+  await button(page, "Undo last attempt").click();
+  await expect(page.getByRole("status").filter({ hasText: "9 attempts" })).toHaveCount(1);
+  await button(page, "Missed").click();
+  await expect(page.getByText("90%", { exact: true })).toBeVisible();
+  await button(page, "Done").click();
+});
+
+test("template changes do not rename historical statistics", async ({ page }) => {
+  await page.goto("/#data");
+  await button(page, "Templates").click();
+  await button(page, "New Template").click();
+  await page.getByLabel("Template Name").fill("Trackable");
+  await page.getByLabel("Label", { exact: true }).fill("Original Field");
+  await button(page, "Save Template").click();
+  await startRound(page, "Historical Course", "Trackable");
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await button(page, "More").click();
+  await expect(page.getByLabel("Original Field", { exact: true })).toBeVisible();
+  await page.getByLabel("Original Field", { exact: true }).fill("7");
+  await finishEarly(page);
+  await button(page, "More metrics").click();
+  await button(page, "Original Field").click();
+  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuetext", /: 7\.00$/);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await button(page, "Templates").click();
+  await page.locator(".journal-row").filter({ hasText: "Trackable" }).getByRole("button", { name: "Edit Template" }).click();
+  await page.getByLabel("Label", { exact: true }).fill("Renamed Field");
+  await button(page, "Save Template").click();
+  await expect(page.getByRole("dialog", { name: "Stat template" })).not.toBeVisible();
+  await page.getByRole("dialog", { name: "Templates", exact: true }).getByRole("button", { name: "Close dialog" }).click();
+  await page.getByRole("link", { name: "Journal", exact: true }).click();
+  await button(page, /Historical Course/).click();
+  await button(page, "Edit holes").click();
+  await button(page, "Hole by hole").click();
+  await button(page, "Go to hole 1, recorded").click();
+  await button(page, "More").click();
+  await expect(page.getByLabel("Original Field", { exact: true })).toHaveValue("7");
+  await expect(page.getByLabel("Renamed Field", { exact: true })).toHaveCount(0);
+});
+
+test("changing a template unit keeps old and new trends separate", async ({ page }) => {
+  await page.goto("/#data");
+  await button(page, "Templates").click();
+  await button(page, "New Template").click();
+  await page.getByLabel("Template Name").fill("Distances");
+  await page.getByLabel("Label", { exact: true }).fill("Carry");
+  await page.getByLabel("Unit (optional)").fill("yd");
+  await button(page, "Save Template").click();
+  await startRound(page, "Yard Round", "Distances");
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await button(page, "More").click();
+  await page.getByRole("spinbutton", { name: /Carry/ }).fill("100");
+  await finishEarly(page);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await button(page, "Templates").click();
+  await page.locator(".journal-row").filter({ hasText: "Distances" }).getByRole("button", { name: "Edit Template" }).click();
+  await page.getByLabel("Unit (optional)").fill("m");
+  await button(page, "Save Template").click();
+  await startRound(page, "Metric Round", "Distances");
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await button(page, "More").click();
+  await page.getByRole("spinbutton", { name: /Carry/ }).fill("91");
+  await finishEarly(page);
+  await button(page, "More metrics").click();
+  await expect(button(page, /^Carry/)).toHaveCount(2);
+  for (const [unit, value] of [["yd", "100"], ["m", "91"]]) {
+    if (unit === "m") await button(page, "More metrics").click();
+    await button(page, `Carry (${unit})`).click();
+    const chart = page.getByRole("slider", { name: "Select Round on Chart" });
+    await expect(chart).toHaveAttribute("aria-valuemax", "0");
+    await expect(chart).toHaveAttribute("aria-valuetext", new RegExp(`: ${value}\\.00$`));
+  }
+});
+
+test("XLSX import previews mappings, preserves zero and false, deduplicates, and exports", async ({ page }) => {
+  const book = utils.book_new();
+  utils.book_append_sheet(book, utils.aoa_to_sheet([
+    ["Venue", "Date", "Tee", "Holes", "Hole", "Par", "Score", "Putts", "GIR", "Penalties", "Custom Note"],
+    ["Workbook Course", "2025-01-15", "Blue", 9, 1, 4, 4, 0, false, 0, "A custom value"]
+  ]), "Rounds");
+  const workbook = { name: "rounds.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: write(book, { type: "buffer", bookType: "xlsx" }) as Buffer };
+  await page.goto("/#data");
+  for (const message of ["Imported 1 rounds; skipped 0 duplicates.", "Imported 0 rounds; skipped 1 duplicates."]) {
+    await button(page, "Import").click();
+    await page.getByLabel("CSV or XLSX File").setInputFiles(workbook);
+    await page.getByRole("combobox", { name: "Course", exact: true }).selectOption({ label: "Venue" });
+    await expect(page.getByText(/Workbook Course.*1 holes/)).toBeVisible();
+    await button(page, "Import Rounds").click();
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+  }
+  await button(page, "Export").click();
+  for (const format of ["XLSX", "CSV"]) {
+    const [download] = await Promise.all([page.waitForEvent("download"), button(page, format).click()]);
+    const filename = await download.path();
+    expect(filename).not.toBeNull();
+    const result = read(await readFile(filename!), { raw: format === "CSV" });
+    const [record] = utils.sheet_to_json<Record<string, unknown>>(result.Sheets[result.SheetNames[0]]);
+    expect(record).toMatchObject({ Course: "Workbook Course", "Custom Note": "A custom value" });
+    expect(String(record.Putts)).toBe("0");
+    expect(String(record.Penalties)).toBe("0");
+    expect(String(record.GIR).toLowerCase()).toBe("false");
+  }
+  await button(page, "Close dialog").click();
+  await button(page, "Print stat sheet").click();
+  const [pdf] = await Promise.all([page.waitForEvent("download"), button(page, "Download PDF").click()]);
+  expect((await readFile((await pdf.path())!)).subarray(0, 4).toString()).toBe("%PDF");
+});
+
+test("main screens have no WCAG A/AA axe violations or page overflow", async ({ page }) => {
+  await startRound(page, "Accessibility Course");
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await finishEarly(page);
+  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Home"], ["", "Your golf journal."]]) {
+    await page.goto(route ? "/#" + route : "/");
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await expect(page.locator("main select, main details, main textarea")).toHaveCount(0);
+    const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect.soft(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })), route).toEqual([]);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), route).toBe(true);
+    const tiny = await page.locator("main").evaluate((main) => [...main.querySelectorAll<HTMLElement>("*")].flatMap((element) => {
+      if (!element.getClientRects().length || element.closest(".sr-only, [aria-hidden=true]") || ![...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) return [];
+      return parseFloat(getComputedStyle(element).fontSize) < 11 ? [(element.textContent ?? "").trim()] : [];
+    }));
+    expect.soft(tiny, `${route}: visible text under 11px`).toEqual([]);
+  }
+});

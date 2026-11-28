@@ -1,0 +1,83 @@
+import { expect, test } from "@playwright/test";
+
+test("resumes the active session with the latest update, not the latest start", async ({ page }, info) => {
+  test.skip(Boolean(info.project.metadata.standalone), "Requires the browser workspace without onboarding");
+  await page.goto("/#game");
+  for (const course of ["Older Links", "Newer Links"]) {
+    await page.getByRole("button", { name: "Record a Round", exact: true }).click();
+    await page.getByRole("textbox", { name: "Course Name" }).fill(course);
+    await page.getByRole("button", { name: "Start Round" }).click();
+    await page.getByRole("button", { name: "Close round" }).click();
+  }
+  const resume = page.getByRole("link", { name: "Resume active round" });
+  await expect(resume).toHaveText(/Newer Links/);
+  await page.getByRole("button", { name: "Resume Round: Older Links" }).click();
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("5");
+  await page.getByRole("button", { name: "Close round" }).click();
+  await expect(resume).toHaveText(/Older Links/);
+});
+
+test("opens the app, moves through history and inspects a source round", async ({ page }, info) => {
+  test.skip(Boolean(info.project.metadata.standalone), "Standalone launch has its own workflow");
+  await page.goto("/#home");
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Search Pin" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("r");
+  const picker = page.getByRole("dialog", { name: "What are you recording?" });
+  await expect(picker).toBeVisible();
+  const grip = picker.locator(".sheet-handle");
+  await grip.hover();
+  const handle = (await grip.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 + 114, { steps: 4 });
+  await page.mouse.up();
+  await expect(picker).toHaveCount(0);
+  await page.keyboard.press("j");
+  await expect(page.getByRole("heading", { name: "Journal", exact: true })).toBeVisible();
+  if ((page.viewportSize()?.width ?? 0) >= 1120) {
+    await page.goto("/#demo");
+    const chart = page.getByRole("slider", { name: "Select Round on Chart" });
+    await chart.press("Home");
+    const inspector = page.getByRole("complementary", { name: "Source record inspector" });
+    await expect(inspector.getByRole("link", { name: "Open scorecard" })).toBeInViewport();
+    await inspector.getByRole("link", { name: "Open scorecard" }).click();
+    await expect(page).toHaveURL(/#demo\?round=/);
+  }
+});
+
+test("standalone first launch onboards once and recovers a round from storage", async ({ page, context }, info) => {
+  test.skip(!info.project.metadata.standalone, "Standalone device project only");
+  await context.addInitScript(() => {
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query) => query === "(display-mode: standalone)" ? new Proxy(original(query), {
+      get(target, key) { if (key === "matches") return true; const value = Reflect.get(target, key, target); return typeof value === "function" ? value.bind(target) : value; }
+    }) : original(query);
+  });
+  await page.goto("/");
+  await expect(page.getByRole("dialog", { name: "Welcome to Pin" })).toBeVisible();
+  await page.getByRole("button", { name: "Get started" }).click();
+  await page.getByRole("button", { name: "Record a round", exact: true }).click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Standalone Hills");
+  await page.getByRole("button", { name: "Start Round" }).click();
+  const strokes = page.getByRole("spinbutton", { name: "Strokes on this Hole" });
+  await strokes.fill("5");
+  await expect(page.getByText("Saved on this Device", { exact: true })).toBeAttached();
+  await page.close();
+  const reopened = await context.newPage();
+  await reopened.goto("/");
+  await expect(reopened.getByRole("dialog", { name: "Welcome to Pin" })).toHaveCount(0);
+  await expect(reopened.getByRole("link", { name: "Resume active round" })).toBeInViewport();
+  await reopened.getByRole("link", { name: "Resume active round" }).click();
+  const recorder = reopened.getByRole("dialog", { name: "Record round" });
+  await expect(recorder).toBeVisible();
+  await recorder.getByRole("button", { name: /^Go to hole 1,/ }).click();
+  await expect(recorder.getByRole("spinbutton", { name: "Strokes on this Hole" })).toHaveValue("5");
+});
