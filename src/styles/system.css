@@ -592,7 +592,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .pin-game .metric-summary strong { white-space: nowrap; font-size: clamp(1.6rem, 3vw, 2.25rem); font-variant-numeric: tabular-nums; }
 .pin-game .metric-summary[aria-pressed="true"] { color: var(--accent-strong); background: var(--accent-soft); }
 .pin-chart-empty { display: grid; gap: 8px; min-height: 220px; align-content: center; }
-.pin-search { display: flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: var(--radius-md); background: var(--inset-surface); color: var(--ink-secondary); }
+.pin-search { display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid var(--secondary-label); border-radius: var(--radius-md); background: var(--tertiary-system-fill); color: var(--ink-secondary); }
 .pin-search input { width: 100%; background: transparent; border: 0; min-height: 44px; padding: 0; }
 .pin-search input::placeholder { color: var(--ink-secondary); opacity: 1; }
 .pin-journal-filters { margin-bottom: 22px; }

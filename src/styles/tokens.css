@@ -7,6 +7,7 @@
   --label: light-dark(#000, #fff);
   --secondary-label: light-dark(rgb(60 60 67 / 60%), rgb(235 235 245 / 60%));
   --tertiary-label: light-dark(rgb(60 60 67 / 30%), rgb(235 235 245 / 30%));
+  --tertiary-system-fill: light-dark(rgb(118 118 128 / 12%), rgb(118 118 128 / 24%));
   --separator: light-dark(rgb(60 60 67 / 29%), rgb(84 84 88 / 60%));
   --system-background: light-dark(#fff, #000);
   --system-grouped-background: light-dark(#f2f2f7, #000);

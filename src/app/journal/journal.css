@@ -20,7 +20,7 @@
 .journal-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .journal-heading .button { min-height: 44px; }
 .journal-workspace .pin-journal-filters { grid-template-columns: minmax(0,1fr) auto; gap: var(--space-2); }
-.journal-workspace .pin-search, .journal-entries { background: var(--surface-muted); }
+.journal-entries { background: var(--surface-muted); }
 .journal-workspace :is(.pin-search input, .journal-kind, .field input, .field select, .field textarea) { font-size: 1rem; min-height: 44px; }
 .journal-month h2, .journal-bests h2 { font-size: 1.25rem; letter-spacing: -.025em; margin: 0; text-wrap: balance; }
 .journal-workspace .journal-month > h2 { padding-block: 0; border: 0; font-size: .8125rem; }
