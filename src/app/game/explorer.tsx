@@ -230,10 +230,6 @@ export function PerformanceExplorer({
         </div>
         {chartPoints.length > 1 && <div className="game-chart-dates"><time dateTime={chartPoints[0].round.startedAt}>{formatDate(chartPoints[0].round.startedAt, dates)}</time><time dateTime={chartPoints.at(-1)!.round.startedAt}>{formatDate(chartPoints.at(-1)!.round.startedAt, dates)}</time></div>}
         <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5 rounds"], ["20r", "20 rounds"], ["1y", "1 year"], ["all", "All"]] as const).map(([id, label]) => <button type="button" aria-pressed={range === id} key={id} onClick={() => { onFiltersChange({ ...filters, range: id }); resetSelection(); }}>{label}</button>)}</div>
-        {canSmooth && <div className="game-trend-mode" role="group" aria-label="Trend line">
-          <button type="button" className="segment" aria-pressed={useSmoothedTrend} onClick={() => setUseSmoothedTrend(true)}>5-round trend</button>
-          <button type="button" className="segment" aria-pressed={!useSmoothedTrend} onClick={() => setUseSmoothedTrend(false)}>Raw rounds</button>
-        </div>}
         <div className="game-coverage"><span>{coverage ? `${"hits" in coverage ? `${coverage.hits} / ${coverage.recorded} successes · ` : ""}${coverage.recorded} / ${coverage.eligible} ${metric === "fir" ? "known opportunities" : "eligible holes"} recorded` : `${point?.recorded ?? chartPoints.reduce((sum, item) => sum + item.recorded, 0)} values recorded`}</span></div>
         {goal !== null && <small className="game-coverage">Target · {unit === "percent" ? formatPercent(goal) : formatNumber(goal * scale, 2)}{metric === "scoring" ? " strokes per 18" : ""}</small>}
         {source && <div className="game-coverage game-source-actions">
@@ -254,6 +250,10 @@ export function PerformanceExplorer({
       {section === "Distances" && <WedgeMatrix sessions={filteredSessions} />}
       {section === "Practice" && <PracticeToCourse rounds={ranged} sessions={filteredSessions} />}
       {section === "Scoring" && (rounds.length > 0 || practiceSessions.length > 0) && <>
+        {canSmooth && <div className="game-trend-mode" role="group" aria-label="Trend line">
+          <button type="button" className="segment" aria-pressed={useSmoothedTrend} onClick={() => setUseSmoothedTrend(true)}>5-round trend</button>
+          <button type="button" className="segment" aria-pressed={!useSmoothedTrend} onClick={() => setUseSmoothedTrend(false)}>Raw rounds</button>
+        </div>}
         <div className="pin-group">
           <ListRow title="More metrics" onClick={() => setSheet("More metrics")} />
           {metric !== "scoring" && <ListRow title="Scoring" onClick={() => changeMetric("scoring")} />}

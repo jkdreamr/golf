@@ -185,6 +185,8 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await button(page, "All").click();
   await expect(page.getByText(new RegExp(`^Avg\\. (to par|strokes) per 18 · ${DEMO_ROUNDS.length} rounds$`))).toBeVisible();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(DEMO_ROUNDS.length);
+  await expect(button(page, "Raw rounds")).toBeHidden();
+  await button(page, "More").click();
   await button(page, "Raw rounds").click();
   const chart = page.getByRole("slider", { name: "Select Round on Chart" });
   const svg = page.locator(".chart-control .performance-chart");
@@ -323,6 +325,7 @@ test("Game compares equivalent scoring windows and does not render stat tiles", 
   await expect(page.getByText("Avg. to par per 18 · 10 rounds")).toBeVisible();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(10);
   const smoothedPath = await page.locator(".chart-line").getAttribute("d");
+  await button(page, "More").click();
   await button(page, "Raw rounds").click();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(0);
   await expect(page.locator(".chart-line")).not.toHaveAttribute("d", smoothedPath!);

@@ -35,6 +35,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   const next = order[position + 1];
   const previous = order[position - 1];
   const running = tournament ? null : getScoreToPar(round);
+  const roundMetadata = [round.teeName, tournament ? "Tournament mode" : null].filter(Boolean).join(" · ");
   const metadata = [hole.par === null ? "Par unknown" : `Par ${hole.par}`, hole.yardage === null ? null : `${hole.yardage} yd`].filter(Boolean).join(" · ");
   useEffect(() => {
     const element = strip.current;
@@ -65,7 +66,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
     }}>
     <header className="play-recorder__bar">
       <button type="button" className="icon-button" aria-label="Close round" onClick={onBack}><Icon name="close" size={20} /></button>
-      <div><h1>{round.courseName}</h1><p>{[round.teeName, tournament ? "Tournament mode" : null].filter(Boolean).join(" · ") || "Round in progress"}</p></div>
+      <div><h1>{round.courseName}</h1>{roundMetadata && <p>{roundMetadata}</p>}</div>
       <span className="play-recorder__progress">{recorded}<span> / {order.length}</span></span>
     </header>
     <div className="play-recorder__main pin-instrument__main" key={index}

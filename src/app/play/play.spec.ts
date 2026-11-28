@@ -33,6 +33,7 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   await setup(page).getByRole("button", { name: /start round/i }).click();
   await expect(recorded(page)).toBeVisible();
   const firstSetup = performance.now() - started;
+  await expect(recorded(page).getByText("Round in progress", { exact: true })).toHaveCount(0);
   await expect(recorded(page).getByText("Par unknown")).toBeVisible();
   const entry = (await recorded(page).locator(".play-recorder__main").boundingBox())!;
   const hole = (await recorded(page).getByRole("heading", { name: "Hole 1" }).boundingBox())!;

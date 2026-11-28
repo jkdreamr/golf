@@ -138,13 +138,11 @@ export function PracticePage({ rounds, resumeId, onResumeExit }: { rounds: reado
   }
 
   const loading = !storedRoutines || !storedSessions;
+  const nextSession = resumable?.routineName ?? focusGoal?.title ?? recommendation?.name;
   const list = <div className="ps-list">
     <section className="ps-recommended" aria-label={resumable ? "In progress" : "Recommended practice"}>
-      <h2>{resumable ? "In progress" : "Next session"}</h2>
-      {(resumable || focusGoal || recommendation) && <>
-        <div className="pin-group"><div className="pin-row"><strong>{resumable?.routineName ?? focusGoal?.title ?? recommendation?.name}</strong></div></div>
-        <button type="button" className="button button--primary" onClick={() => resumable ? setRunning(resumable) : focusGoal ? void beginFocus() : recommendation && void begin(recommendation)}>{resumable ? "Resume practice" : "Start practice"}</button>
-      </>}
+      <h2>{nextSession ?? "Next session"}</h2>
+      {(resumable || focusGoal || recommendation) && <button type="button" className="button button--primary" onClick={() => resumable ? setRunning(resumable) : focusGoal ? void beginFocus() : recommendation && void begin(recommendation)}>{resumable ? "Resume practice" : "Start practice"}</button>}
       <a className="text-button" href={routeHref("practice", { view: "focus" })}>{focus?.active ? "Practice goal" : "Set goal"}</a>
     </section>
     {unfinished.some((session) => session !== resumable) && <section aria-labelledby="ps-active">

@@ -147,6 +147,7 @@ test("approach targets survive a reload and desktop shortcuts record and undo", 
   await expect(page.getByText("Shot 2 of 10")).toBeVisible();
   const second = await target.textContent();
   await page.reload();
+  await expect(page.getByRole("region", { name: "In progress" }).getByRole("heading", { name: "Random approach challenge" })).toBeVisible();
   await page.getByRole("region", { name: "In progress" }).getByRole("button", { name: "Resume practice" }).click();
   await expect(target).toHaveText(second!);
   await expect(page.getByText("Shot 2 of 10")).toBeVisible();
