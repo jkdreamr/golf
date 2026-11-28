@@ -7,6 +7,7 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   }
   await page.goto("/viz");
   await expect(page.getByRole("heading", { name: "Yardage book" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Choose visualization" }).getByRole("button")).toHaveCount(11);
   const capture = async (name: string) => {
     if (info.project.metadata.screenshots) {
       await page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled", scale: "css" });
@@ -68,8 +69,8 @@ test("the gallery links measured rounds, signature holes, and course visits", as
 test("compares distances, reads putting intervals, scrubs practice and saves a year", async ({ page, context }, info) => {
   if (info.project.metadata.standalone) await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
   await page.goto("/viz");
-  const choose = page.getByLabel("More instruments");
-  await choose.selectOption("Putting profile");
+  const choose = (name: string) => page.getByRole("navigation", { name: "Choose visualization" }).getByRole("button", { name, exact: true }).click();
+  await choose("Putting profile");
   const profile = page.getByRole("region", { name: "Putting profile" });
   const distance = profile.getByRole("slider", { name: "Distance", exact: true });
   const plot = profile.getByTestId("putting-plot");
@@ -99,7 +100,7 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   await expect(profile).toContainText("3+ putts");
   await profile.getByRole("button", { name: "Putting data" }).click();
   await expect(profile.getByRole("table")).toBeVisible();
-  await choose.selectOption("Distance atlas");
+  await choose("Distance atlas");
   await page.getByLabel("Compare with").selectOption("6i");
   await expect(page.getByRole("region", { name: "Distance atlas" })).toContainText("between medians");
   const atlas = page.getByRole("region", { name: "Distance atlas" });
@@ -108,16 +109,16 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   await expect(six).toHaveAttribute("aria-pressed", "true");
   await expect(atlas).toContainText("Gap to 7i");
   if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath("distance-atlas.png"), animations: "disabled", scale: "css" });
-  await choose.selectOption("Wedge matrix");
+  await choose("Wedge matrix");
   await page.getByRole("button", { name: /^SW, Half/ }).click();
   const wedges = attempts.filter(({ measurements }) => measurements.club === "SW" && measurements.swing === "Half");
   await expect(page.getByRole("region", { name: "Wedge matrix" })).toContainText(
     `${wedges.filter(({ measurements }) => typeof measurements.carry === "number").length}/${wedges.length} carry measurements`
   );
-  await choose.selectOption("Practice pulse");
+  await choose("Practice pulse");
   await page.getByRole("slider", { name: "Select attempt" }).press("Home");
   await expect(page.getByRole("slider", { name: "Select attempt" })).toHaveAttribute("aria-valuetext", /^Attempt 1 of 20:/);
-  await choose.selectOption("Golf year");
+  await choose("Golf year");
   const year = page.getByRole("region", { name: "Golf year" });
   await year.getByRole("button", { name: "2025", exact: true }).click();
   const may = year.getByRole("button", { name: "May", exact: true });
@@ -154,7 +155,7 @@ test("practice completion shows the outcomes that were actually logged", async (
 test("selects compass directions on the plot and traces a miss to its round", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/viz");
-  await page.getByLabel("More instruments").selectOption("Miss compass");
+  await page.getByRole("navigation", { name: "Choose visualization" }).getByRole("button", { name: "Miss compass" }).click();
   const compass = page.getByRole("region", { name: "Miss compass" });
   const right = compass.getByRole("button", { name: /^Right, \d+ misses, \d+%$/ });
   await right.press("Space");
@@ -176,7 +177,7 @@ test("scrubs and pans the timeline, then opens a gallery journal entry", async (
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/viz");
-  await page.getByLabel("More instruments").selectOption("Performance timeline");
+  await page.getByRole("navigation", { name: "Choose visualization" }).getByRole("button", { name: "Performance timeline" }).click();
   const timeline = page.getByRole("region", { name: "Performance timeline" });
   const scrub = timeline.getByRole("slider", { name: "Select activity" });
   const pan = timeline.getByRole("slider", { name: "Pan time window" });
