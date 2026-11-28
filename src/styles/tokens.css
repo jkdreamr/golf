@@ -23,7 +23,7 @@
   --line: var(--separator);
   --line-strong: color-mix(in srgb, var(--separator) 90%, var(--label));
   --accent: var(--system-blue);
-  --accent-strong: light-dark(color-mix(in srgb, var(--system-blue) 72%, black), var(--system-blue));
+  --accent-strong: light-dark(color-mix(in srgb, var(--system-blue) 72%, black), color-mix(in srgb, var(--system-blue) 76%, white));
   --accent-soft: color-mix(in srgb, var(--system-blue) 11%, var(--surface));
   --action-background: var(--system-blue);
   --action-hover: color-mix(in srgb, var(--system-blue) 92%, white);
