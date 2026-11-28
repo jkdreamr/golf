@@ -20,7 +20,10 @@ function makeRound(id: string): Round {
     templateId: "essential",
     templateName: "Essential",
     templateFields: [],
-    holes: [],
+    holes: Array.from({ length: 9 }, (_, index) => ({
+      number: index + 1, played: false, score: null, par: null, yardage: null, putts: null, penalties: null,
+      greenInRegulation: null, fairway: null, approachMiss: null, customValues: {}, note: ""
+    })),
     notes: "",
     tags: [],
     createdAt: now,
@@ -71,6 +74,10 @@ describe("versioned local backups", () => {
     const backup = await createBackup(destination);
     const invalid = { ...backup, data: { ...backup.data, rounds: [{ ...kept, holes: [null] }] } };
     await expect(restoreBackup(invalid, destination)).rejects.toThrow("The backup is missing valid rounds data.");
+    const short = { ...backup, data: { ...backup.data, rounds: [{ ...kept, holes: kept.holes.slice(0, 8) }] } };
+    await expect(restoreBackup(short, destination)).rejects.toThrow("The backup is missing valid rounds data.");
+    const duplicate = { ...backup, data: { ...backup.data, rounds: [{ ...kept, holes: [...kept.holes.slice(0, 8), kept.holes[0]] }] } };
+    await expect(restoreBackup(duplicate, destination)).rejects.toThrow("The backup is missing valid rounds data.");
     expect(await destination.rounds.toArray()).toEqual([kept]);
   });
 });

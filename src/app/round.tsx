@@ -532,6 +532,14 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
     }
   }
 
+  if (!hole) {
+    return <section>
+      <h1>{round.courseName || "Round"}</h1>
+      <InlineNotice tone="warning">This round has no data for the selected hole.</InlineNotice>
+      {onBack && <button type="button" className="text-button" onClick={onBack}>Back to Game</button>}
+    </section>;
+  }
+
   const par = hole.par;
   const scoreRelationValue = scoreRelation(hole.score, par);
   const startedLabel = formatDate(round.startedAt, { weekday: "short", month: "short", day: "numeric" });

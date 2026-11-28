@@ -53,9 +53,11 @@ const holeRecords = (value: unknown) => records(value, (hole) => Number.isIntege
 
 const validateRows: Record<typeof tables[number], (row: Record<string, unknown>) => boolean> = {
   rounds: (row) => [row.courseName, row.teeName, row.templateId, row.templateName, row.notes].every(text) && strings(row.tags)
-    && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt)) && [9, 18].includes(Number(row.holeCount))
+    && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt)) && (row.holeCount === 9 || row.holeCount === 18)
     && ["casual", "competitive", "tournament"].includes(String(row.classification)) && ["in-progress", "complete", "abandoned"].includes(String(row.status))
-    && typeof row.tournamentMode === "boolean" && statFields(row.templateFields) && holeRecords(row.holes),
+    && typeof row.tournamentMode === "boolean" && statFields(row.templateFields)
+    && isArray(row.holes) && row.holes.length === row.holeCount && holeRecords(row.holes)
+    && row.holes.every((hole, index) => isRecord(hole) && hole.number === index + 1),
   courses: (row) => [row.name, row.normalizedName, row.location].every(text) && records(row.tees, (tee) => text(tee.id) && text(tee.name)
     && isArray(tee.pars) && tee.pars.every(nullableNumber) && isArray(tee.yardages) && tee.yardages.every(nullableNumber)),
   templates: (row) => text(row.name) && text(row.description) && typeof row.isSystem === "boolean" && statFields(row.fields),
