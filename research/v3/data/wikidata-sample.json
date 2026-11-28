@@ -1,0 +1,263 @@
+[
+ {
+  "id": "Q167245",
+  "name": "Old Course at St Andrews",
+  "lat": 56.351484,
+  "lon": -2.816147,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q534974",
+  "name": "Pebble Beach Golf Links",
+  "lat": 36.564625,
+  "lon": -121.937408,
+  "par": "72",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q5034887",
+  "name": "Cape Kidnappers Golf Course",
+  "lat": -39.65388889,
+  "lon": 177.04194444,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q607620",
+  "name": "Royal Melbourne Golf Club",
+  "lat": -37.9695,
+  "lon": 145.031,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q765780",
+  "name": "Augusta National Golf Club",
+  "lat": 33.5025,
+  "lon": -82.02,
+  "par": "72",
+  "osm": "871993734",
+  "holes": ""
+ },
+ {
+  "id": "Q1044131",
+  "name": "Carnoustie Golf Links",
+  "lat": 56.493889,
+  "lon": -2.723611,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q1459882",
+  "name": "Valderrama Golf Club",
+  "lat": 36.28583333,
+  "lon": -5.33388889,
+  "par": "71",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q1771977",
+  "name": "Pinehurst Resort",
+  "lat": 35.1895,
+  "lon": -79.4678,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q1858953",
+  "name": "Royal Birkdale Golf Club",
+  "lat": 53.622,
+  "lon": -3.033,
+  "par": "70",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q1881861",
+  "name": "Royal County Down Golf Club",
+  "lat": 54.218889,
+  "lon": -5.882778,
+  "par": "71",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q7291152",
+  "name": "Rancho Park Golf Course",
+  "lat": 34.0431,
+  "lon": -118.412,
+  "par": "71",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q7588137",
+  "name": "St. George's Golf and Country Club",
+  "lat": 43.675,
+  "lon": -79.531,
+  "par": "71",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q7827101",
+  "name": "Torrey Pines Golf Course",
+  "lat": 32.9045,
+  "lon": -117.245,
+  "par": "72",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q7994077",
+  "name": "Whistling Straits",
+  "lat": 43.851,
+  "lon": -87.735,
+  "par": "",
+  "osm": "205111637",
+  "holes": ""
+ },
+ {
+  "id": "Q3512308",
+  "name": "TPC Harding Park",
+  "lat": 37.724,
+  "lon": -122.493,
+  "par": "",
+  "osm": "16753068",
+  "holes": ""
+ },
+ {
+  "id": "Q4586108",
+  "name": "TPC Sawgrass",
+  "lat": 30.1967,
+  "lon": -81.3936,
+  "par": "72",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q4898096",
+  "name": "Bethpage Black Course",
+  "lat": 40.7423,
+  "lon": -73.4552,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q11485747",
+  "name": "Hirono Golf Club",
+  "lat": 34.770419,
+  "lon": 135.021764,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q11660816",
+  "name": "Kasumigaseki Country Club",
+  "lat": 35.90138889,
+  "lon": 139.40444444,
+  "par": "71",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q2440655",
+  "name": "Royal Portrush Golf Club",
+  "lat": 55.2029,
+  "lon": -6.62919,
+  "par": "72",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q15602364",
+  "name": "Durban Country Club",
+  "lat": -29.820277777,
+  "lon": 31.034444444,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q135418968",
+  "name": "Van Cortlandt Golf Course",
+  "lat": 40.889166666,
+  "lon": -73.8925,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q5567556",
+  "name": "Glen Abbey Golf Course",
+  "lat": 43.4522,
+  "lon": -79.7176,
+  "par": "72",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q6617188",
+  "name": "Olympic golf course",
+  "lat": -23.006461111,
+  "lon": -43.405772222,
+  "par": "71",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q5015781",
+  "name": "Cabot Links",
+  "lat": 46.236822,
+  "lon": -61.304781,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q2683434",
+  "name": "Leopard Creek Club Golf",
+  "lat": -25.444361111,
+  "lon": 31.5365,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q3058615",
+  "name": "Le Golf National",
+  "lat": 48.755197,
+  "lon": 2.075515,
+  "par": "71",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q104864154",
+  "name": "Fancourt Hotel and Country Club",
+  "lat": -33.95311,
+  "lon": 22.40716,
+  "par": "",
+  "osm": "",
+  "holes": ""
+ },
+ {
+  "id": "Q119267286",
+  "name": "Sharp Park Golf Course",
+  "lat": 37.625514985,
+  "lon": -122.486009283,
+  "par": "72",
+  "osm": "309007558",
+  "holes": ""
+ }
+]
