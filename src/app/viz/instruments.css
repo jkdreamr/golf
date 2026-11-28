@@ -1,5 +1,6 @@
 .viz-instrument {
   min-width: 0;
+  container: viz-instrument / inline-size;
   display: grid;
   gap: var(--space-2);
   padding-block: var(--space-4);
@@ -31,15 +32,77 @@
 .viz-instrument .viz-data th, .viz-instrument .viz-data td { overflow-wrap: normal; }
 .viz-instrument .viz-data button { min-height: 44px; text-align: start; }
 .viz-instrument .viz-data a { display: inline-flex; align-items: center; min-height: 44px; }
-.viz-compass {
-  max-width: 360px;
-  width: 100%;
+.viz-instrument-split {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-areas: ". long ." "left other right" ". short .";
-  gap: var(--space-1);
+  min-width: 0;
+  gap: var(--space-4);
 }
-.viz-compass button, .viz-period button, .viz-matrix button {
+.viz-compass-plot {
+  --chart-ink: var(--ink);
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.viz-compass-plot svg { display: block; width: 100%; max-width: 500px; }
+.viz-compass-grid { fill: none; stroke: var(--line); }
+.viz-compass-grid path, .viz-compass-grid circle, .viz-compass-leader { vector-effect: non-scaling-stroke; }
+.viz-compass-grid path { stroke-dasharray: 2 5; }
+.viz-compass-grid text { fill: var(--ink-tertiary); font-size: 10px; paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
+.viz-compass-sector { cursor: pointer; }
+.viz-compass-hit { fill: transparent; }
+.viz-compass-wedge {
+  fill: var(--chart-ink);
+  opacity: .23;
+  transform-origin: 50% 50%;
+  animation: viz-compass-reveal 520ms var(--ease-out) backwards;
+  transition: opacity var(--duration-press) var(--ease-out);
+}
+.viz-compass-sector:nth-of-type(3) .viz-compass-wedge { animation-delay: 28ms; }
+.viz-compass-sector:nth-of-type(4) .viz-compass-wedge { animation-delay: 56ms; }
+.viz-compass-sector:nth-of-type(5) .viz-compass-wedge { animation-delay: 84ms; }
+.viz-compass-sector:nth-of-type(6) .viz-compass-wedge { animation-delay: 112ms; }
+.viz-compass-sector[data-selected="true"] .viz-compass-wedge { opacity: 1; }
+.viz-compass-sector[data-middle] .viz-compass-wedge { stroke: var(--chart-ink); stroke-width: 1; opacity: .48; }
+.viz-compass-sector[data-middle][data-selected="true"] .viz-compass-wedge { opacity: 1; }
+.viz-compass-leader { fill: none; stroke: var(--ink-tertiary); stroke-dasharray: 1 4; }
+.viz-compass-tip { fill: var(--ink-secondary); font-size: 13px; paint-order: stroke; stroke: var(--canvas); stroke-width: 3px; }
+.viz-compass-tip tspan:first-child { font-size: 18px; font-weight: 650; }
+.viz-compass-sector[data-selected="true"] .viz-compass-tip { fill: var(--ink); font-weight: 650; }
+.viz-compass-sector:has(:focus-visible) .viz-compass-tip { text-decoration: underline; }
+.viz-compass-pin { pointer-events: none; }
+.viz-compass-pin circle { fill: var(--canvas); stroke: var(--line-strong); }
+.viz-compass-pin path { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.viz-compass-panel { min-width: 0; display: grid; align-content: start; gap: var(--space-2); }
+.viz-compass-panel p, .viz-compass-panel h3, .viz-compass-panel ul { margin: 0; }
+.viz-compass-reading strong { font-size: var(--text-reading); letter-spacing: -.055em; line-height: 1; font-weight: 650; }
+.viz-compass-reading p { margin-top: var(--space-2); font-weight: 600; }
+.viz-compass-coverage { color: var(--ink-secondary); font-size: var(--text-label); }
+.viz-compass-sources { margin-top: var(--space-4); }
+.viz-compass-sources h3 { font-size: var(--text-label); font-weight: 600; }
+.viz-compass-sources ul { list-style: none; padding: 0; margin-top: var(--space-2); }
+.viz-compass-sources a {
+  min-height: 48px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: var(--text-body);
+  text-decoration: none;
+}
+.viz-compass-sources a:hover { text-decoration: underline; }
+.viz-compass-sources small, .viz-compass-sources a > span:last-child { color: var(--ink-secondary); font-size: var(--text-label); }
+.viz-compass-sources small { display: block; }
+@keyframes viz-compass-reveal { from { transform: scale(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .viz-compass-wedge { animation: none; transition: none; }
+}
+@container viz-instrument (width < 720px) {
+  .viz-compass-reading { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+  .viz-compass-reading p { margin: 0; }
+}
+.viz-period button, .viz-matrix button {
   min-height: 48px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -49,17 +112,8 @@
   align-content: center;
   padding: var(--space-1);
 }
-.viz-compass button[aria-pressed="true"], .viz-period button[aria-pressed="true"], .viz-matrix button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
-.viz-compass button { border-color: transparent; background: transparent; padding-inline: var(--space-3); }
-.viz-compass-bar { height: 2px; background: var(--line); display: block; margin-block-start: var(--space-1); }
-.viz-compass-bar i { display: block; height: 2px; background: var(--ink-secondary); }
-.viz-compass button[aria-pressed="true"] .viz-compass-bar i { background: var(--accent); }
-.viz-compass button[data-direction="long"] { grid-area: long; }
-.viz-compass button[data-direction="left"] { grid-area: left; }
-.viz-compass button[data-direction="other"] { grid-area: other; }
-.viz-compass button[data-direction="right"] { grid-area: right; }
-.viz-compass button[data-direction="short"] { grid-area: short; }
-.viz-compass strong, .viz-period strong { font-size: var(--text-title); }
+.viz-period button[aria-pressed="true"], .viz-matrix button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
+.viz-period strong { font-size: var(--text-title); }
 .viz-matrix table { border-spacing: var(--space-1); text-align: center; }
 .viz-matrix th { color: var(--ink-secondary); font-size: var(--text-label); white-space: nowrap; }
 .viz-matrix td { min-width: 66px; }
@@ -107,6 +161,9 @@
 .viz-year [data-current="true"] :is(path, text) { stroke: var(--accent-strong); }
 .viz-year [data-current="true"] text { stroke: none; fill: var(--accent-strong); font-weight: 650; }
 .viz-year > div { display: grid; justify-items: start; gap: var(--space-2); }
-@media (min-width: 760px) {
-  .viz-year { grid-template-columns: minmax(0, 420px) minmax(160px, 1fr); }
+@container viz-instrument (min-width: 720px) {
+  .viz-plot, .viz-year svg { max-width: none; }
+  .viz-year, .viz-instrument-split { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
+  .viz-compass-plot svg { height: 520px; max-width: none; }
+  .viz-compass-panel { border-inline-start: 1px solid var(--line); padding: clamp(40px, 8cqi, 104px) var(--space-4) 0 var(--space-8); }
 }

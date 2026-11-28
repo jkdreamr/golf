@@ -105,3 +105,22 @@ test("practice completion shows the outcomes that were actually logged", async (
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("dialog", { name: "Practice complete" })).not.toBeVisible();
 });
+
+test("selects compass directions on the plot and traces a miss to its round", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/viz");
+  await page.getByLabel("More instruments").selectOption("Miss compass");
+  const compass = page.getByRole("region", { name: "Miss compass" });
+  const right = compass.getByRole("button", { name: /^Right, \d+ misses, \d+%$/ });
+  await right.press("Space");
+  await expect(right).toHaveAttribute("aria-pressed", "true");
+  await expect(compass.getByText(/^Right · \d+ of \d+ misses$/)).toBeVisible();
+  await expect(right).toHaveCSS("animation-name", "none");
+  const other = compass.getByRole("button", { name: /^Other,/ });
+  await other.click();
+  await expect(other).toHaveAttribute("aria-pressed", "true");
+  await compass.getByRole("button", { name: "Approach data" }).click();
+  await expect(compass.getByRole("table", { name: "Approach data" })).toBeVisible();
+  await compass.getByRole("link").first().click();
+  await expect(page).toHaveURL(/#demo\?round=demo-round-/);
+});
