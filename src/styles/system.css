@@ -488,11 +488,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .pin-fullscreen::backdrop { background: var(--canvas); }
 .pin-fullscreen .icon-button, .pin-sheet .icon-button { background: var(--tint); border-radius: 50%; }
 .pin-sheet .segment { min-height: 44px; }
-.dialog[open] { animation: pin-sheet-in var(--duration-sheet) var(--ease-out); translate: 0 var(--sheet-offset, 0px); transition: translate var(--duration-quick) var(--ease-out); }
-.dialog[data-dragging] { animation: none; transition: none; }
-.sheet-handle { touch-action: none; cursor: grab; height: 26px; margin-block: -10px 0; display: grid; place-items: center; }
-.sheet-handle::before { content: ""; width: 36px; height: 4px; border-radius: 4px; background: var(--line-strong); }
-@keyframes pin-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+.pin-drawer-overlay { position: fixed; z-index: 20; inset: 0; background: var(--scrim); }
+.pin-drawer[data-vaul-drawer] { position: fixed; z-index: 21; inset: auto 0 0; display: flex; flex-direction: column; margin: 0 auto; }
+.pin-drawer__body { min-height: 0; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.pin-drawer[data-vaul-snap-points="true"] { height: 100dvh; max-height: none; padding-bottom: calc(12dvh + env(safe-area-inset-bottom)); }
+.pin-drawer [data-vaul-handle].sheet-handle { touch-action: none; cursor: grab; width: 36px; height: 5px; margin: 4px auto 12px; background: var(--line-strong); }
+.pin-drawer > :is(.sheet-handle, .dialog__header) { flex: none; }
 .pin-fullscreen--record { overflow: hidden; }
 .pin-instrument { width: min(100%, 600px); height: 100%; margin: auto; padding: max(16px, env(safe-area-inset-top)) 20px max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 12px; }
 .pin-instrument__header { display: grid; grid-template-columns: 56px minmax(0,1fr) 56px; align-items: center; text-align: center; gap: 4px; }
@@ -649,8 +650,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .pin-app .page-heading { padding-inline-end: 52px; }
   .pin-app .pin-game { gap: var(--space-2); }
   .pin-app .pin-group > .pin-row { padding-inline: var(--space-4); }
-  .sheet-handle { height: 28px; }
-  .sheet-handle::before { height: 5px; }
   .pin-app .pin-game .page-heading { margin-bottom: 0; }
   .pin-game .chart-wrap { margin-top: 0; }
   .pin-game .chart-control { margin-inline: calc(-1 * var(--pin-gutter)); }
@@ -669,9 +668,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   max-width: 100%;
   padding: var(--space-1);
   border-radius: var(--radius-md);
-}
-.dialog.pin-glass .sheet-handle::before {
-  box-shadow: inset 0 1px 0 var(--glass-sheen), inset 0 -1px 1px var(--glass-refraction);
 }
 @media (max-width: 720px) {
   .workspace-nav .workspace-record {
@@ -709,11 +705,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .workspace-nav .workspace-record { background-image: none; }
 }
 @media (forced-colors: active) {
-  .dialog.pin-glass .sheet-handle::before { forced-color-adjust: none; background: ButtonText; }
+  .pin-drawer [data-vaul-handle].sheet-handle { forced-color-adjust: none; background: ButtonText; }
   .workspace-nav a[aria-current] { outline: 1px solid Highlight; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pin-app *, .pin-landing * { animation-duration: 0s !important; transition-duration: 0s !important; }
-  .dialog[open] { animation: none; }
+  .pin-drawer[data-vaul-drawer], .pin-drawer-overlay { animation: none !important; transition: none !important; }
 }

@@ -36,7 +36,7 @@ export function Workspace({ page, standalone, inspector, children }: PropsWithCh
   useWorkspaceScroll(page);
   const destination = page === "record" || page === "courses" ? "play" : page === "demo" || page === "viz" ? "history" : page;
 
-  return <div className="workspace pin-app" data-standalone={standalone || undefined} data-source-panel={inspector ? "" : undefined}>
+  return <div className="workspace pin-app" data-vaul-drawer-wrapper="" data-standalone={standalone || undefined} data-source-panel={inspector ? "" : undefined}>
     <aside className="workspace-sidebar workspace-rail" aria-label="Workspace">
       <a href="#play" className="brand" aria-label="Pin home"><span className="brand-mark"><ContourMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a>
       <nav className="workspace-nav" aria-label="Main navigation">
