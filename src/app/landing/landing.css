@@ -1,0 +1,227 @@
+.yardage-wrap {
+  width: min(100% - 2 * clamp(18px, 5vw, 96px), 1616px);
+  margin-inline: auto;
+}
+
+.yardage-nav .yardage-wrap, .yardage-footer .yardage-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 68px;
+}
+
+.yardage-nav { border-bottom: 1px solid var(--line); }
+.yardage-footer { border-top: 1px solid var(--line); }
+.yardage-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 720;
+  font-size: 1.42rem;
+  letter-spacing: -.07em;
+  text-decoration: none;
+}
+.yardage-brand svg { color: var(--accent-strong); }
+.yardage-nav__name, .yardage-note { color: var(--ink-secondary); font-size: var(--text-label); }
+.yardage-nav__name { margin-inline: auto; }
+.yardage-note { margin: 0; font-weight: 580; }
+.yardage-landing .yardage-headline {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(53px, 5.7vw, 108px);
+  line-height: .97;
+  letter-spacing: -.082em;
+  font-weight: 640;
+}
+.yardage-headline em {
+  color: var(--accent-strong);
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -.082em;
+}
+.yardage-deck, .yardage-story-heading > p:last-child {
+  max-width: 33ch;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.yardage-actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.yardage-actions .button { min-height: 50px; gap: 13px; }
+.yardage-link, .yardage-down {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color var(--duration-press) var(--ease-out), transform var(--duration-quick) var(--ease-out);
+}
+.yardage-link:active, .yardage-down:active { transform: translateY(1px); }
+@media (hover: hover) and (pointer: fine) {
+  .yardage-link:hover, .yardage-down:hover { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 4px; }
+}
+.yardage-desktop-hero {
+  min-height: calc(100svh - 68px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  column-gap: clamp(28px, 4vw, 76px);
+  padding-block: var(--space-8) var(--space-3);
+}
+.yardage-intro, .yardage-mobile-hero { display: grid; gap: var(--space-6); justify-items: start; }
+.yardage-down { align-self: end; justify-self: start; margin-inline-start: -8px; color: var(--ink-secondary); }
+.yardage-plate {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  aspect-ratio: 1.12;
+  align-self: center;
+  width: 100%;
+  background: #1835d0;
+  color: #eff3ff;
+}
+.yardage-plate svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.yardage-plate__edition, .yardage-plate__legend {
+  position: relative;
+  justify-self: start;
+  margin: clamp(12px, 2vw, 28px);
+  padding: 7px 9px;
+  background: #1835d0;
+  font-size: .75rem;
+  line-height: 1;
+}
+.yardage-plate__edition { align-self: start; color: #eff3ff; }
+.yardage-plate__edition span { margin-inline-start: .7em; opacity: .82; font-variant-numeric: tabular-nums; }
+.yardage-plate__legend { align-self: end; }
+.yardage-desktop-demo, .yardage-desktop-trends, .yardage-closing {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(55px, 8vw, 128px);
+}
+.yardage-desktop-demo, .yardage-desktop-trends, .yardage-reveal {
+  display: grid;
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  gap: clamp(36px, 7vw, 120px);
+  align-items: center;
+}
+.yardage-story-heading { display: grid; gap: var(--space-4); align-content: start; }
+.yardage-story-heading h2, .yardage-closing h2 {
+  margin: 0;
+  font-size: clamp(2.45rem, 5.15vw, 6.2rem);
+  line-height: .99;
+  letter-spacing: -.075em;
+  font-weight: 630;
+  text-wrap: balance;
+}
+.yardage-reveal {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, .78fr);
+  padding-top: clamp(48px, 6vw, 112px);
+  border-top: 1px solid var(--line);
+}
+.yardage-reveal > .yardage-story-heading { grid-column: 2; grid-row: 1; }
+.yardage-reveal > .yardage-proof { grid-column: 1; grid-row: 1; }
+.yardage-recorder, .yardage-trend, .yardage-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.yardage-recorder { width: min(100%, 390px); justify-self: center; box-shadow: var(--shadow-soft); }
+.yardage-recorder .pin-instrument { min-height: 610px; padding: var(--space-4) clamp(10px, 4vw, 20px); }
+.yardage-recorder .pin-hole-strip button { min-height: 44px; }
+.yardage-demo-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-secondary);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+.yardage-demo-label span:first-child { color: var(--ink); font-weight: 630; }
+.yardage-proof { display: grid; gap: var(--space-4); min-width: 0; }
+.yardage-card .scorecard { border: 0; background: transparent; box-shadow: none; }
+.yardage-signature {
+  display: grid;
+  justify-items: center;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  min-width: 0;
+}
+.yardage-signature .yardage-demo-label { width: 100%; }
+.yardage-signature .round-signature { width: min(75%, 310px); height: auto; margin-block: var(--space-4); background: transparent; }
+.yardage-trend .chart-wrap { margin: var(--space-4); }
+.yardage-desktop-trends .yardage-trend .performance-chart { height: 320px; }
+.yardage-desktop-trends { min-height: min(82svh, 850px); }
+.yardage-closing { display: grid; gap: clamp(25px, 4vw, 58px); }
+.yardage-closing header { display: grid; gap: var(--space-3); }
+.yardage-loop {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--line);
+}
+.yardage-loop li { display: grid; gap: var(--space-2); padding: var(--space-5) var(--space-3); }
+.yardage-loop li + li { border-inline-start: 1px solid var(--line); }
+.yardage-loop strong { font-size: clamp(.86rem, 1.8vw, 1.7rem); letter-spacing: -.045em; color: var(--accent-strong); }
+.yardage-loop span, .yardage-closing__bottom p { color: var(--ink-secondary); line-height: 1.55; }
+.yardage-closing__bottom { display: flex; gap: var(--space-5); align-items: start; justify-content: space-between; }
+.yardage-closing__bottom p { max-width: 62ch; margin: 0 0 var(--space-2); }
+.yardage-closing__bottom p strong { color: var(--ink); }
+.yardage-mobile-hero, .yardage-mobile-demo, .yardage-mobile-trends { padding-block: var(--space-8); }
+.yardage-mobile-demo, .yardage-mobile-trends { display: grid; gap: var(--space-5); border-top: 1px solid var(--line); }
+.yardage-mobile-trends > .yardage-link { justify-self: start; }
+.yardage-mobile-hero .yardage-headline { font-size: clamp(38px, 11.2vw, 80px); }
+.yardage-mobile-hero .yardage-plate { aspect-ratio: 1.7; margin-block-start: var(--space-2); }
+.yardage-mobile-hero .yardage-deck { max-width: 29ch; }
+
+@media (max-width: 1023px) {
+  .yardage-nav .yardage-wrap, .yardage-footer .yardage-wrap { min-height: 58px; }
+  .yardage-mobile-hero { gap: var(--space-4); }
+  .yardage-closing { padding-block: var(--space-8); }
+  .yardage-closing__bottom { flex-direction: column; }
+  .yardage-mobile-demo .yardage-proof { justify-self: stretch; }
+  .yardage-desktop-break { display: none; }
+  .yardage-loop { grid-template-columns: repeat(5, auto); }
+  .yardage-loop li { padding-inline: clamp(3px, 1.5vw, 12px); }
+  .yardage-loop li:first-child { padding-inline-start: 0; }
+  .yardage-recorder .pin-hole-strip { justify-content: safe center; overflow-x: auto; }
+  .yardage-recorder .pin-hole-strip button { flex: 0 0 44px; }
+  .yardage-card .scorecard-tabs button, .yardage-card .scorecard__cell { min-height: 44px; min-width: 44px; }
+}
+
+@media (min-width: 700px) and (max-width: 1023px) {
+  .yardage-mobile-hero { padding-block: 48px 32px; }
+  .yardage-mobile-hero .yardage-plate { aspect-ratio: 2.8; }
+  .yardage-mobile-demo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .yardage-mobile-demo > header { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .yardage-desktop-hero > .yardage-plate { animation: yardage-settle var(--duration-sheet) var(--ease-out) both; }
+  .yardage-reveal[data-revealed] .yardage-signature .round-signature {
+    animation: yardage-settle var(--duration-sheet) var(--ease-out) both;
+  }
+  @keyframes yardage-settle {
+    from { opacity: .68; transform: translateY(14px) scale(.98); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
