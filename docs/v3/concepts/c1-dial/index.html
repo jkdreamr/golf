@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0c">
+<meta name="description" content="Pin round recorder concept: Dial">
+<title>Pin · Dial</title>
+<style>
+/* Hallmark · v2.0.0 · genre: modern-minimal · theme: custom, Pin Dial (from DailyMe and Kennect refs) · shape: app screen · posture: restrained · hero: rolling numeral inside an 18 segment ring · nav: none · footer: none */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V5 · weakest: E, physical dial needs real spring snaps; built a velocity projected wheel with rubber band edges instead of a stepper */
+/* Hallmark · waive 80 · the ring is a labelled score chart, one segment per hole coloured by score, not decoration · each Juniper Ridge hole result fills its own segment */
+:root{
+  --ball:#ffffff; --ball-line:rgba(0,0,0,.18); --stripe:#ffffff; --disc-shadow:rgba(0,0,0,.06);
+  --bg:#f5f5f7; --surface:#ffffff; --ink:#1d1d1f; --ink-2:#6e6e73; --ink-3:#8e8e93; --track:#e5e5ea; --hair:rgba(29,29,31,.08);
+  --accent:#19c26b; --accent-ink:#0a7a40; --par:#1d1d1f; --bogey:#ff9f0a; --bogey-ink:#a35c00; --double:#ff453a; --double-ink:#c4261c;
+  --btn:#1d1d1f; --btn-ink:#ffffff; --shadow:0 12px 32px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.04);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;
+  --ease:cubic-bezier(.32,.72,0,1);
+  color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#0a0a0c; --surface:#1c1c1e; --ink:#f5f5f7; --ink-2:#a1a1a6; --ink-3:#8e8e93; --track:#2c2c2e; --hair:rgba(255,255,255,.1);
+  --accent:#30d158; --accent-ink:#30d158; --par:#f5f5f7; --bogey:#ff9f0a; --bogey-ink:#ffb340; --double:#ff453a; --double-ink:#ff6961;
+  --btn:#f5f5f7; --btn-ink:#0a0a0c; --shadow:none; color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none;background:var(--bg);overflow:clip}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);min-height:100dvh;font-feature-settings:"tnum" 1;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:clip}
+::selection{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px;border-radius:12px}
+.app{position:relative;height:100dvh;width:100%;max-width:440px;margin:0 auto;overflow:hidden}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 12px) 20px calc(env(safe-area-inset-bottom) + 16px)}
+.js .screen{opacity:0;visibility:hidden;transition:opacity .35s var(--ease),transform .5s var(--ease),visibility 0s .5s;transform:translateX(24px)}
+.js .screen.is-on{opacity:1;visibility:visible;transform:none;transition:opacity .35s var(--ease),transform .5s var(--ease),visibility 0s}
+.js .screen.is-back{transform:translateX(-24px)}
+/* ring */
+.ring{position:relative;aspect-ratio:1;width:100%;display:grid;place-items:center}
+.ring svg.segs{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.seg{fill:none;stroke:var(--track);stroke-linecap:round;transition:stroke .5s var(--ease)}
+.seg-fill{fill:none;stroke-linecap:round}
+.seg.is-now{stroke:color-mix(in srgb,var(--accent) 55%,var(--track))}
+.ring-core{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.roll{display:inline-flex;overflow:hidden;height:1em;line-height:1;vertical-align:top}
+.roll .col{display:flex;flex-direction:column;will-change:transform}
+.roll .col span{height:1em;display:block}
+.roll .sign{display:block;white-space:pre}
+.roll .col span{line-height:1}
+/* home */
+.top{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+h1,h2{text-wrap:balance}
+.large-title{font-size:34px;font-weight:600;letter-spacing:-.02em}
+.date{font-size:15px;color:var(--ink-2)}
+.home-stage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px;min-height:0}
+.home-ring{width:min(78vw,300px);margin:0 auto}
+.home-num{font-size:88px;font-weight:600;letter-spacing:-.04em}
+.home-sub{font-size:15px;color:var(--ink-2);margin-top:8px}
+.course{text-align:center}
+.course h2{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.course p{font-size:15px;color:var(--ink-2);margin-top:4px}
+.btn{display:flex;align-items:center;justify-content:center;height:56px;border-radius:28px;background:var(--btn);color:var(--btn-ink);font-size:17px;font-weight:600;width:100%;transition:transform .16s var(--ease),opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn-quiet{height:48px;font-size:17px;font-weight:500;color:var(--accent-ink);width:100%;border-radius:24px;transition:transform .16s var(--ease)}
+.btn-quiet:active{transform:scale(.97)}
+.recent{margin-top:8px;border-radius:16px;background:var(--surface);overflow:hidden}
+.recent li{list-style:none;display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;font-size:15px}
+.recent li+li{box-shadow:inset 0 1px 0 var(--hair)}
+.recent .d{color:var(--ink-2);width:56px;white-space:nowrap}
+.recent .c{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent .s{font-weight:600;font-size:17px}
+.recent .tp{width:34px;text-align:right;color:var(--ink-2)}
+.home-actions{display:flex;flex-direction:column;gap:4px}
+.home-right{display:flex;flex-direction:column;gap:20px}
+.list-head{font-size:13px;color:var(--ink-2);margin:16px 16px 0}
+/* recorder */
+.rec-top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;min-height:48px}
+.icon-btn{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--ink);transition:transform .16s var(--ease),background-color .2s}
+.icon-btn:active{transform:scale(.9);background:var(--track)}
+.icon-btn svg{width:22px;height:22px}
+.hole-title{text-align:center}
+.hole-title b{display:block;font-size:17px;font-weight:600}
+.hole-title small{display:block;font-size:13px;color:var(--ink-2);margin-top:2px}
+.topar{font-size:17px;font-weight:600;text-align:right;display:flex;justify-content:flex-end}
+.rec-stage{flex:1 1 auto;display:grid;place-items:center;min-height:0;padding:4px 0}
+.rec-ring{width:min(72vw,292px,38dvh)}
+.hero{font-size:clamp(96px,17dvh,148px);font-weight:600;letter-spacing:-.05em;line-height:1;transition:color .3s var(--ease),opacity .3s}
+.hero.is-ghost{color:var(--ink-3);opacity:.45}
+.hero-word{font-size:17px;font-weight:600;height:24px;margin-top:8px;transition:color .3s var(--ease)}
+.hero-tap{position:absolute;inset:18%;border-radius:50%}
+.glyphs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.glyph{position:relative;border-radius:20px;height:112px}
+.glyph svg{position:absolute;inset:0;width:100%;height:100%}
+.glyph .zone{position:absolute;top:0;bottom:0}
+.glyph .lbl{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:13px;color:var(--ink-2);pointer-events:none;transition:color .3s}
+.glyph.is-off{opacity:.35}
+.glyph.is-off .zone{pointer-events:none}
+.rough{fill:var(--track);transition:fill .35s var(--ease)}
+.stripe{fill:var(--stripe);opacity:.16;pointer-events:none}
+.fw{fill:color-mix(in srgb,var(--accent) 26%,var(--surface));transition:fill .35s var(--ease)}
+.is-hit .fw,.is-hit .gr{fill:var(--accent)}
+.rough.is-miss{fill:color-mix(in srgb,var(--bogey) 45%,var(--track))}
+.gr{fill:color-mix(in srgb,var(--accent) 26%,var(--surface));transition:fill .35s var(--ease)}
+.ball{fill:var(--ball);stroke:var(--ball-line);stroke-width:1;opacity:0;transition:opacity .2s}
+.ball.is-on{opacity:1}
+.putts{display:grid;grid-template-columns:56px 1fr;align-items:center;margin-top:16px;height:52px}
+.putts>span{font-size:15px;color:var(--ink-2)}
+.ruler{position:relative;height:52px;overflow:hidden;touch-action:pan-y;cursor:grab;-webkit-mask:linear-gradient(90deg,transparent,var(--ink) 22%,var(--ink) 78%,transparent);mask:linear-gradient(90deg,transparent,var(--ink) 22%,var(--ink) 78%,transparent)}
+.ruler-track{position:absolute;left:50%;top:0;height:100%;will-change:transform}
+.ruler-track span{position:absolute;top:10px;width:48px;margin-left:-24px;text-align:center;font-size:22px;font-weight:600;color:var(--ink-3);transition:color .2s}
+.ruler-track span.is-sel{color:var(--ink)}
+.ruler-track i{position:absolute;bottom:4px;width:1.5px;height:8px;background:var(--track);transform:translateX(-50%);border-radius:1px}
+.ruler-mark{position:absolute;left:50%;bottom:0;width:20px;height:4px;transform:translateX(-50%);border-radius:2px;background:var(--ink)}
+.dial{position:relative;height:clamp(124px,18dvh,156px);margin:8px -20px 0;overflow:hidden;touch-action:pan-y;cursor:grab}
+.dial svg{position:absolute;left:50%;top:0;transform:translateX(-50%);overflow:visible}
+.dial .tick{stroke:var(--ink-3);stroke-linecap:round}
+.dial .tick.major{stroke:var(--ink)}
+.dial text{font-size:30px;font-weight:600;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.dial .index-mark{fill:var(--accent)}
+.dial .disc{fill:var(--surface);filter:drop-shadow(0 -6px 18px var(--disc-shadow))}
+.dial-fade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--bg),transparent 28%,transparent 72%,var(--bg))}
+.rec-foot{display:grid;grid-template-columns:56px 1fr;gap:12px;margin-top:8px}
+.undo{width:56px;height:56px;border-radius:28px;background:var(--surface);display:grid;place-items:center;box-shadow:var(--shadow);transition:transform .16s var(--ease),opacity .2s}
+.undo:active{transform:scale(.92)}
+.undo[disabled]{opacity:.4;cursor:default}
+.undo svg{width:22px;height:22px}
+/* moment */
+.moment{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:var(--bg);visibility:hidden}
+.js .moment{opacity:0;transition:opacity .3s var(--ease),visibility 0s .3s}
+.moment.is-on{opacity:1;visibility:visible;transition:opacity .3s var(--ease),visibility 0s}
+.m-ring{width:min(70vw,280px);transform:scale(.92);transition:transform .6s var(--ease)}
+.moment.is-on .m-ring{transform:none}
+.m-word{font-size:44px;font-weight:600;letter-spacing:-.03em}
+.js .m-word{transform:translateY(12px);opacity:0;transition:transform .5s var(--ease) .12s,opacity .3s .12s}
+.moment.is-on .m-word{transform:none;opacity:1}
+.m-num{font-size:120px;font-weight:600;letter-spacing:-.05em}
+.m-meta{display:flex;gap:28px;font-size:15px;color:var(--ink-2)}
+.js .m-meta{opacity:0;transition:opacity .3s .2s}
+.moment.is-on .m-meta{opacity:1}
+.m-meta b{display:block;font-size:22px;color:var(--ink);font-weight:600;text-align:center}
+.m-next{font-size:15px;color:var(--ink-2)}
+.ripple{position:absolute;z-index:6;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:2px solid;pointer-events:none}
+.fly{position:absolute;z-index:6;font-weight:600;letter-spacing:-.05em;line-height:1;pointer-events:none;will-change:transform,opacity}
+/* summary */
+.sum-stage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px;min-height:0}
+.sum-ring{width:min(70vw,270px,34dvh);margin:0 auto}
+.sum-num{font-size:84px;font-weight:600;letter-spacing:-.04em}
+.sum-sub{font-size:17px;font-weight:600;margin-top:4px}
+.shape{width:100%;height:120px;display:block}
+.shape .par{stroke:var(--hair);stroke-width:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.stats b{display:block;font-size:28px;font-weight:600;letter-spacing:-.02em}
+.stats>div>span{font-size:13px;color:var(--ink-2)}
+.legend{display:flex;justify-content:center;gap:16px;font-size:13px;color:var(--ink-2)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:8px;vertical-align:1px}
+.c-under{color:var(--accent-ink)} .c-par{color:var(--ink)} .c-bogey{color:var(--bogey-ink)} .c-double{color:var(--double-ink)}
+.live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover{opacity:.88} .icon-btn:hover{background:var(--track)} .undo:not([disabled]):hover{background:var(--track)} .btn-quiet:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  .glyph .zone:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+}
+@media (min-width:1024px){
+  body{overflow:auto}
+  .app{max-width:1280px;height:100dvh}
+  .screen{padding:40px 64px}
+  #home.screen{display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:auto 1fr;column-gap:96px}
+  #home .top{grid-column:1/-1}
+  #home .home-stage{display:contents}
+  #home .home-ring{width:min(520px,62dvh);align-self:center}
+  #home .home-num{font-size:152px}
+  #home .home-right{align-self:center;display:flex;flex-direction:column;gap:24px}
+  #home .course{text-align:left}
+  #home .course h2{font-size:34px}
+  #rec.screen{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto 1fr;column-gap:96px}
+  #rec .rec-top{grid-column:1/-1}
+  #rec .rec-stage{grid-row:2}
+  #rec .rec-ring{width:min(560px,68dvh)}
+  #rec .hero{font-size:220px}
+  #rec .rec-controls{grid-row:2;align-self:center}
+  .glyph{height:140px}
+  .dial{margin:16px 0 0;height:170px}
+  .moment .m-ring{width:420px}
+  #summary.screen{display:grid;grid-template-columns:1fr 1.1fr;grid-template-rows:auto 1fr;column-gap:96px}
+  #summary .top{grid-column:1/-1}
+  #summary .sum-stage{display:contents}
+  #summary .sum-ring{width:min(500px,62dvh);align-self:center}
+  #summary .sum-num{font-size:150px}
+  #summary .sum-right{align-self:center;display:flex;flex-direction:column;gap:32px}
+  .shape{height:240px}
+  h1,h2{text-wrap:balance}
+.large-title{font-size:44px} .date{font-size:17px}
+  .hole-title b{font-size:22px} .hole-title small{font-size:15px} .topar{font-size:22px}
+  #rec .rec-controls{width:100%;max-width:520px;justify-self:center}
+  .glyph{height:168px} .glyph .lbl{font-size:15px}
+  .putts{height:64px;grid-template-columns:72px 1fr} .putts>span{font-size:17px} .ruler{height:64px} .ruler-track span{font-size:28px;top:12px}
+  .btn{height:52px;border-radius:26px;font-size:17px} .undo{width:52px;height:52px;border-radius:26px} .rec-foot{grid-template-columns:52px 1fr;margin-top:20px}
+  .recent li{height:60px;font-size:17px} .recent .d{width:64px} .recent .s{font-size:19px} .list-head{font-size:15px}
+  .home-sub{font-size:19px} #home .course p{font-size:17px} #home .home-right{gap:28px;max-width:480px}
+  .stats b{font-size:44px} .stats>div>span{font-size:15px} .legend{font-size:15px} #summary .sum-sub{font-size:24px} #summary .sum-right{max-width:600px}
+  .m-word{font-size:64px} .m-num{font-size:180px} .m-meta{font-size:17px;gap:48px} .m-meta b{font-size:28px}
+}
+@media (prefers-reduced-motion:reduce){
+  .screen,.js .screen.is-on{transform:none!important;transition:opacity .2s linear,visibility 0s}
+  .m-ring,.m-word{transform:none!important}
+  *{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <section class="screen" id="home" aria-label="Play">
+    <header class="top"><h1 class="large-title">Play</h1><span class="date" id="today"></span></header>
+    <div class="home-stage">
+      <div class="ring home-ring" data-ring="home">
+        <div class="ring-core"><div class="home-num" id="homeNum"></div><div class="home-sub" id="homeThru"></div></div>
+      </div>
+      <div class="home-right">
+        <div class="course"><h2>Juniper Ridge</h2><p id="homeMeta"></p></div>
+        <div class="home-actions">
+          <button class="btn" id="resumeBtn" type="button"></button>
+          <button class="btn-quiet" id="newBtn" type="button">New Round</button>
+        </div>
+        <div>
+          <h3 class="list-head">Recent</h3>
+          <ul class="recent" id="recent"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="rec" aria-label="Hole recorder">
+    <header class="rec-top">
+      <button class="icon-btn" id="closeBtn" type="button" aria-label="Back to Play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="hole-title"><b id="holeTitle"></b><small id="holeMeta"></small></div>
+      <div class="topar" id="recToPar" aria-label="Total to par"></div>
+    </header>
+    <div class="rec-stage">
+      <div class="ring rec-ring" data-ring="rec">
+        <div class="ring-core">
+          <div class="hero is-ghost" id="hero" aria-hidden="true"></div>
+          <div class="hero-word" id="heroWord"></div>
+        </div>
+        <button class="hero-tap" id="heroTap" type="button" aria-label="Confirm strokes"></button>
+      </div>
+    </div>
+    <div class="rec-controls">
+      <div class="glyphs">
+        <div class="glyph" id="fwGlyph">
+          <svg viewBox="0 0 160 112" aria-hidden="true">
+            <path class="rough" data-z="L" d="M20 4Q40 4 52 8L40 108Q24 108 12 104Q2 100 4 88L10 16Q12 4 20 4Z"/>
+            <path class="rough" data-z="R" d="M140 4Q120 4 108 8L120 108Q136 108 148 104Q158 100 156 88L150 16Q148 4 140 4Z"/>
+            <path class="fw" d="M70 2H90Q96 2 97 8L112 100Q113 110 104 110H56Q47 110 48 100L63 8Q64 2 70 2Z"/>
+            <path class="stripe" d="M65 20H95L97 34H63Z M61 48H99L101 62H59Z M57 76H103L105 90H55Z"/>
+            <circle class="ball" id="fwBall" cx="80" cy="52" r="7"/>
+          </svg>
+          <button class="zone" style="left:0;width:33.4%" type="button" data-fw="L" aria-label="Fairway missed left" aria-pressed="false"></button>
+          <button class="zone" style="left:33.3%;width:33.4%" type="button" data-fw="C" aria-label="Fairway hit" aria-pressed="false"></button>
+          <button class="zone" style="right:0;width:33.4%" type="button" data-fw="R" aria-label="Fairway missed right" aria-pressed="false"></button>
+          <span class="lbl">Fairway</span>
+        </div>
+        <div class="glyph" id="grGlyph">
+          <svg viewBox="0 0 160 112" aria-hidden="true">
+            <path class="rough" id="grRough" d="M80 4C128 4 156 24 156 56S128 108 80 108S4 88 4 56S32 4 80 4Z"/>
+            <ellipse class="gr" cx="80" cy="58" rx="50" ry="32"/>
+            <path class="stripe" d="M44 40H116V48H38Z M32 62H128V70H34Z"/>
+            <path d="M88 58V20" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M88 20L104 26L88 32Z" fill="var(--double)"/>
+            <circle class="ball" id="grBall" cx="72" cy="50" r="7"/>
+          </svg>
+          <button class="zone" style="inset:0;width:100%" type="button" data-gr="miss" aria-label="Green missed" aria-pressed="false"></button>
+          <button class="zone" style="left:18%;right:18%;top:24%;bottom:20%;border-radius:50%" type="button" data-gr="hit" aria-label="Green in regulation" aria-pressed="false"></button>
+          <span class="lbl">Green</span>
+        </div>
+      </div>
+      <div class="putts"><span>Putts</span>
+        <div class="ruler" id="ruler" tabindex="0" role="slider" aria-label="Putts" aria-valuemin="0" aria-valuemax="6">
+          <div class="ruler-track" id="rulerTrack"></div><div class="ruler-mark"></div>
+        </div>
+      </div>
+      <div class="dial" id="dial" tabindex="0" role="slider" aria-label="Strokes" aria-valuemin="1" aria-valuemax="12">
+        <svg id="dialSvg" aria-hidden="true"></svg><div class="dial-fade"></div>
+      </div>
+      <div class="rec-foot">
+        <button class="undo" id="undoBtn" type="button" aria-label="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
+        <button class="btn" id="nextBtn" type="button">Next Hole</button>
+      </div>
+    </div>
+    <div class="moment" id="moment" role="status">
+      <div class="ring m-ring" data-ring="moment">
+        <div class="ring-core"><div class="m-num" id="mNum"></div></div>
+      </div>
+      <div class="m-word" id="mWord"></div>
+      <div class="m-meta" id="mMeta"></div>
+    </div>
+  </section>
+
+  <section class="screen" id="summary" aria-label="Round summary">
+    <header class="top"><h1 class="large-title">Juniper Ridge</h1><span class="date" id="sumDate"></span></header>
+    <div class="sum-stage">
+      <div class="ring sum-ring" data-ring="summary">
+        <div class="ring-core"><div class="sum-num" id="sumNum"></div><div class="sum-sub" id="sumSub"></div></div>
+      </div>
+      <div class="sum-right">
+        <svg class="shape" id="shape" role="img" aria-label="Score by hole"></svg>
+        <div class="legend"><span><i style="background:var(--accent)"></i>Under</span><span><i style="background:var(--par)"></i>Par</span><span><i style="background:var(--bogey)"></i>Bogey</span><span><i style="background:var(--double)"></i>Double+</span></div>
+        <div class="stats" id="stats"></div>
+        <button class="btn" id="doneBtn" type="button">Done</button>
+      </div>
+    </div>
+  </section>
+  <div class="live" id="live" aria-live="polite"></div>
+</main>
+<script>
+(() => {
+"use strict";
+document.documentElement.classList.add("js");
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const params = new URLSearchParams(location.search);
+const themeQ = params.get("theme");
+const darkQ = matchMedia("(prefers-color-scheme: dark)");
+const applyTheme = () => { document.documentElement.dataset.theme = themeQ || (darkQ.matches ? "dark" : "light"); };
+applyTheme(); darkQ.addEventListener("change", applyTheme);
+
+/* ---------- springs ---------- */
+const springs = new Set(); let last = 0, raf = 0;
+function loop(t) {
+  const dt = Math.min((t - (last || t)) / 1000, 1 / 30) || 1 / 60; last = t;
+  for (const s of springs) s.step(dt);
+  raf = springs.size ? requestAnimationFrame(loop) : (last = 0, 0);
+}
+class Spring {
+  constructor(v, o = {}) { this.x = v; this.v = 0; this.t = v; this.r = o.response ?? .42; this.z = o.damping ?? .86; this.on = o.onUpdate || (() => {}); this.done = null; }
+  to(t, o = {}) {
+    this.t = t; if (o.velocity != null) this.v = o.velocity; if (o.response) this.r = o.response; if (o.damping) this.z = o.damping;
+    this.done = o.onDone || null;
+    if (reduce.matches) { this.x = t; this.v = 0; this.on(t); this.done && this.done(); return this; }
+    springs.add(this); if (!raf) raf = requestAnimationFrame(loop); return this;
+  }
+  set(v) { this.x = this.t = v; this.v = 0; springs.delete(this); this.on(v); }
+  stop() { springs.delete(this); this.v = 0; }
+  step(dt) {
+    const k = (2 * Math.PI / this.r) ** 2, c = 4 * Math.PI * this.z / this.r;
+    const n = 4, h = dt / n;
+    for (let i = 0; i < n; i++) { this.v += (-k * (this.x - this.t) - c * this.v) * h; this.x += this.v * h; }
+    if (Math.abs(this.x - this.t) < 1e-3 && Math.abs(this.v) < 1e-2) { this.x = this.t; this.v = 0; springs.delete(this); this.on(this.x); const d = this.done; this.done = null; d && d(); return; }
+    this.on(this.x);
+  }
+}
+const haptic = (ms = 8) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+const project = (v, d = .998) => (v / 1000) * d / (1 - d);
+const rubber = (x, lim) => { const c = .55; return (1 - 1 / ((x * c / lim) + 1)) * lim; };
+
+/* ---------- rolling numbers ---------- */
+const isD = c => c >= "0" && c <= "9";
+class Roller {
+  constructor(el) { this.el = el; this.str = null; this.cols = []; }
+  set(val, dir = 1) {
+    const s = String(val); if (s === this.str) return;
+    const prev = this.str; this.str = s;
+    const same = prev && prev.length === s.length && [...s].every((c, i) => isD(c) === isD(prev[i]));
+    if (!same) {
+      this.el.textContent = ""; this.cols = [];
+      const wrap = document.createElement("span"); wrap.className = "roll"; wrap.setAttribute("aria-hidden", "true");
+      [...s].forEach(c => {
+        if (isD(c)) {
+          const col = document.createElement("span"); col.className = "col";
+          for (let d = 0; d < 10; d++) { const sp = document.createElement("span"); sp.textContent = d; col.appendChild(sp); }
+          wrap.appendChild(col);
+          const sp = new Spring(0, { response: .5, damping: .78, onUpdate: x => col.style.transform = `translateY(${-x}em)` });
+          const d = +c, start = Math.max(0, Math.min(9, d - dir));
+          sp.set(prev ? start : d); if (prev) sp.to(d);
+          this.cols.push({ col, sp, c });
+        } else {
+          const sp = document.createElement("span"); sp.className = "sign"; sp.textContent = c; wrap.appendChild(sp); this.cols.push({ sign: sp, c });
+        }
+      });
+      this.el.appendChild(wrap);
+      const lbl = document.createElement("span"); lbl.className = "live"; lbl.textContent = s; this.el.appendChild(lbl);
+      return;
+    }
+    [...s].forEach((c, i) => { const it = this.cols[i]; if (it.sp) it.sp.to(+c, { response: .5, damping: .78 }); else it.sign.textContent = c; it.c = c; });
+    this.el.querySelector(".live").textContent = s;
+  }
+}
+
+/* ---------- data ---------- */
+const PARS = [4,5,3,4,4,3,4,5,4, 4,3,5,4,4,3,4,5,4];
+const YDS = [392,538,176,418,365,204,441,512,387, 402,158,551,376,429,189,344,527,438];
+const blank = () => PARS.map(() => ({ s: null, p: null, fw: null, gr: null }));
+const SEED = [[5,2,"L",false],[4,1,"C",true],[3,2,null,true],[5,2,"R",false],[4,2,"C",true],[3,2,null,true],[5,2,"C",false]];
+const BACK = [[4,1,"C",true],[4,2,"C",true],[4,2,"L",false],[3,2,null,true],[5,2,"C",true],[4,2,"C",true],[5,2,"R",false],[3,2,null,true],[4,2,"C",true],[5,2,"L",true],[4,2,"C",true]];
+const fill = (h, rows, from) => rows.forEach((r, i) => Object.assign(h[from + i], { s: r[0], p: r[1], fw: r[2], gr: r[3] }));
+let S = { holes: blank(), cur: 7 }; fill(S.holes, SEED, 0);
+let hist = [];
+const diffOf = i => S.holes[i].s - PARS[i];
+const toPar = () => S.holes.reduce((a, h, i) => a + (h.s != null ? h.s - PARS[i] : 0), 0);
+const fmtPar = d => d === 0 ? "E" : d > 0 ? "+" + d : "\u2212" + Math.abs(d);
+const totTone = d => d < 0 ? "under" : "par";
+const tone = d => d <= -1 ? "under" : d === 0 ? "par" : d === 1 ? "bogey" : "double";
+const toneVar = d => `var(--${tone(d) === "under" ? "accent" : tone(d)})`;
+const NAMES = { "-3": "Albatross", "-2": "Eagle", "-1": "Birdie", "0": "Par", "1": "Bogey", "2": "Double Bogey", "3": "Triple Bogey" };
+const nameOf = d => NAMES[d] || (d > 0 ? "+" + d : "Ace");
+const played = () => S.holes.filter(h => h.s != null).length;
+const push = () => { hist.push(JSON.stringify(S)); if (hist.length > 60) hist.shift(); };
+
+/* ---------- ring ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const arc = (i, r = 92) => {
+  const gap = 5.5, a0 = (i * 20 + gap / 2 - 90) * Math.PI / 180, a1 = ((i + 1) * 20 - gap / 2 - 90) * Math.PI / 180;
+  return `M${100 + r * Math.cos(a0)} ${100 + r * Math.sin(a0)}A${r} ${r} 0 0 1 ${100 + r * Math.cos(a1)} ${100 + r * Math.sin(a1)}`;
+};
+const rings = {};
+function buildRing(el) {
+  const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 200 200"); svg.setAttribute("class", "segs"); svg.setAttribute("aria-hidden", "true");
+  const segs = [], fills = [];
+  for (let i = 0; i < 18; i++) {
+    const b = document.createElementNS(NS, "path"); b.setAttribute("d", arc(i)); b.setAttribute("class", "seg"); b.setAttribute("stroke-width", "7");
+    const f = document.createElementNS(NS, "path"); f.setAttribute("d", arc(i)); f.setAttribute("class", "seg-fill"); f.setAttribute("stroke-width", "7"); f.setAttribute("pathLength", "1");
+    f.style.strokeDasharray = "1 2"; f.style.strokeDashoffset = "1";
+    svg.append(b, f); segs.push(b); fills.push(f);
+  }
+  el.prepend(svg); return { segs, fills, state: Array(18).fill(null) };
+}
+function paintRing(name, { now = -1, animate = false, stagger = 0 } = {}) {
+  const R = rings[name] || (rings[name] = buildRing($(`[data-ring="${name}"]`)));
+  S.holes.forEach((h, i) => {
+    R.segs[i].classList.toggle("is-now", i === now);
+    const want = h.s != null ? toneVar(diffOf(i)) : null, f = R.fills[i];
+    if (want === R.state[i]) return;
+    R.state[i] = want;
+    if (want) {
+      f.style.stroke = want;
+      if (animate && !reduce.matches) {
+        f.style.transition = "none"; f.style.strokeDashoffset = "1"; f.getBoundingClientRect();
+        f.style.transition = `stroke-dashoffset .7s cubic-bezier(.32,.72,0,1) ${stagger * i}ms`; f.style.strokeDashoffset = "0";
+      } else { f.style.transition = "none"; f.style.strokeDashoffset = "0"; }
+    } else { f.style.transition = animate ? "stroke-dashoffset .35s" : "none"; f.style.strokeDashoffset = "1"; }
+  });
+  return R;
+}
+const resetRing = name => { const R = rings[name]; if (R) R.state.fill(null), R.fills.forEach(f => { f.style.transition = "none"; f.style.strokeDashoffset = "1"; }); };
+
+/* ---------- wheels ---------- */
+class Wheel {
+  constructor(el, o) {
+    Object.assign(this, o); this.el = el; this.idx = o.idx ?? 0; this.pos = -this.idx * this.step;
+    this.sp = new Spring(this.pos, { response: .38, damping: .82, onUpdate: x => { this.pos = x; this.draw(x); this.live(); } });
+    this.draw(this.pos);
+    el.addEventListener("pointerdown", e => this.down(e));
+    el.addEventListener("keydown", e => {
+      const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!k) return;
+      e.preventDefault(); this.go(Math.max(0, Math.min(this.count - 1, this.idx + k)), 0, true);
+    });
+  }
+  live() { const i = Math.max(0, Math.min(this.count - 1, Math.round(-this.pos / this.step))); if (i !== this.liveIdx) { if (this.liveIdx != null && this.dragging) haptic(6); this.liveIdx = i; this.onLive && this.onLive(i); } }
+  down(e) {
+    if (e.button > 0) return; this.el.setPointerCapture(e.pointerId); this.sp.stop();
+    this.dragging = true; this.x0 = e.clientX; this.p0 = this.pos; this.moved = 0; this.trail = [[e.timeStamp, e.clientX]];
+    this.el.style.cursor = "grabbing";
+    const mv = ev => {
+      const dx = (ev.clientX - this.x0) * this.ratio; this.moved = Math.max(this.moved, Math.abs(ev.clientX - this.x0));
+      let p = this.p0 + dx; const min = -(this.count - 1) * this.step;
+      if (p > 0) p = rubber(p, this.step * 1.2); if (p < min) p = min - rubber(min - p, this.step * 1.2);
+      this.pos = p; this.draw(p); this.live();
+      this.trail.push([ev.timeStamp, ev.clientX]); if (this.trail.length > 6) this.trail.shift();
+    };
+    const up = ev => {
+      this.el.removeEventListener("pointermove", mv); this.el.removeEventListener("pointerup", up); this.el.removeEventListener("pointercancel", up);
+      this.dragging = false; this.el.style.cursor = "";
+      if (this.moved < 6) { const r = this.el.getBoundingClientRect(); const off = Math.round((ev.clientX - (r.left + r.width / 2)) * this.ratio / this.step); this.go(Math.max(0, Math.min(this.count - 1, this.idx + off)), 0, true); return; }
+      const [t0, x0] = this.trail[0], dt = Math.max(1, ev.timeStamp - t0); const v = (ev.clientX - x0) / dt * 1000 * this.ratio;
+      const target = Math.max(0, Math.min(this.count - 1, Math.round(-(this.pos + project(v, .995)) / this.step)));
+      this.go(target, v, true);
+    };
+    this.el.addEventListener("pointermove", mv); this.el.addEventListener("pointerup", up); this.el.addEventListener("pointercancel", up);
+  }
+  go(i, v = 0, commit = false) {
+    const changed = i !== this.idx; this.idx = i;
+    this.sp.x = this.pos; this.sp.to(-i * this.step, { velocity: v, response: .38, damping: Math.abs(v) > 600 ? .72 : .86 });
+    this.el.setAttribute("aria-valuenow", this.label(i)); this.el.setAttribute("aria-valuetext", this.label(i));
+    if (commit) { haptic(10); this.onCommit && this.onCommit(i, changed); }
+  }
+  show(i) { this.idx = i; this.sp.x = this.pos; this.sp.to(-i * this.step, { response: .55, damping: .8 }); this.el.setAttribute("aria-valuenow", this.label(i)); }
+}
+
+/* strokes dial */
+const dialEl = $("#dial"), dialSvg = $("#dialSvg");
+const DR = 520, DA = 11, DN = 12; let dialW = 0, dialG, dialTexts = [], dialH = 0;
+function buildDial() {
+  dialW = Math.max(dialEl.clientWidth, 320); dialH = dialEl.clientHeight || 140;
+  dialSvg.setAttribute("width", dialW); dialSvg.setAttribute("height", dialH); dialSvg.setAttribute("viewBox", `0 0 ${dialW} ${dialH}`);
+  dialSvg.textContent = ""; const cx = dialW / 2, cy = DR + 26;
+  dialG = document.createElementNS(NS, "g");
+  const disc = document.createElementNS(NS, "circle"); disc.setAttribute("cx", cx); disc.setAttribute("cy", cy); disc.setAttribute("r", DR + 6); disc.setAttribute("class", "disc");
+  dialSvg.appendChild(disc);
+  for (let a = -40; a <= (DN - 1) * DA + 40; a += DA / 4) {
+    const major = Math.abs(a / DA - Math.round(a / DA)) < 1e-6 && a >= 0 && a <= (DN - 1) * DA;
+    const l = document.createElementNS(NS, "line"), r0 = DR - (major ? 18 : 10);
+    const rad = a * Math.PI / 180;
+    l.setAttribute("x1", cx + DR * Math.sin(rad)); l.setAttribute("y1", cy - DR * Math.cos(rad));
+    l.setAttribute("x2", cx + r0 * Math.sin(rad)); l.setAttribute("y2", cy - r0 * Math.cos(rad));
+    l.setAttribute("class", "tick" + (major ? " major" : "")); l.setAttribute("stroke-width", major ? 2.5 : 1.5);
+    dialG.appendChild(l);
+  }
+  const notch = document.createElementNS(NS, "rect");
+  notch.setAttribute("x", cx - 2.5); notch.setAttribute("y", 2); notch.setAttribute("width", 5); notch.setAttribute("height", 26); notch.setAttribute("rx", 2.5); notch.setAttribute("class", "index-mark");
+  dialTexts = [];
+  for (let i = 0; i < DN; i++) { const t = document.createElementNS(NS, "text"); t.textContent = i + 1; dialTexts.push(t); }
+  dialSvg.append(dialG, ...dialTexts, notch);
+}
+function drawDial(p) {
+  if (!dialG) return; const cx = dialW / 2, cy = DR + 26;
+  dialG.setAttribute("transform", `rotate(${p} ${cx} ${cy})`);
+  dialTexts.forEach((t, i) => {
+    const a = i * DA + p, rad = a * Math.PI / 180, r = DR - 52, d = Math.min(Math.abs(a), 44);
+    const s = 1.35 - d / 44 * .75, o = Math.max(0, 1 - d / 40);
+    t.setAttribute("transform", `translate(${cx + r * Math.sin(rad)} ${cy - r * Math.cos(rad)}) rotate(${a}) scale(${s})`);
+    t.style.opacity = o.toFixed(3);
+  });
+}
+buildDial();
+const strokes = new Wheel(dialEl, {
+  count: DN, step: DA, ratio: 180 / (Math.PI * DR) * 1.0, idx: 4, label: i => i + 1, draw: drawDial,
+  onLive: i => { if (strokes && strokes.dragging) heroPreview(i + 1); },
+  onCommit: i => setStrokes(i + 1)
+});
+
+/* putts ruler */
+const track = $("#rulerTrack"), PS = 64, PN = 7;
+for (let i = 0; i < PN; i++) { const sp = document.createElement("span"); sp.style.left = i * PS + "px"; sp.textContent = i === 6 ? "6+" : i; track.appendChild(sp); }
+for (let i = 0; i < PN * 4 - 3; i++) { if (i % 4 === 0) continue; const t = document.createElement("i"); t.style.left = i * PS / 4 + "px"; track.appendChild(t); }
+const puttSpans = $$("span", track);
+const putts = new Wheel($("#ruler"), {
+  count: PN, step: PS, ratio: 1, idx: 2, label: i => i,
+  draw: x => { track.style.transform = `translateX(${x}px)`; },
+  onLive: i => { if (putts && putts.dragging) puttSpans.forEach((s, j) => s.classList.toggle("is-sel", j === i)); },
+  onCommit: i => setPutts(i)
+});
+
+/* ---------- recorder ---------- */
+const hero = $("#hero"), heroR = new Roller(hero), heroWord = $("#heroWord"), recToPar = new Roller($("#recToPar")), holeTitle = new Roller($("#holeTitle"));
+const heroSp = new Spring(1, { response: .35, damping: .55, onUpdate: x => hero.style.transform = `scale(${x})` });
+const shakeSp = new Spring(0, { response: .3, damping: .35, onUpdate: x => hero.style.translate = `${x}px 0` });
+const live = $("#live"); const say = t => { live.textContent = t; };
+let lastHero = null;
+function heroPreview(n) {
+  heroR.set(n, lastHero != null && n < lastHero ? -1 : 1); lastHero = n;
+  const d = n - PARS[S.cur]; hero.classList.remove("is-ghost");
+  hero.style.color = toneVar(d) === "var(--par)" ? "var(--ink)" : `var(--${tone(d)}-ink, var(--accent-ink))`;
+  heroWord.textContent = nameOf(d); heroWord.className = "hero-word c-" + tone(d);
+}
+function renderHero() {
+  const h = S.holes[S.cur], par = PARS[S.cur];
+  if (h.s == null) { heroR.set(par, 1); lastHero = par; hero.classList.add("is-ghost"); hero.style.color = ""; heroWord.textContent = ""; }
+  else heroPreview(h.s);
+}
+const ballSp = {};
+function moveBall(id, x, y, show) {
+  const b = $("#" + id); b.classList.toggle("is-on", show);
+  const st = ballSp[id] || (ballSp[id] = { x: new Spring(+b.getAttribute("cx"), { onUpdate: v => b.setAttribute("cx", v) }), y: new Spring(+b.getAttribute("cy"), { onUpdate: v => b.setAttribute("cy", v) }) });
+  if (!show) { st.x.set(x); st.y.set(y); return; }
+  st.x.to(x, { response: .45, damping: .7 }); st.y.set(y + 30); st.y.to(y, { response: .5, damping: .45 });
+}
+const FWX = { L: 28, C: 80, R: 132 };
+function renderGlyphs(anim) {
+  const h = S.holes[S.cur], p3 = PARS[S.cur] === 3, fw = $("#fwGlyph"), gr = $("#grGlyph");
+  fw.classList.toggle("is-off", p3); fw.classList.toggle("is-hit", h.fw === "C");
+  $$(".rough", fw).forEach(r => r.classList.toggle("is-miss", h.fw === r.dataset.z));
+  $$("[data-fw]", fw).forEach(b => { b.setAttribute("aria-pressed", String(h.fw === b.dataset.fw)); b.disabled = p3; });
+  if (anim || !h.fw) moveBall("fwBall", FWX[h.fw || "C"], h.fw === "C" ? 44 : 70, !!h.fw);
+  gr.classList.toggle("is-hit", h.gr === true); $("#grRough").classList.toggle("is-miss", h.gr === false);
+  $$("[data-gr]", gr).forEach(b => b.setAttribute("aria-pressed", String((b.dataset.gr === "hit") === (h.gr === true) && h.gr != null)));
+  if (anim || h.gr == null) moveBall("grBall", h.gr === false ? 22 : 76, h.gr === false ? 82 : 60, h.gr != null);
+}
+function renderRec(dir = 0) {
+  const h = S.holes[S.cur], par = PARS[S.cur];
+  holeTitle.set("Hole " + (S.cur + 1), dir || 1);
+  $("#holeMeta").textContent = `Par ${par} \u00b7 ${YDS[S.cur]} yds`;
+  const tp = toPar(); recToPar.set(fmtPar(tp), 1); $("#recToPar").className = "topar c-" + totTone(tp);
+  renderHero(); renderGlyphs(true);
+  strokes.show((h.s ?? par) - 1);
+  putts.show(h.p ?? 2); puttSpans.forEach((s, j) => s.classList.toggle("is-sel", h.p === j));
+  $("#undoBtn").disabled = !hist.length;
+  $("#nextBtn").textContent = S.cur === 17 ? "Finish Round" : "Next Hole";
+  paintRing("rec", { now: S.cur, animate: true });
+}
+function setStrokes(n) {
+  const h = S.holes[S.cur]; if (h.s === n) { heroPreview(n); return; }
+  push(); h.s = n; heroPreview(n); heroSp.set(.94); heroSp.to(1, { velocity: 2 });
+  const tp = toPar(); recToPar.set(fmtPar(tp), 1); $("#recToPar").className = "topar c-" + totTone(tp);
+  $("#undoBtn").disabled = false; paintRing("rec", { now: S.cur, animate: true });
+  say(`${n} strokes, ${nameOf(n - PARS[S.cur])}`);
+}
+function setPutts(n) {
+  const h = S.holes[S.cur]; puttSpans.forEach((s, j) => s.classList.toggle("is-sel", j === n));
+  if (h.p === n) return; push(); h.p = n; $("#undoBtn").disabled = false; say(`${n} putts`);
+}
+$$("[data-fw]").forEach(b => b.addEventListener("click", () => {
+  const h = S.holes[S.cur]; push(); h.fw = h.fw === b.dataset.fw ? null : b.dataset.fw; haptic(10); renderGlyphs(true); $("#undoBtn").disabled = false;
+  say(h.fw ? { L: "Missed left", C: "Fairway hit", R: "Missed right" }[h.fw] : "Fairway cleared");
+}));
+$$("[data-gr]").forEach(b => b.addEventListener("click", e => {
+  e.stopPropagation(); const h = S.holes[S.cur], v = b.dataset.gr === "hit"; push(); h.gr = h.gr === v ? null : v; haptic(10); renderGlyphs(true); $("#undoBtn").disabled = false;
+  say(h.gr == null ? "Green cleared" : h.gr ? "Green in regulation" : "Green missed");
+}));
+$("#heroTap").addEventListener("click", () => { const h = S.holes[S.cur]; setStrokes(h.s ?? PARS[S.cur]); strokes.show((h.s) - 1); });
+$("#undoBtn").addEventListener("click", () => {
+  if (!hist.length) return; const prevCur = S.cur; S = JSON.parse(hist.pop()); haptic(6);
+  renderRec(S.cur < prevCur ? -1 : 1); say("Undone");
+});
+
+/* ---------- hole complete ---------- */
+let moment = null; const mNum = new Roller($("#mNum"));
+function segPoint(name, i) {
+  const el = $(`[data-ring="${name}"]`), r = el.getBoundingClientRect(), a = ((i + .5) * 20 - 90) * Math.PI / 180, k = r.width / 200;
+  return { x: r.left + (100 + 92 * Math.cos(a)) * k, y: r.top + (100 + 92 * Math.sin(a)) * k };
+}
+function ripple(p, color) {
+  if (reduce.matches) return; const app = $("#app").getBoundingClientRect();
+  for (let k = 0; k < 2; k++) {
+    const r = document.createElement("div"); r.className = "ripple"; r.style.left = p.x - app.left + "px"; r.style.top = p.y - app.top + "px"; r.style.borderColor = color;
+    $("#app").appendChild(r);
+    r.animate([{ transform: "scale(.4)", opacity: .9 }, { transform: `scale(${5 + k * 3})`, opacity: 0 }], { duration: 900 + k * 250, delay: k * 120, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }).onfinish = () => r.remove();
+  }
+}
+function next() {
+  const h = S.holes[S.cur];
+  if (h.s == null) { haptic(20); shakeSp.set(0); shakeSp.to(0, { velocity: 900 }); return; }
+  push(); const i = S.cur, d = diffOf(i), before = toPar() - d;
+  if (!reduce.matches) {
+    const r = hero.getBoundingClientRect(), app = $("#app").getBoundingClientRect(), p = segPoint("rec", i);
+    const fly = document.createElement("div"); fly.className = "fly"; fly.textContent = h.s;
+    fly.style.cssText = `left:${r.left - app.left}px;top:${r.top - app.top}px;width:${r.width}px;height:${r.height}px;font-size:${getComputedStyle(hero).fontSize};color:${toneVar(d)};display:grid;place-items:center`;
+    $("#app").appendChild(fly);
+    fly.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${p.x - r.left - r.width / 2}px,${p.y - r.top - r.height / 2}px) scale(.08)`, opacity: .2 }], { duration: 520, easing: "cubic-bezier(.5,0,.75,0)" }).onfinish = () => fly.remove();
+    hero.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" }).onfinish = a => setTimeout(() => hero.getAnimations().forEach(x => x.cancel()), 600);
+  }
+  haptic([10, 40, 10]);
+  setTimeout(() => showMoment(i, before), reduce.matches ? 0 : 380);
+}
+function showMoment(i, before, freeze) {
+  const h = S.holes[i], d = h.s - PARS[i];
+  resetRing("moment"); S.holes[i] = { ...h, s: null }; paintRing("moment"); S.holes[i] = h;
+  mNum.str = null; mNum.set(fmtPar(before)); $("#mNum").className = "m-num c-" + totTone(before);
+  $("#mWord").textContent = nameOf(d); $("#mWord").className = "m-word c-" + tone(d);
+  const fwT = PARS[i] === 3 ? null : { L: "Left", C: "Hit", R: "Right" }[h.fw] || "\u2013";
+  $("#mMeta").innerHTML = `<div><b>${h.s}</b>Strokes</div><div><b>${h.p ?? "\u2013"}</b>Putts</div>` + (fwT ? `<div><b>${fwT}</b>Fairway</div>` : "") + `<div><b>${h.gr == null ? "\u2013" : h.gr ? "Hit" : "Missed"}</b>Green</div>`;
+  $("#moment").classList.add("is-on");
+  setTimeout(() => { paintRing("moment", { now: -1, animate: true }); ripple(segPoint("moment", i), toneVar(d)); const tp = toPar(); mNum.set(fmtPar(tp), tp >= before ? 1 : -1); $("#mNum").className = "m-num c-" + totTone(tp); }, reduce.matches ? 0 : 180);
+  say(`Hole ${i + 1}: ${nameOf(d)}. ${fmtPar(toPar())} total.`);
+  if (freeze) return;
+  clearTimeout(moment); moment = setTimeout(endMoment, reduce.matches ? 1100 : 1500);
+}
+function endMoment() {
+  clearTimeout(moment); moment = null; $("#moment").classList.remove("is-on");
+  if (S.cur === 17) { go("summary"); return; }
+  S.cur++; renderRec(1);
+}
+$("#moment").addEventListener("click", () => { if (moment) endMoment(); });
+$("#nextBtn").addEventListener("click", next);
+
+/* ---------- home ---------- */
+const homeNum = new Roller($("#homeNum"));
+const RECENT = [["Nov 22", "Juniper Ridge", 76], ["Nov 15", "Juniper Ridge", 79], ["Nov 8", "Presidio Golf Course", 81]];
+$("#recent").innerHTML = RECENT.map(([d, c, s]) => `<li><span class="d">${d}</span><span class="c">${c}</span><span class="s">${s}</span><span class="tp">${fmtPar(s - 72)}</span></li>`).join("");
+const fmtDate = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(new Date(2026, 10, 28));
+$("#today").textContent = fmtDate; $("#sumDate").textContent = fmtDate;
+function renderHome() {
+  const n = played(), tp = toPar(), done = n === 18;
+  homeNum.str = null; homeNum.set(n ? fmtPar(tp) : "72"); $("#homeNum").className = "home-num" + (n ? " c-" + totTone(tp) : "");
+  $("#homeThru").textContent = n ? (done ? "Final" : `Thru ${n}`) : "Par";
+  $("#homeMeta").textContent = `Par 72 \u00b7 ${YDS.reduce((a, b) => a + b).toLocaleString("en-US")} yds`;
+  $("#resumeBtn").textContent = n && !done ? `Resume Hole ${S.cur + 1}` : "Start Round";
+  $("#newBtn").hidden = !n || done;
+  resetRing("home"); paintRing("home", { now: n && !done ? S.cur : -1, animate: true, stagger: 28 });
+}
+$("#resumeBtn").addEventListener("click", () => { if (played() === 18) { S = { holes: blank(), cur: 0 }; hist = []; } go("rec", { from: "home" }); });
+$("#newBtn").addEventListener("click", () => { S = { holes: blank(), cur: 0 }; hist = []; go("rec", { from: "home" }); });
+$("#closeBtn").addEventListener("click", () => go("home", { back: true, from: "rec" }));
+
+/* ---------- summary ---------- */
+const sumNum = new Roller($("#sumNum"));
+function renderSummary() {
+  const tot = S.holes.reduce((a, h) => a + (h.s || 0), 0), tp = toPar();
+  sumNum.str = null; sumNum.set(String(tot - 9 > 0 ? tot - 9 : tot)); setTimeout(() => sumNum.set(String(tot)), 60);
+  $("#sumSub").textContent = fmtPar(tp); $("#sumSub").className = "sum-sub c-" + totTone(tp);
+  resetRing("summary"); paintRing("summary", { animate: true, stagger: 40 });
+  const svg = $("#shape"), W = 360, H = 120, mid = 52, cw = W / 18; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("preserveAspectRatio", "none");
+  let g = `<line class="par" x1="0" x2="${W}" y1="${mid}" y2="${mid}"/>`;
+  S.holes.forEach((h, i) => {
+    const d = h.s - PARS[i], x = i * cw + cw / 2, len = Math.abs(d) * 18, y = d < 0 ? mid - len : mid;
+    g += d === 0 ? `<circle cx="${x}" cy="${mid}" r="4" fill="var(--par)" style="--i:${i}" class="bar"/>`
+      : `<rect x="${x - 4}" y="${d < 0 ? y - 4 : mid - 4}" width="8" height="${len + 8}" rx="4" fill="${toneVar(d)}" style="--i:${i}" class="bar"/>`;
+    if (i === 0 || i === 8 || i === 9 || i === 17) g += `<text x="${x}" y="${H - 4}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${i + 1}</text>`;
+  });
+  svg.innerHTML = g;
+  if (!reduce.matches) $$(".bar", svg).forEach((b, i) => b.animate([{ transform: "scaleY(0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 560, delay: 200 + i * 30, easing: "cubic-bezier(.34,1.4,.64,1)", fill: "backwards" }));
+  $$(".bar", svg).forEach(b => { b.style.transformBox = "fill-box"; b.style.transformOrigin = "center " + (b.tagName === "rect" && +b.getAttribute("y") < mid - 4 ? "bottom" : "top"); });
+  const fwE = S.holes.filter((h, i) => PARS[i] > 3), fwH = fwE.filter(h => h.fw === "C").length, gir = S.holes.filter(h => h.gr).length, pt = S.holes.reduce((a, h) => a + (h.p || 0), 0);
+  $("#stats").innerHTML = `<div><b data-r="${pt}"></b><span>Putts</span></div><div><b data-r="${fwH}/${fwE.length}"></b><span>Fairways</span></div><div><b data-r="${gir}/18"></b><span>Greens</span></div>`;
+  $$("[data-r]").forEach((b, i) => { const r = new Roller(b); r.set(b.dataset.r.replace(/\d/g, "0")); setTimeout(() => r.set(b.dataset.r, 1), 300 + i * 90); });
+}
+$("#doneBtn").addEventListener("click", () => go("home", { back: true }));
+
+/* ---------- navigation ---------- */
+let cur = null;
+function go(name, o = {}) {
+  const from = cur && $("#" + cur), to = $("#" + name);
+  const fromRing = o.from && $(`[data-ring="${o.from}"]`), r0 = fromRing && fromRing.getBoundingClientRect();
+  if (from) { from.classList.remove("is-on"); from.classList.toggle("is-back", !o.back); }
+  to.classList.remove("is-back"); if (o.back) to.classList.add("is-back"), to.getBoundingClientRect(), to.classList.remove("is-back");
+  to.classList.add("is-on"); cur = name; history.replaceState(null, "", "#" + name + location.search.replace(/^\?/, "?"));
+  if (name === "home") renderHome();
+  if (name === "rec") { buildDial(); renderRec(1); }
+  if (name === "summary") renderSummary();
+  const toRing = $(`[data-ring="${name}"]`);
+  if (r0 && toRing && !reduce.matches) {
+    const r1 = toRing.getBoundingClientRect();
+    toRing.animate([{ transform: `translate(${r0.left - r1.left + (r0.width - r1.width) / 2}px,${r0.top - r1.top + (r0.height - r1.height) / 2}px) scale(${r0.width / r1.width})` }, { transform: "none" }], { duration: 620, easing: "cubic-bezier(.32,.72,0,1)" });
+  }
+}
+addEventListener("resize", () => { if (cur === "rec") { buildDial(); drawDial(strokes.pos); } });
+addEventListener("keydown", e => { if (e.key === "Escape" && moment) endMoment(); });
+
+/* ---------- boot / hooks ---------- */
+const route = (location.hash || "#home").slice(1);
+window.__pin = {
+  go, state: () => S, strokes, putts, next, showMoment, endMoment,
+  fullRound() { S = { holes: blank(), cur: 17 }; fill(S.holes, SEED, 0); fill(S.holes, BACK, 7); },
+  setHole(sv, pv, fw, gr) { const h = S.holes[S.cur]; Object.assign(h, { s: sv, p: pv, fw, gr }); renderRec(); }
+};
+if (route === "summary") { __pin.fullRound(); go("summary"); }
+else if (route === "complete") { go("rec"); __pin.setHole(4, 1, "C", true); S.cur = 7; showMoment(7, toPar() - (S.holes[7].s - PARS[7]), true); }
+else if (route === "rec") go("rec");
+else go("home");
+})();
+</script>
+</body>
+</html>
