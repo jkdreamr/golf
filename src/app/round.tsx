@@ -8,6 +8,7 @@ import { getScoreToPar, summarizePerformance } from "../stats/engine";
 import { Dialog, InlineNotice, formatDate, formatNumber } from "./common";
 
 const emptyValues = (length: number) => Array.from({ length }, () => null as number | null);
+const tooManyPutts = ({ putts, score }: HoleRecord) => putts !== null && score !== null && putts > score;
 
 export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; onStarted: (round: Round, mode: "hole" | "table") => void }) {
   const courses = useLiveQuery(() => db.courses.orderBy("normalizedName").toArray(), []);
@@ -398,7 +399,8 @@ function NumberEntry({
   max,
   onChange,
   quickValue,
-  quickLabel
+  quickLabel,
+  error
 }: {
   label: string;
   value: number | null;
@@ -407,7 +409,9 @@ function NumberEntry({
   onChange: (value: number | null) => void;
   quickValue?: number | null;
   quickLabel?: string;
+  error?: string;
 }) {
+  const errorId = useId();
   return (
     <div className="entry-field">
       <label className="field__label" htmlFor={`entry-${label.toLowerCase().replace(/\W+/g, "-")}`}>{label}</label>
@@ -421,10 +425,13 @@ function NumberEntry({
           inputMode="numeric"
           value={value ?? ""}
           aria-label={label}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
         />
         <button type="button" className="stepper-button" aria-label={`Increase ${label.toLowerCase()}`} disabled={value === null || value >= max} onClick={() => onChange(value === null ? null : Math.min(max, value + 1))}>+</button>
       </div>
+      {error && <small id={errorId} className="form-error">{error}</small>}
       {quickValue !== undefined && quickValue !== null && (
         <button className="quick-set" type="button" onClick={() => onChange(quickValue)}>{quickLabel}</button>
       )}
@@ -577,7 +584,7 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
           <table className="bulk-table"><thead><tr><th>Hole</th><th>Par</th><th>Strokes</th><th>Putts</th><th>GIR</th><th>Fairway</th><th>Penalties</th></tr></thead>
             <tbody>{round.holes.map((item, index) => <tr key={item.number}>
               <th scope="row">{item.number}</th><td>{item.par ?? "—"}</td>
-              {(["score", "putts"] as const).map((field) => <td key={field}><input aria-label={`Hole ${item.number} ${field}`} type="number" inputMode="numeric" min={field === "score" ? 1 : 0} max={99} value={item[field] ?? ""} onChange={(event) => { const raw = event.target.value; if (!raw || event.target.validity.valid) record({ [field]: raw ? Number(raw) : null }, index); }} /></td>)}
+              {(["score", "putts"] as const).map((field) => <td key={field}><input aria-label={`Hole ${item.number} ${field}`} aria-invalid={field === "putts" && tooManyPutts(item) ? true : undefined} aria-describedby={field === "putts" && tooManyPutts(item) ? `putts-warning-${item.number}` : undefined} type="number" inputMode="numeric" min={field === "score" ? 1 : 0} max={99} value={item[field] ?? ""} onChange={(event) => { const raw = event.target.value; if (!raw || event.target.validity.valid) record({ [field]: raw ? Number(raw) : null }, index); }} />{field === "putts" && tooManyPutts(item) && <small id={`putts-warning-${item.number}`} className="form-error">Putts exceed strokes.</small>}</td>)}
               <td><select aria-label={`Hole ${item.number} GIR`} value={item.greenInRegulation === null ? "" : String(item.greenInRegulation)} onChange={(event) => record({ greenInRegulation: event.target.value === "" ? null : event.target.value === "true", approachMiss: null }, index)}><option value="">—</option><option value="true">Yes</option><option value="false">No</option></select></td>
               <td><select aria-label={`Hole ${item.number} fairway`} disabled={item.par !== 4 && item.par !== 5} value={item.fairway ?? ""} onChange={(event) => record({ fairway: (event.target.value || null) as FairwayResult }, index)}><option value="">—</option><option value="hit">Hit</option><option value="other">Miss</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option></select></td>
               <td><input aria-label={`Hole ${item.number} penalties`} type="number" inputMode="numeric" min={0} max={99} value={item.penalties ?? ""} onChange={(event) => { const raw = event.target.value; if (!raw || event.target.validity.valid) record({ penalties: raw ? Number(raw) : null }, index); }} /></td>
@@ -612,7 +619,7 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
             {par !== null && <button type="button" className="quick-set" onClick={() => record({ score: par })}>Set Par</button>}
           </div>
           <div className="hole-entry__secondary">
-            <NumberEntry label="Putts" value={hole.putts} min={0} max={8} onChange={(value) => record({ putts: value })} />
+            <NumberEntry label="Putts" value={hole.putts} min={0} max={8} error={tooManyPutts(hole) ? "Putts exceed strokes." : undefined} onChange={(value) => record({ putts: value })} />
             {!isTournament && <NumberEntry label="Penalties" value={hole.penalties} min={0} max={9} onChange={(value) => record({ penalties: value })} />}
           </div>
         </div>

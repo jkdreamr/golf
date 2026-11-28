@@ -63,10 +63,12 @@ describe("round persistence", () => {
     const round = await createRound({ courseName: "Pine Ridge", holeCount: 9 });
     const first = await saveHole(round.id, 0, { score: 0, putts: -3, penalties: -2 });
     expect(first.holes[0]).toMatchObject({ score: 1, putts: 0, penalties: 0 });
-    const second = await saveHole(round.id, 0, { score: 4, putts: 5 });
-    expect(second.holes[0]).toMatchObject({ score: 4, putts: 4 });
-    const corrected = await saveHole(round.id, 0, { score: 3 });
-    expect(corrected.holes[0]).toMatchObject({ score: 3, putts: 3 });
+    const second = await saveHole(round.id, 0, { score: 8, putts: 5 });
+    expect(second.holes[0]).toMatchObject({ score: 8, putts: 5 });
+    const firstDigit = await saveHole(round.id, 0, { score: 1 });
+    expect(firstDigit.holes[0]).toMatchObject({ score: 1, putts: 5 });
+    const corrected = await saveHole(round.id, 0, { score: 10 });
+    expect(corrected.holes[0]).toMatchObject({ score: 10, putts: 5 });
     const blank = await saveHole(round.id, 0, { score: null, putts: null, penalties: null });
     expect(blank.holes[0]).toMatchObject({ score: null, putts: null, penalties: null });
   });
