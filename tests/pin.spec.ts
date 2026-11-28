@@ -9,18 +9,20 @@ test("records a partial round, keeps zero and false, and shows it in Journal", a
   await page.getByRole("textbox", { name: "Course Name" }).fill("Pine Ridge");
   await page.getByRole("button", { name: "9", exact: true }).click();
   await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
-  await page.getByRole("button", { name: "Start Round", exact: true }).click();
-  await page.getByRole("button", { name: "Spreadsheet", exact: true }).click();
+  await page.getByRole("combobox", { name: /Entry/ }).selectOption("table");
+  await button(page, "Start Round").click();
   await page.getByRole("spinbutton", { name: "Hole 1 score", exact: true }).fill("4");
   await page.getByRole("spinbutton", { name: "Hole 1 putts", exact: true }).fill("0");
   await page.getByRole("combobox", { name: "Hole 1 GIR", exact: true }).selectOption("false");
-  await page.getByRole("button", { name: "Finish Round", exact: true }).click();
-  await expect(page.getByRole("button", { name: /Review Scorecard/ })).toBeVisible();
+  await page.getByRole("button", { name: "Finish round", exact: true }).click();
+  await button(page, "Done").click();
+  await expect(button(page, /Pine Ridge.*Last round/)).toBeVisible();
   await page.reload();
   await page.getByRole("link", { name: "Journal", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search History" }).fill("pine");
-  await page.getByRole("button", { name: "Open Round" }).click();
-  await page.getByRole("button", { name: "Spreadsheet", exact: true }).click();
+  await button(page, /Pine Ridge/).click();
+  await button(page, "Edit holes").click();
+  await button(page, "Spreadsheet").click();
   await expect(page.getByRole("spinbutton", { name: "Hole 1 putts", exact: true })).toHaveValue("0");
   await expect(page.getByRole("combobox", { name: "Hole 1 GIR", exact: true })).toHaveValue("false");
   await expect(page.getByRole("spinbutton", { name: "Hole 2 score", exact: true })).toHaveValue("");
@@ -32,7 +34,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await context.setOffline(true);
   const response = await page.reload();
   expect(response?.fromServiceWorker()).toBe(true);
-  await page.getByRole("link", { name: "Try the Demo" }).click();
+  await page.goto("/#demo");
   await expect(page.getByRole("heading", { name: "Game Trends" })).toBeVisible();
   await page.getByRole("button", { name: /^Fairways / }).click();
   await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
@@ -48,12 +50,12 @@ test("keeps unfinished tournament results private outside the recorder", async (
   await page.goto("/#game");
   await button(page, "Record a Round").click();
   await page.getByRole("textbox", { name: "Course Name" }).fill("Tournament Course");
-  await page.getByRole("combobox", { name: "Classification" }).selectOption("tournament");
+  await page.getByRole("combobox", { name: "Classify As" }).selectOption("tournament");
   await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
   await button(page, "Start Round").click();
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("3");
   await expect(page.getByText("Saved on this Device", { exact: true })).toBeAttached();
-  await button(page, "Back to Game").click();
+  await button(page, "Close round").click();
   await expect(page.getByText("In progress", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Journal", exact: true }).click();
   await expect(page.getByText(/In progress/)).toBeVisible();
@@ -62,6 +64,13 @@ test("keeps unfinished tournament results private outside the recorder", async (
 
 test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile }) => {
   await page.goto("/");
+  const instrument = page.getByRole("region", { name: "Interactive Record preview" });
+  await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
+  await expect(instrument.locator(".v3-hole-label")).toContainText("Hole 3");
+  await instrument.getByRole("button", { name: "Increase strokes" }).click();
+  await instrument.getByRole("button", { name: "Next hole" }).click();
+  await expect(instrument.locator(".v3-hole-label")).toContainText("Hole 4");
+  await page.goto("/#demo");
   await expect(button(page, /Hole 4, Score/)).toHaveClass(/scorecard__cell--eagle/);
   await button(page, /Hole 3, Score/).click();
   await expect(page.locator(".instrument-footer")).toContainText("Hole 3");
@@ -71,21 +80,14 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(page.locator(".instrument-footer")).toContainText("Hole 10");
   await button(page, "Putts").click();
   await expect(button(page, /Hole 10, Putts/)).toHaveAttribute("aria-pressed", "true");
-  await button(page, "Review This Round").click();
-  await expect(page.getByRole("region", { name: "Sample Round Summary" })).toBeVisible();
-  await button(page, "Made").click();
-  await expect(page.getByText("1 of 1 made", { exact: true })).toBeVisible();
-  await button(page, "Undo").click();
-  await expect(page.getByText("0 of 0 made", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Try the Demo" }).click();
   await expect(page.getByRole("combobox", { name: "Chart Metric", exact: true })).toHaveCount(0);
-  await page.getByText("More Metrics", { exact: true }).click();
+  await button(page, "More metrics").click();
   await button(page, "Putts / hole").click();
   await expect(page.getByRole("heading", { name: "Putts / hole", exact: true })).toBeVisible();
-  await expect(button(page, "Putts / hole")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, /^Putts /)).toHaveAttribute("aria-pressed", "true");
+  await button(page, "More metrics").click();
   await button(page, "Penalties / hole").click();
   await expect(page.getByRole("heading", { name: "Penalties / hole", exact: true })).toBeVisible();
-  await page.getByText("More Metrics", { exact: true }).click();
   await button(page, /^Fairways /).click();
   await expect(button(page, /^Fairways /)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Fairways hit", exact: true })).toBeVisible();
@@ -106,6 +108,12 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
 });
 
+async function finishEarly(page: Page) {
+  if (!(await button(page, "Finish round").isVisible())) await button(page, "More").click();
+  await button(page, "Finish round").click();
+  await button(page, "Done").click();
+}
+
 async function startRound(page: Page, course: string, template?: string) {
   await page.goto("/#game");
   await button(page, "Record").click();
@@ -121,6 +129,8 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   await startRound(page, "Juniper Live");
   const score = page.getByRole("spinbutton", { name: "Strokes on this Hole" });
   const progress = page.getByRole("button", { name: "Go to hole 1, recorded", exact: true });
+  const modal = page.getByRole("dialog", { name: "Record round" });
+  expect(await modal.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
   const steppers = [button(page, "Decrease strokes"), score, button(page, "Increase strokes")];
   if (isMobile) for (const control of steppers) {
     const bounds = (await control.boundingBox())!;
@@ -137,23 +147,25 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
       await button(page, "Decrease strokes").click();
       await expect(score).toHaveValue("4");
     }
-    if (hole < 9) await page.getByRole("button", { name: "Next Hole", exact: true }).last().click();
+    if (hole < 9) await page.getByRole("button", { name: "Next hole", exact: true }).last().click();
   }
+  await button(page, "More").click();
   await button(page, "Undo Last Change").click();
   await expect(score).toHaveValue("");
   await score.fill("4");
   await expect(progress).toBeVisible();
-  await expect(page.getByText("Saved on this Device", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved on this Device", { exact: true })).toBeAttached();
   await page.reload();
-  await button(page, /9 of 9 holes entered.*Resume Round/).click();
+  await button(page, /Resume Round: Juniper Live/).click();
   await button(page, /Go to hole 9, recorded/i).click();
   await expect(score).toHaveValue("4");
-  await button(page, "Finish Round").click();
-  await expect(button(page, /Juniper Live.*Review Scorecard/)).toBeVisible();
+  await button(page, "Finish round").click();
+  await button(page, "Done").click();
+  await expect(button(page, /Juniper Live.*Last round/)).toBeVisible();
   await page.getByRole("link", { name: "Journal", exact: true }).click();
-  await expect(page.getByText("round, 9 holes, casual")).toBeVisible();
-  await button(page, "Open Round").click();
-  await expect(page.getByRole("spinbutton", { name: "Strokes on this Hole" })).toHaveValue("4");
+  await expect(page.getByText("9 holes · casual")).toBeVisible();
+  await button(page, /Juniper Live/).click();
+  await expect(button(page, /Hole 1, Score: 4/)).toBeVisible();
 });
 
 test("adding a tee starts with a blank course card", async ({ page }) => {
@@ -165,7 +177,7 @@ test("adding a tee starts with a blank course card", async ({ page }) => {
   await page.getByRole("spinbutton", { name: "Hole 1 yardage", exact: true }).fill("380");
   await button(page, "Start Round").click();
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
-  await button(page, "Finish Round").click();
+  await finishEarly(page);
   await button(page, "Record").click();
   await page.getByRole("dialog").getByRole("button", { name: "Record a Round", exact: true }).click();
   await page.getByRole("combobox", { name: "Use a Saved Course" }).selectOption({ label: "Saved Course" });
@@ -182,9 +194,9 @@ test("adding a tee starts with a blank course card", async ({ page }) => {
   await par.clear();
   await yardage.clear();
   await button(page, "Start Round").click();
-  await expect(page.locator(".hole-entry__number")).toHaveText(/Hole 1\s*Par not set/);
+  await expect(page.locator(".v3-hole-label")).toHaveText("Hole 1");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
-  await button(page, "Finish Round").click();
+  await finishEarly(page);
   await button(page, "Record").click();
   await page.getByRole("dialog").getByRole("button", { name: "Record a Round", exact: true }).click();
   await page.getByRole("combobox", { name: "Use a Saved Course" }).selectOption({ label: "Saved Course" });
@@ -194,10 +206,10 @@ test("adding a tee starts with a blank course card", async ({ page }) => {
 
 const drills = [
   ["Putting ladder", "Made"],
-  ["Lag putting", "Inside the Circle"],
-  ["Up & down challenge", "Saved"],
+  ["Lag putting", "Made"],
+  ["Up & down challenge", "Made"],
   ["Wedge distance matrix", "Save Carry", /Measured Carry/],
-  ["Random approach challenge", "On the Green"],
+  ["Random approach challenge", "Made"],
   ["Club gapping", "Save Measurement", /Carry.*yd/]
 ] as const;
 
@@ -207,45 +219,56 @@ test("all six practice drills record and undo a result", async ({ page }) => {
   await expect(page.getByText("Six ways to work", { exact: true })).toHaveCount(0);
   await expect(page.locator(".routine-row__mark, .routine-row__content .eyebrow")).toHaveCount(0);
   for (const [routine, action, input] of drills) {
-    const card = page.locator(".routine-row").filter({ has: page.getByRole("heading", { name: routine, exact: true }) });
-    await card.getByRole("button", { name: "Start", exact: true }).click();
+    await button(page, new RegExp("^" + routine)).click();
+    const dialog = page.getByRole("dialog", { name: routine });
+    expect(await dialog.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
     if (input) await page.getByRole("spinbutton", { name: input }).fill("70");
     await button(page, action).click();
-    await expect(page.locator(".attempt-log__row")).toHaveCount(1);
-    await button(page, "Undo Last").click();
-    await expect(page.locator(".attempt-log__row")).toHaveCount(0);
-    await expect(button(page, "Undo Last")).toBeDisabled();
+    await expect(page.locator(".v3-attempt-dots [data-result]")).toHaveCount(1);
+    await button(page, "Undo").click();
+    await expect(page.locator(".v3-attempt-dots [data-result]")).toHaveCount(0);
+    await expect(button(page, "Undo")).toBeDisabled();
     await button(page, "Finish Session").click();
+    await button(page, "Done").click();
   }
 });
 
 test("template changes do not rename historical statistics", async ({ page }) => {
   await page.goto("/#data");
+  await button(page, "Templates").click();
   await button(page, "New Template").click();
   await page.getByLabel("Template Name").fill("Trackable");
   await page.getByLabel("Label", { exact: true }).fill("Original Field");
   await button(page, "Save Template").click();
   await startRound(page, "Historical Course", "Trackable");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await button(page, "More").click();
   await expect(page.getByLabel("Original Field", { exact: true })).toBeVisible();
   await page.getByLabel("Original Field", { exact: true }).fill("7");
-  await button(page, "Finish Round").click();
-  await page.getByText("More Metrics", { exact: true }).click();
+  await finishEarly(page);
+  await button(page, "More metrics").click();
   await button(page, "Original Field").click();
   await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuetext", /: 7\.00$/);
-  await page.getByRole("link", { name: "Data", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await button(page, "Templates").click();
   await page.locator(".journal-row").filter({ hasText: "Trackable" }).getByRole("button", { name: "Edit Template" }).click();
   await page.getByLabel("Label", { exact: true }).fill("Renamed Field");
   await button(page, "Save Template").click();
+  await expect(page.getByRole("dialog", { name: "Stat template" })).not.toBeVisible();
+  await page.getByRole("dialog", { name: "Templates", exact: true }).getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("link", { name: "Journal", exact: true }).click();
-  await button(page, "Open Round").click();
+  await button(page, /Historical Course/).click();
+  await button(page, "Edit holes").click();
+  await button(page, "Hole by hole").click();
   await button(page, "Go to hole 1, recorded").click();
+  await button(page, "More").click();
   await expect(page.getByLabel("Original Field", { exact: true })).toHaveValue("7");
   await expect(page.getByLabel("Renamed Field", { exact: true })).toHaveCount(0);
 });
 
 test("changing a template unit keeps old and new trends separate", async ({ page }) => {
   await page.goto("/#data");
+  await button(page, "Templates").click();
   await button(page, "New Template").click();
   await page.getByLabel("Template Name").fill("Distances");
   await page.getByLabel("Label", { exact: true }).fill("Carry");
@@ -253,19 +276,23 @@ test("changing a template unit keeps old and new trends separate", async ({ page
   await button(page, "Save Template").click();
   await startRound(page, "Yard Round", "Distances");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await button(page, "More").click();
   await page.getByRole("spinbutton", { name: /Carry/ }).fill("100");
-  await button(page, "Finish Round").click();
-  await page.getByRole("link", { name: "Data", exact: true }).click();
+  await finishEarly(page);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await button(page, "Templates").click();
   await page.locator(".journal-row").filter({ hasText: "Distances" }).getByRole("button", { name: "Edit Template" }).click();
   await page.getByLabel("Unit (optional)").fill("m");
   await button(page, "Save Template").click();
   await startRound(page, "Metric Round", "Distances");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await button(page, "More").click();
   await page.getByRole("spinbutton", { name: /Carry/ }).fill("91");
-  await button(page, "Finish Round").click();
-  await page.getByText("More Metrics", { exact: true }).click();
+  await finishEarly(page);
+  await button(page, "More metrics").click();
   await expect(button(page, /^Carry/)).toHaveCount(2);
   for (const [unit, value] of [["yd", "100"], ["m", "91"]]) {
+    if (unit === "m") await button(page, "More metrics").click();
     await button(page, `Carry (${unit})`).click();
     const chart = page.getByRole("slider", { name: "Select Round on Chart" });
     await expect(chart).toHaveAttribute("aria-valuemax", "0");
@@ -282,12 +309,14 @@ test("XLSX import previews mappings, preserves zero and false, deduplicates, and
   const workbook = { name: "rounds.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: write(book, { type: "buffer", bookType: "xlsx" }) as Buffer };
   await page.goto("/#data");
   for (const message of ["Imported 1 rounds; skipped 0 duplicates.", "Imported 0 rounds; skipped 1 duplicates."]) {
+    await button(page, "Import").click();
     await page.getByLabel("CSV or XLSX File").setInputFiles(workbook);
     await page.getByRole("combobox", { name: "Course", exact: true }).selectOption({ label: "Venue" });
     await expect(page.getByText(/Workbook Course.*1 holes/)).toBeVisible();
     await button(page, "Import Rounds").click();
     await expect(page.getByText(message, { exact: true })).toBeVisible();
   }
+  await button(page, "Export").click();
   for (const format of ["XLSX", "CSV"]) {
     const [download] = await Promise.all([page.waitForEvent("download"), button(page, format).click()]);
     const filename = await download.path();
@@ -299,7 +328,8 @@ test("XLSX import previews mappings, preserves zero and false, deduplicates, and
     expect(String(record.Penalties)).toBe("0");
     expect(String(record.GIR).toLowerCase()).toBe("false");
   }
-  await button(page, "Printable Sheet").click();
+  await button(page, "Close dialog").click();
+  await button(page, "Print stat sheet").click();
   const [pdf] = await Promise.all([page.waitForEvent("download"), button(page, "Download PDF").click()]);
   expect((await readFile((await pdf.path())!)).subarray(0, 4).toString()).toBe("%PDF");
 });
@@ -307,10 +337,11 @@ test("XLSX import previews mappings, preserves zero and false, deduplicates, and
 test("main screens have no WCAG A/AA axe violations or page overflow", async ({ page }) => {
   await startRound(page, "Accessibility Course");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
-  await button(page, "Finish Round").click();
-  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Your data"], ["demo", "Demo Scorecard"], ["home", "Your golf journal."]]) {
+  await finishEarly(page);
+  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Your golf journal."]]) {
     await page.goto("/#" + route);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await expect(page.locator("main select, main details, main textarea")).toHaveCount(0);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect.soft(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })), route).toEqual([]);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), route).toBe(true);
