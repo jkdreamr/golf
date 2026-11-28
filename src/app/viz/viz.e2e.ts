@@ -61,6 +61,10 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   await choose.selectOption("Putting profile");
   const profile = page.getByRole("region", { name: "Putting profile" });
   const distance = profile.getByRole("slider", { name: "Distance", exact: true });
+  const plot = profile.getByTestId("putting-plot");
+  await expect(plot.locator(".viz-putting-curve")).toHaveAttribute("d", /^M[^C]+C/);
+  await expect(plot.locator(".viz-putting-band")).toHaveAttribute("d", /^M[^C]+C.+L[^C]+C.+Z$/);
+  await expect(plot.locator(".viz-putting-axis")).toContainText("14 ft");
   await distance.press("End");
   await expect(distance).toHaveAttribute("aria-valuetext", "12 ft");
   const attempts = DEMO_PRACTICE.flatMap(({ attempts }) => attempts);
@@ -69,12 +73,13 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   await profile.getByRole("button", { name: "On course" }).click();
   await expect(profile).toContainText("Holed in one");
   await expect(distance).toHaveAttribute("aria-valuetext", "Over 6 to 10 ft");
-  const handle = async (x: number) => profile.getByTestId("putting-plot").evaluate((svg, x) => {
-    const point = new DOMPoint(x, 165).matrixTransform((svg as unknown as SVGSVGElement).getScreenCTM()!);
+  const handle = async (selector: string) => plot.evaluate((svg, selector) => {
+    const dot = svg.querySelector(selector)!;
+    const point = new DOMPoint(Number(dot.getAttribute("cx")), 110).matrixTransform((svg as unknown as SVGSVGElement).getScreenCTM()!);
     return { x: point.x, y: point.y };
-  }, x);
-  const from = await handle(114);
-  const to = await handle(368);
+  }, selector);
+  const from = await handle(".viz-putting-halo");
+  const to = await handle(".viz-putting-point:nth-last-of-type(1)");
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 4 });

@@ -119,17 +119,20 @@
 .viz-period button[aria-pressed="true"], .viz-matrix button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
 .viz-period strong { font-size: var(--text-title); }
 .viz-putting-layout { --chart-ink: var(--ink); }
-.viz-putting-plot { min-width: 0; }
-.viz-putting-plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: ew-resize; }
+.workspace .viz-compact-segments .segmented-control:not(.scorecard *) {
+  padding: 0; border: 0; background: none; box-shadow: none; gap: var(--space-1);
+}
+.viz-compact-segments .segment { min-height: 44px; padding-inline: var(--space-3); font-size: var(--text-label); }
+.viz-putting-plot { position: relative; min-width: 0; height: 300px; }
+.viz-putting-plot svg { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: ew-resize; }
 .viz-putting-green { fill: var(--surface-muted); fill-opacity: .32; }
 .viz-putting-arcs { fill: none; stroke: var(--line); }
 .viz-putting-arcs circle, .viz-putting-axis line, .viz-putting-interval, .viz-putting-cursor line,
-.viz-putting-point, .viz-putting-cup circle { vector-effect: non-scaling-stroke; }
+.viz-putting-point { vector-effect: non-scaling-stroke; }
 .viz-putting-axis text { fill: var(--ink-secondary); font-size: 12px; }
 .viz-putting-axis .viz-putting-axis-title { fill: var(--ink); font-size: 11px; font-weight: 600; }
 .viz-putting-axis line { stroke: var(--line); stroke-dasharray: 2 4; }
-.viz-putting-cup circle { fill: var(--surface); stroke: var(--ink-secondary); }
-.viz-putting-cup circle + circle { fill: var(--ink-secondary); }
+.viz-putting-cup ellipse { fill: var(--surface); stroke: var(--ink-secondary); }
 .viz-putting-band { fill: var(--chart-ink); fill-opacity: .12; }
 .viz-putting-interval { stroke: var(--line-strong); stroke-width: 3px; stroke-linecap: round; }
 .viz-putting-curve {
@@ -144,9 +147,16 @@
 .viz-putting-halo { fill: var(--surface); stroke: var(--chart-ink); stroke-opacity: .35; vector-effect: non-scaling-stroke; }
 .viz-putting-cursor { fill: var(--chart-ink); stroke: var(--chart-ink); }
 .viz-putting-cursor line { stroke-opacity: .55; stroke-dasharray: 3 4; }
-.viz-putting-range { margin: 0 var(--space-2); max-width: none; grid-template-columns: 1fr auto; gap: 0 var(--space-2); }
-.viz-putting-range span[aria-hidden] { font-weight: 600; color: var(--ink); }
-.viz-putting-range input { grid-column: 1 / -1; accent-color: var(--chart-ink); }
+.viz-putting-focus { fill: none; stroke: transparent; stroke-width: 2px; }
+.viz-putting-plot input:focus-visible + svg .viz-putting-halo { stroke: var(--chart-ink); stroke-opacity: 1; stroke-width: 3px; }
+.viz-putting-plot input:focus-visible + svg:not(:has(.viz-putting-halo)) .viz-putting-focus { stroke: var(--chart-ink); }
+.viz-putting-value {
+  fill: var(--ink); stroke: var(--surface); stroke-width: 4px; paint-order: stroke;
+  font-size: 12px; font-weight: 650;
+}
+@media (max-width: 720px) {
+  .viz-putting-plot { margin-inline: calc(-1 * var(--pin-gutter, 0px)); }
+}
 .viz-putting-panel { display: grid; align-content: center; gap: var(--space-4); min-width: 0; }
 .viz-putting-reading > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .viz-putting-reading strong { font-size: var(--text-reading); font-weight: 650; letter-spacing: -.055em; line-height: 1; }
@@ -226,7 +236,8 @@
   .viz-year, .viz-instrument-split { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
   .viz-compass-plot svg { height: 520px; max-width: none; }
   .viz-compass-panel { border-inline-start: 1px solid var(--line); padding: clamp(40px, 8cqi, 104px) var(--space-4) 0 var(--space-8); }
-  .viz-putting-plot svg { height: clamp(350px, 38cqi, 478px); }
+  .viz-putting-plot { height: 460px; }
+  .viz-putting-value { display: none; }
   .viz-putting-panel { border-inline-start: 1px solid var(--line); padding-inline: var(--space-8) var(--space-4); }
   .viz-putting-reading > div { display: grid; }
 }

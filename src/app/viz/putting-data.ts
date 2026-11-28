@@ -56,3 +56,25 @@ export function nearestDistance(rows: readonly PuttingBucket[], distance: number
   });
   return closest;
 }
+
+export function puttingCurve(points: readonly (readonly [number, number])[]) {
+  const widths = points.slice(1).map(([x], i) => x - points[i][0]);
+  const slopes = widths.map((width, i) => (points[i + 1][1] - points[i][1]) / width);
+  const tangents = points.map((_, i) => {
+    const before = slopes[i - 1], after = slopes[i];
+    if (before === undefined || after === undefined) return before ?? after ?? 0;
+    return before * after > 0 ? (before + after) / 2 : 0;
+  });
+  slopes.forEach((slope, i) => {
+    if (slope === 0) { tangents[i] = tangents[i + 1] = 0; return; }
+    const magnitude = Math.hypot(tangents[i] / slope, tangents[i + 1] / slope);
+    if (magnitude > 3) {
+      tangents[i] *= 3 / magnitude;
+      tangents[i + 1] *= 3 / magnitude;
+    }
+  });
+  return points.length ? `M${points[0].join(",")}` + widths.map((width, i) => {
+    const [x, y] = points[i], [endX, endY] = points[i + 1];
+    return `C${x + width / 3},${y + tangents[i] * width / 3} ${endX - width / 3},${endY - tangents[i + 1] * width / 3} ${endX},${endY}`;
+  }).join("") : "";
+}

@@ -2,7 +2,7 @@ import { fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_ROUNDS } from "../../data/demo";
 import { PuttingProfile } from "./putting";
-import { coursePuttingBuckets } from "./putting-data";
+import { coursePuttingBuckets, puttingCurve } from "./putting-data";
 
 const sample = DEMO_ROUNDS[0];
 const field = sample.templateFields[0];
@@ -16,6 +16,12 @@ const roundWith = (observations: { feet: number; putts: number | null }[]) => ({
 describe("Putting profile", () => {
   beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true })));
   afterEach(() => vi.unstubAllGlobals());
+
+  it("uses full cubic tangents through observations and stays flat across equal rates", () => {
+    expect(puttingCurve([[0, 0], [3, 3], [6, 3], [9, 0]])).toBe("M0,0C1,1 2,3 3,3C4,3 5,3 6,3C7,3 8,1 9,0");
+    expect(puttingCurve([])).toBe("");
+    expect(puttingCurve([[3, 2]])).toBe("M3,2");
+  });
 
   it("uses finite band middles and the recorded mean of the open band", () => {
     const buckets = coursePuttingBuckets([roundWith([
