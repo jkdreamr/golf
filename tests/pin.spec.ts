@@ -598,6 +598,7 @@ test("changing a template unit keeps old and new trends separate", async ({ page
   await button(page, "More").click();
   await page.getByRole("spinbutton", { name: /Carry/ }).fill("100");
   await finishEarly(page);
+  await button(page, "Back").click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await button(page, "Templates").click();
   await page.locator(".journal-row").filter({ hasText: "Distances" }).getByRole("button", { name: "Edit Template" }).click();
