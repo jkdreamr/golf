@@ -178,6 +178,7 @@ export function WedgeMatrix({ sessions }: { sessions: PracticeSession[] }) {
       </div>}
     </div>}
     {unlabelledWedges > 0 && <p className="viz-legend">Unlabelled measurements · {unlabelledWedges}</p>}
+    {clubs.length > 0 && <p className="viz-legend">Measured combinations · {measured} of {clubs.length * swings.length}</p>}
     <DataTable title="Wedge data" columns={["Club", "Swing", "Median (yd)", "Recorded", "Eligible"]}
       rows={cells.map(([key, { club, swing, band, values, eligible }]) => ({ key, cells: [club, swing, band ? yd(band.median) : "—", values.length, eligible] }))} />
   </Instrument>;
