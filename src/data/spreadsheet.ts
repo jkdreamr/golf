@@ -1,0 +1,120 @@
+import type { HoleRecord, Round, StatField } from "../domain/types";
+import { db } from "./database";
+
+export const columnNames = ["Course", "Date", "Tee", "Holes", "Hole", "Par", "Score", "Putts", "GIR", "Fairway", "Penalties", "Note"] as const;
+export type Column = typeof columnNames[number];
+export type Cell = string | number | boolean | null;
+export type Mapping = Record<Column, number>;
+export type Sheet = { headers: string[]; rows: Cell[][] };
+
+export function defaultMapping(headers: string[]): Mapping {
+  return Object.fromEntries(columnNames.map((name) => [name, headers.findIndex((header) => header.trim().toLowerCase() === name.toLowerCase())])) as Mapping;
+}
+
+export async function readSheet(file: File): Promise<Sheet> {
+  const XLSX = await import("xlsx");
+  const workbook = XLSX.read(await file.arrayBuffer(), { cellDates: true, raw: /\.csv$/i.test(file.name) });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!sheet) throw new Error("No worksheet found.");
+  const [head, ...rows] = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: null, blankrows: false });
+  if (!head?.length || !rows.length) throw new Error("Use a header row followed by at least one data row.");
+  return {
+    headers: head.map((item, index) => String(item ?? `Column ${index + 1}`)),
+    rows: rows.map((row) => row.map((item) => item instanceof Date ? item.toISOString() : item as Cell))
+  };
+}
+
+function optionalInteger(cell: Cell, lower: number, upper: number): number | null {
+  if (cell === null || (typeof cell === "string" && !cell.trim())) return null;
+  const value = Number(cell);
+  if (typeof cell === "boolean" || !Number.isInteger(value) || value < lower || value > upper) throw new Error(`Expected a whole number from ${lower} to ${upper}.`);
+  return value;
+}
+
+export function roundKey(round: Pick<Round, "courseName" | "startedAt" | "teeName" | "holeCount">): string {
+  return JSON.stringify([round.courseName.trim().toLowerCase(), round.startedAt, round.teeName.trim().toLowerCase(), round.holeCount]);
+}
+
+export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Round[]; errors: string[] } {
+  const used = new Set(Object.values(mapping));
+  const fields = sheet.headers.flatMap((label, index): Array<{ index: number; field: StatField }> => used.has(index) ? [] : [{
+    index, field: { id: `import:${index}:${label}`, label, kind: "text", unit: "", choices: [], min: null, max: null }
+  }]);
+  const errors: string[] = [];
+  const groups = new Map<string, Round>();
+  const now = new Date().toISOString();
+  if (["Course", "Date", "Hole", "Score"].some((col) => mapping[col as Column] < 0)) return { rounds: [], errors: ["Map Course, Date, Hole and Score. Score cells may be blank when unknown."] };
+  sheet.rows.forEach((row, index) => {
+    function cell(column: Column): Cell { return row[mapping[column]] ?? null; }
+    try {
+      const courseName = String(cell("Course") ?? "").trim();
+      const rawDate = String(cell("Date") ?? "").trim();
+      const date = new Date(rawDate);
+      const teeName = String(cell("Tee") ?? "").trim();
+      const number = optionalInteger(cell("Hole"), 1, 18);
+      const size = optionalInteger(cell("Holes"), 9, 18);
+      if (!courseName || !rawDate || !Number.isFinite(date.getTime()) || number === null) throw new Error("Course, valid date and hole number are required.");
+      if (size !== null && size !== 9 && size !== 18) throw new Error("Holes must be 9 or 18.");
+      const holeCount = size === 9 ? 9 : 18;
+      if (number > holeCount) throw new Error("Hole exceeds round length.");
+      const rawGIR = String(cell("GIR") ?? "").trim().toLowerCase();
+      const greenInRegulation = rawGIR === "" ? null : ["yes", "true", "1"].includes(rawGIR) ? true : ["no", "false", "0"].includes(rawGIR) ? false : undefined;
+      if (greenInRegulation === undefined) throw new Error("GIR must be yes/no or blank.");
+      const fairway = String(cell("Fairway") ?? "").trim().toLowerCase() as HoleRecord["fairway"];
+      if (fairway && !["hit", "left", "right", "short", "long", "other"].includes(fairway)) throw new Error("Fairway must be hit, left, right, short, long, other, or blank.");
+      const startedAt = date.toISOString();
+      const key = roundKey({ courseName, startedAt, teeName, holeCount });
+      const existing = groups.get(key);
+      if (existing?.holes[number - 1].played) throw new Error("Duplicate hole in this round.");
+      const hole: HoleRecord = {
+        number, played: true, par: optionalInteger(cell("Par"), 3, 6), yardage: null, score: optionalInteger(cell("Score"), 1, 99),
+        putts: optionalInteger(cell("Putts"), 0, 99), penalties: optionalInteger(cell("Penalties"), 0, 99),
+        greenInRegulation, fairway: fairway || null, approachMiss: null,
+        customValues: Object.fromEntries(fields.map(({ index: column, field }) => [field.id, row[column] ?? null])),
+        note: String(cell("Note") ?? "")
+      };
+      const round: Round = existing ?? {
+        id: crypto.randomUUID(), courseId: null, courseName, teeId: null, teeName, holeCount, startedAt, completedAt: startedAt,
+        status: "complete", classification: "casual", tournamentMode: false, templateId: "imported", templateName: "Imported",
+        templateFields: fields.map(({ field }) => field),
+        holes: Array.from({ length: holeCount }, (_, i) => ({
+          number: i + 1, played: false, par: null, yardage: null, score: null, putts: null, penalties: null, greenInRegulation: null,
+          fairway: null, approachMiss: null, customValues: {}, note: ""
+        })),
+        notes: "", tags: [], createdAt: now, updatedAt: now
+      };
+      round.holes[number - 1] = hole;
+      groups.set(key, round);
+    } catch (cause) {
+      errors.push(`Row ${index + 2}: ${cause instanceof Error ? cause.message : "Invalid cells."}`);
+    }
+  });
+  return { rounds: [...groups.values()], errors };
+}
+
+export async function importRounds(rounds: Round[]): Promise<{ added: number; skipped: number }> {
+  return db.transaction("rw", db.rounds, async () => {
+    const keys = new Set((await db.rounds.toArray()).map(roundKey));
+    const additions = rounds.filter((round) => {
+      const key = roundKey(round);
+      if (keys.has(key)) return false;
+      keys.add(key);
+      return true;
+    });
+    await db.rounds.bulkAdd(additions);
+    return { added: additions.length, skipped: rounds.length - additions.length };
+  });
+}
+
+export async function exportSheet(rounds: Round[], format: "csv" | "xlsx") {
+  const XLSX = await import("xlsx");
+  const fields = new Map(rounds.flatMap((round) => round.templateFields.map((field) => [field.id, field.label] as const)));
+  const rows = rounds.flatMap((round) => round.holes.filter((hole) => hole.played).map((hole) => [
+    round.courseName, round.startedAt, round.teeName, round.holeCount, hole.number, hole.par, hole.score, hole.putts, hole.greenInRegulation, hole.fairway, hole.penalties, hole.note,
+    ...[...fields.keys()].map((id) => hole.customValues[id] ?? null)
+  ]));
+  const safeRows = format === "csv" ? rows.map((row) => row.map((value) => typeof value === "string" && /^[\t\r\n\s]*[=+@-]/.test(value) ? `'${value}` : value)) : rows;
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[...columnNames, ...fields.values()], ...safeRows]), "Rounds");
+  XLSX.writeFile(workbook, `pin-rounds.${format}`);
+}

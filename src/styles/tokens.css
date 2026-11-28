@@ -1,0 +1,78 @@
+:root {
+  color-scheme: light;
+  --canvas: #f8f8f5;
+  --surface: #ffffff;
+  --surface-muted: #efefeb;
+  --surface-raised: #ffffff;
+  --ink: #121316;
+  --ink-secondary: #61636a;
+  --ink-tertiary: #898b90;
+  --line: #e2e3df;
+  --line-strong: #c9cbc7;
+  --accent: #2948f5;
+  --accent-strong: #1d3add;
+  --accent-soft: #e9edff;
+  --positive: #116442;
+  --positive-soft: #e3f4eb;
+  --negative: #bd3f3f;
+  --negative-soft: #f9e9e7;
+  --warning: #8c6119;
+  --shadow-soft: 0 12px 34px rgb(18 19 22 / 7%);
+  --shadow-sheet: 0 20px 70px rgb(18 19 22 / 15%);
+  --font-sans: Geist, "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --radius-sm: 9px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-xl: 30px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #121316;
+  --surface: #191a1f;
+  --surface-muted: #202126;
+  --surface-raised: #23242a;
+  --ink: #f8f8f5;
+  --ink-secondary: #b0b1b7;
+  --ink-tertiary: #85868e;
+  --line: #303137;
+  --line-strong: #494a52;
+  --accent: #889bff;
+  --accent-strong: #aab6ff;
+  --accent-soft: #252c50;
+  --positive: #6fc59d;
+  --positive-soft: #1e342b;
+  --negative: #f08b84;
+  --negative-soft: #3d2627;
+  --warning: #e3bd70;
+  --shadow-soft: 0 12px 34px rgb(0 0 0 / 18%);
+  --shadow-sheet: 0 20px 70px rgb(0 0 0 / 42%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --canvas: #121316;
+    --surface: #191a1f;
+    --surface-muted: #202126;
+    --surface-raised: #23242a;
+    --ink: #f8f8f5;
+    --ink-secondary: #b0b1b7;
+    --ink-tertiary: #85868e;
+    --line: #303137;
+    --line-strong: #494a52;
+    --accent: #889bff;
+    --accent-strong: #aab6ff;
+    --accent-soft: #252c50;
+    --positive: #6fc59d;
+    --positive-soft: #1e342b;
+    --negative: #f08b84;
+    --negative-soft: #3d2627;
+    --warning: #e3bd70;
+    --shadow-soft: 0 12px 34px rgb(0 0 0 / 18%);
+    --shadow-sheet: 0 20px 70px rgb(0 0 0 / 42%);
+  }
+}
