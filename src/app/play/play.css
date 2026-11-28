@@ -216,7 +216,7 @@
 .play-review__back svg { transform: scaleX(-1); }
 .play-review__overview {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, .95fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-5);
@@ -238,15 +238,8 @@
 .play-review__relative strong { color: var(--accent-strong); font-size: 1.2rem; font-weight: 650; }
 .play-review__highlights { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding-top: var(--space-2); color: var(--ink-secondary); font-size: .8125rem; }
 .play-review__highlights span + span::before { content: "·"; padding-right: var(--space-2); }
-.play-signature { display: grid; align-items: center; justify-items: center; justify-self: end; width: min(100%, 400px); min-width: 0; }
-.play-signature__art { max-width: 100%; height: auto; display: block; }
-.play-signature > .play-signature__art { width: 100%; cursor: pointer; }
-.play-signature__contours { fill: none; stroke: var(--accent-strong); stroke-linejoin: round; }
-.play-signature__marks { fill: var(--ink); stroke: var(--line-strong); stroke-width: 1; }
-.play-signature__marks [data-known="true"] { stroke: var(--ink-secondary); stroke-width: 1.5; }
-.play-signature__marks circle { stroke: none; fill: var(--accent); }
-.play-signature figcaption { display: flex; gap: 0 var(--space-2); align-items: center; justify-content: space-between; width: 100%; font-size: .75rem; color: var(--ink-secondary); }
-.play-signature .button { padding: 0; min-width: 44px; color: var(--accent-strong); }
+.play-review__overview .viz-signature { justify-self: center; }
+.play-review__overview .viz-signature__control { width: min(100%, 234px); margin-inline: auto; }
 .play-card { min-width: 0; }
 .play-review__body { padding-block: var(--space-3); }
 .play-card__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
@@ -286,7 +279,9 @@
 .play-review__footer { display: flex; gap: var(--space-2); border-top: 1px solid var(--line); }
 @media (min-width: 720px) {
   .play-review { padding-inline: var(--space-6); }
-  .play-review__overview { padding: 0 var(--space-3) 0 0; gap: var(--space-5); }
+  .play-review__overview { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); padding: 0 var(--space-3) 0 0; gap: var(--space-5); }
+  .play-review__overview .viz-signature { justify-self: end; }
+  .play-review__overview .viz-signature__control { width: 100%; }
   .play-review__result > div { padding-left: var(--space-2); }
   .play-review__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(186px, .4fr); gap: var(--space-5); }
   .play-review__inspector { border: 0; border-left: 1px solid var(--line); padding: var(--space-1) 0 0 var(--space-4); }
@@ -297,7 +292,4 @@
   .play-card__nines { display: none; }
   .play-card__cell { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); align-content: center; min-height: 55px; padding-inline: var(--space-1); }
   .play-review--completion { padding-top: max(var(--space-8), env(safe-area-inset-top)); }
-}
-@media (max-width: 359px) {
-  .play-signature figcaption { flex-wrap: wrap; justify-content: center; }
 }
