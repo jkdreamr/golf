@@ -44,6 +44,14 @@ test("the gallery links measured rounds, signature holes, and course visits", as
   await signature.press("ArrowRight");
   await expect(signature).toHaveAttribute("aria-valuenow", "2");
   await expect(signature).toHaveAttribute("aria-valuetext", /^Hole 2:/);
+  await signature.locator("svg").evaluate(async (svg) => {
+    const { x, y, width, height } = svg.getBoundingClientRect();
+    svg.dispatchEvent(new PointerEvent("pointermove", {
+      bubbles: true, pointerId: 1, pointerType: "mouse", clientX: x + width / 2, clientY: y + height * .9
+    }));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  await expect(signature).toHaveAttribute("aria-valuenow", "2");
   await page.evaluate(() => window.scrollTo(0, 0));
   await capture("round-signature");
   await page.getByRole("button", { name: "Signature data" }).click();
