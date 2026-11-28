@@ -1,0 +1,194 @@
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import type { BackupPayload, Round } from "../src/domain/types";
+
+const privateCourse = "Private Pines";
+const privateNote = "SECRET private round notes";
+
+test.beforeEach(async ({ context }, info) => {
+  if (!info.project.metadata.standalone) return;
+  await context.addInitScript(() => {
+    const match = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const result = match(query);
+      if (query === "(display-mode: standalone)") Object.defineProperty(result, "matches", { value: true });
+      return result;
+    };
+  });
+});
+
+function roundsForFocus(): Round[] {
+  return [1, 1, 2, 1, 2, 1, 2].map((threePutts, index) => {
+    const date = new Date(Date.UTC(2025, 5, index + 1, 12)).toISOString();
+    return {
+      id: `focus-round-${index + 1}`, courseId: null, courseName: privateCourse, teeId: null, teeName: "",
+      holeCount: 18, startedAt: date, completedAt: date, status: "complete", classification: "casual", tournamentMode: false,
+      templateId: "essential", templateName: "Essential", templateFields: [], notes: privateNote, tags: [],
+      createdAt: date, updatedAt: date,
+      holes: Array.from({ length: 18 }, (_, i) => ({
+        number: i + 1, par: 4, score: i < threePutts ? 5 : 4, yardage: null, played: true, putts: i < threePutts ? 3 : 2,
+        penalties: null, fairway: null, greenInRegulation: null, approachMiss: null, customValues: {}, note: ""
+      }))
+    };
+  });
+}
+
+async function seed(page: Page, tournament = false) {
+  const rounds = roundsForFocus();
+  const exportedAt = "2025-07-01T12:00:00.000Z";
+  if (tournament) rounds.push({
+    ...rounds[6], id: "tournament-round", status: "in-progress", classification: "tournament", tournamentMode: true,
+    completedAt: null, startedAt: exportedAt, updatedAt: exportedAt
+  });
+  const backup: BackupPayload = {
+    format: "pin-local-backup", version: 2, exportedAt,
+    data: {
+      rounds, aggregateRounds: [], courses: [], templates: [], routines: [], practiceSessions: [], journalEntries: [], preferences: [],
+      settings: tournament ? [{ key: "pin.focus", updatedAt: exportedAt, value: JSON.stringify({
+        version: 1, active: { goalId: "three-putts", startedAt: exportedAt, target: null, note: "" }, history: [], dismissedSuggestions: []
+      }) }] : []
+    }
+  };
+  await page.goto("/#settings");
+  await page.getByRole("button", { name: "Backup & restore" }).click();
+  const dialog = page.getByRole("dialog", { name: "Backup & restore" });
+  await dialog.getByLabel("Pin JSON Backup").setInputFiles({
+    name: "focus.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup))
+  });
+  await dialog.getByRole("button", { name: "Replace Local Data with Backup" }).click();
+  await expect(page.getByRole("status").getByText("Backup restored.")).toBeVisible();
+  await page.goto("/#focus");
+}
+
+async function capture(page: Page, info: TestInfo, state: "goals" | "active") {
+  const dir = process.env.PIN_FOCUS_SCREENSHOTS;
+  const resolution = info.project.name.startsWith("iPhone 15 ") ? "390x844"
+    : info.project.name.startsWith("Desktop Safari ") ? "1440x950" : null;
+  const theme = info.project.name.endsWith("dark") ? "dark" : "light";
+  if (dir && resolution && !info.project.metadata.standalone) {
+    await page.screenshot({ path: `${dir}/${state}-${resolution}-${theme}.png`, animations: "disabled", scale: "css" });
+  }
+}
+
+async function startFocus(page: Page) {
+  await page.getByRole("button", { name: /Fewer three-putts/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Fewer three-putts" });
+  await expect(dialog.getByText("1 per 18 holes")).toBeVisible();
+  await dialog.getByRole("button", { name: "Start focus" }).click();
+  await expect(page.getByRole("heading", { name: "Fewer three-putts" })).toBeVisible();
+}
+
+test("starts a suggested focus, opens its practice session, and completes it", async ({ page }, info) => {
+  await seed(page);
+  const suggested = page.getByRole("list", { name: "Suggested from your records" });
+  await expect(suggested.getByRole("button", { name: /Fewer three-putts/ })).toContainText("8 three-putts in your last 90 recorded holes");
+  await capture(page, info, "goals");
+  await startFocus(page);
+  const reading = page.getByRole("region", { name: "Focus readings" });
+  await expect(reading).toContainText("Baseline");
+  await expect(reading).toContainText("1 per 18 holes");
+  await expect(reading).toContainText("1.6");
+  await expect(reading).toContainText("Last 5 rounds · 90 recorded holes");
+  await expect(page.getByRole("slider")).toBeVisible();
+  await capture(page, info, "active");
+  if ((page.viewportSize()?.width ?? 0) >= 1200) {
+    const inspector = page.getByRole("complementary", { name: "Focus source record inspector" });
+    await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#journal?round=focus-round-7");
+    await page.keyboard.press("ArrowLeft");
+    await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#journal?round=focus-round-6");
+    await page.getByRole("slider").press("Home");
+    await expect(inspector.getByRole("link", { name: "Open record" })).toHaveAttribute("href", "#journal?round=focus-round-1");
+  }
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page).toHaveURL(/#practice\?session=[\w-]+$/);
+  await expect(page.getByRole("heading", { name: "Fewer three-putts practice" })).toBeVisible();
+  await page.goto("/#focus");
+  await expect(page.getByRole("link", { name: "Resume active practice" })).toBeAttached();
+  if ((page.viewportSize()?.width ?? 0) <= 720) {
+    const action = (await page.getByRole("button", { name: "Start practice" }).boundingBox())!;
+    const player = (await page.getByRole("link", { name: "Resume active practice" }).boundingBox())!;
+    expect(action.y + action.height).toBeLessThan(player.y);
+  }
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  const actions = page.getByRole("dialog", { name: "Focus actions" });
+  await actions.getByRole("button", { name: "Mark complete" }).click();
+  await expect(actions.getByText("Mark this focus complete?")).toBeVisible();
+  await actions.getByRole("button", { name: "Mark complete" }).click();
+  await expect(page.getByRole("heading", { name: "Focus", exact: true })).toBeVisible();
+});
+
+test("requires scorecard approval and shares only the chosen Ask ChatGPT context", async ({ browserName, context, page }) => {
+  await seed(page);
+  await startFocus(page);
+  const scorecard = page.getByRole("group", { name: "Temporary scorecard tracking" });
+  await expect(scorecard.getByText("Track first putt distance for 5 rounds")).toBeVisible();
+  await expect(scorecard.getByText("Active on the scorecard")).toHaveCount(0);
+  await page.reload();
+  await expect(scorecard.getByText("Track first putt distance for 5 rounds")).toBeVisible();
+  await scorecard.getByRole("button", { name: "Add to scorecard" }).click();
+  await expect(scorecard.getByText("Active on the scorecard")).toBeVisible();
+  await expect(scorecard.getByText("Track first putt distance for 5 rounds")).toHaveCount(0);
+
+  if (browserName === "chromium") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate(() => { window.open = (url) => {
+      document.documentElement.dataset.openedChatGpt = String(url);
+      return null;
+    }; });
+  }
+  await page.getByRole("button", { name: "Ask ChatGPT", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Ask ChatGPT" });
+  await dialog.getByRole("button", { name: "Which statistics should I start tracking?" }).click();
+  const preview = dialog.getByRole("textbox", { name: "Context preview" });
+  const text = await preview.inputValue();
+  expect(text).toContain("First putt distance coverage");
+  expect(text).not.toContain(privateCourse);
+  expect(text).not.toContain(privateNote);
+  expect(text).not.toContain("focus-round-");
+  const copy = dialog.getByRole("button", { name: "Copy and open ChatGPT" });
+  await expect(copy).toBeVisible();
+  if (browserName === "chromium") {
+    await copy.click();
+    await expect(dialog.getByRole("status")).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+    await expect(page.locator("html")).toHaveAttribute("data-opened-chat-gpt", "https://chatgpt.com/");
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new DOMException("Clipboard unavailable", "NotAllowedError"));
+      delete document.documentElement.dataset.openedChatGpt;
+    });
+    await copy.click();
+    await expect(dialog.getByRole("status")).toHaveText("Copy the selected text, then open ChatGPT.");
+    expect(await preview.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(text);
+    await expect(page.locator("html")).not.toHaveAttribute("data-opened-chat-gpt", "https://chatgpt.com/");
+  }
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await scorecard.getByRole("button", { name: "Retire" }).click();
+  await expect(scorecard).toHaveCount(0);
+});
+
+test("lists selectable goals without claiming weaknesses when history is empty", async ({ page }) => {
+  await page.goto("/#focus");
+  const goals = page.getByRole("list", { name: "Choose a goal" });
+  await expect(goals.getByRole("listitem")).toHaveCount(7);
+  await expect(goals.getByText("Not enough records yet")).toHaveCount(7);
+  await expect(page.getByRole("heading", { name: "Suggested from your records" })).toHaveCount(0);
+  await goals.getByRole("button", { name: /Fewer three-putts/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Fewer three-putts" });
+  await expect(dialog.getByText("No baseline yet")).toBeVisible();
+  await dialog.getByRole("spinbutton", { name: "Target" }).fill("0");
+  await dialog.getByRole("button", { name: "Start focus" }).click();
+  await expect(page.getByRole("region", { name: "Focus readings" }).getByText("Not recorded", { exact: true })).toHaveCount(2);
+  await expect(page.getByRole("slider")).toHaveCount(0);
+});
+
+test("pauses all Focus and Ask features while recording a tournament", async ({ page }) => {
+  await seed(page, true);
+  await expect(page.getByText("Focus pauses while a tournament round is being recorded.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Focus readings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ask ChatGPT" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Suggested from your records" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add to scorecard" })).toHaveCount(0);
+  const resume = page.getByRole("link", { name: "Back to the round" });
+  await expect(resume).toHaveAttribute("href", "#record?round=tournament-round");
+  await resume.click();
+  await expect(page.getByRole("dialog", { name: "Record round" })).toBeVisible();
+});
