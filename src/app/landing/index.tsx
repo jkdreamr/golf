@@ -239,7 +239,7 @@ function FocusDemo() {
   }
 
   return (
-    <div className="yardage-focus-stage">
+    <div className="yardage-focus-stage" data-session={attempts !== null}>
       <div className="yardage-glass yardage-source" aria-hidden="true">
         <div className="yardage-demo-label"><span>Round review</span><span>Last five sample rounds</span></div>
         <div className="yardage-source__body">

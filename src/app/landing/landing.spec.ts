@@ -64,9 +64,12 @@ test.describe("Pin landing", () => {
   });
 
   test("turns the sample review into a practice session and tallies both outcomes", async ({ page }) => {
-    await scrollScene(page, "chapter-practice", .65);
+    await scrollScene(page, "chapter-practice", .12);
     const practice = page.getByRole("region", { name: "Interactive Focus preview" });
+    const review = page.locator(".yardage-source");
+    await expect(review).toBeVisible();
     await practice.getByRole("button", { name: "Generate practice session" }).click();
+    await expect(review).toBeHidden();
     await expect(practice.getByRole("heading", { name: "Up & down challenge" })).toBeFocused();
     await practice.getByRole("button", { name: "Saved par" }).click();
     await practice.getByRole("button", { name: "Missed", exact: true }).click();
