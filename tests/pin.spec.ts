@@ -175,7 +175,10 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await jump("Trends", "#chapter-trends", .54);
   const preview = page.getByRole("region", { name: "Interactive Game preview" });
   const { average } = scoringTrend;
-  await expect(preview.locator(".chart-line")).toHaveCSS("stroke", strokeForChange(average.at(-1)! - average[0]));
+  const landingChange = average.at(-1)! - average[0];
+  const landingNeutral = colorScheme === "dark" ? "rgb(161, 161, 166)" : "rgb(110, 110, 115)";
+  await expect(preview.locator(".chart-line")).toHaveCSS("stroke",
+    landingChange < 0 ? "rgb(52, 199, 89)" : landingChange > 0 ? "rgb(255, 59, 48)" : landingNeutral);
   await page.locator(".yardage-nav").getByRole("link", { name: "Pin." }).click();
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });
   await pressPreview(instrument.getByRole("button", { name: /^Go to hole 3,/ }));
