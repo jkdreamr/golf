@@ -164,8 +164,8 @@ export interface RoundStartInput {
   location?: string;
   teeName?: string;
   holeCount: 9 | 18;
-  pars?: Array<number | null>;
-  yardages?: Array<number | null>;
+  pars?: Array<number | null | undefined>;
+  yardages?: Array<number | null | undefined>;
   classification?: RoundClassification;
   tournamentMode?: boolean;
   templateId?: string;

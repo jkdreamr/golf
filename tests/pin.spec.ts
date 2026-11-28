@@ -158,6 +158,20 @@ test("adding a tee starts with a blank course card", async ({ page }) => {
   await page.getByRole("combobox", { name: /Tees/ }).selectOption({ label: "Add a tee" });
   await expect(par).toBeEmpty();
   await expect(yardage).toBeEmpty();
+  await page.getByRole("combobox", { name: /Tees/ }).selectOption({ label: "Blue" });
+  await expect(par).toHaveValue("4");
+  await expect(yardage).toHaveValue("380");
+  await par.clear();
+  await yardage.clear();
+  await button(page, "Start Round").click();
+  await expect(page.locator(".hole-entry__number")).toHaveText(/Hole 1\s*Par —/);
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await button(page, "Finish Round").click();
+  await button(page, "Record").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Record a Round", exact: true }).click();
+  await page.getByRole("combobox", { name: "Use a Saved Course" }).selectOption({ label: "Saved Course" });
+  await expect(par).toBeEmpty();
+  await expect(yardage).toBeEmpty();
 });
 
 const drills = [

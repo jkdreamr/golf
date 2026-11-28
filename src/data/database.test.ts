@@ -52,11 +52,22 @@ describe("round persistence", () => {
   it("merges only recorded par and yardage values into a saved tee", async () => {
     const input = { courseName: "Pine Ridge", teeName: "Blue", holeCount: 9 } as const;
     const first = await createRound({ ...input, pars: [4, 3], yardages: [380, 145] });
-    const second = await createRound({ ...input, pars: [null, 4], yardages: [null, null] });
+    const second = await createRound({ ...input, pars: [undefined, 4] });
     const course = await db.courses.get(first.courseId!);
     expect(course?.tees[0]).toMatchObject({ pars: [4, 4, null, null, null, null, null, null, null], yardages: [380, 145, null, null, null, null, null, null, null] });
     expect(second.holes[0]).toMatchObject({ par: 4, yardage: 380 });
     expect((await db.rounds.get(first.id))?.holes[1]).toMatchObject({ par: 3, yardage: 145 });
+  });
+
+  it("clears only the tee fields explicitly set to unknown", async () => {
+    const input = { courseName: "Pine Ridge", teeName: "Blue", holeCount: 9 } as const;
+    const first = await createRound({ ...input, pars: [4, 3], yardages: [380, 145] });
+    const second = await createRound({ ...input, pars: [null], yardages: [null] });
+    const course = await db.courses.get(first.courseId!);
+    expect(course?.tees[0].pars.slice(0, 2)).toEqual([null, 3]);
+    expect(course?.tees[0].yardages.slice(0, 2)).toEqual([null, 145]);
+    expect(second.holes[0]).toMatchObject({ par: null, yardage: null });
+    expect(second.holes[1]).toMatchObject({ par: 3, yardage: 145 });
   });
 
   it("does not autosave scores or counts outside their valid bounds", async () => {

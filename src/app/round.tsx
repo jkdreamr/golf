@@ -7,7 +7,7 @@ import { applyHoleChanges, createRound, finishRound as finishRoundRecord, saveHo
 import { getScoreToPar, summarizePerformance } from "../stats/engine";
 import { Dialog, InlineNotice, formatDate, formatNumber } from "./common";
 
-const emptyValues = (length: number) => Array.from({ length }, () => null as number | null);
+type CardEdits = Array<number | null | undefined>;
 const tooManyPutts = ({ putts, score }: HoleRecord) => putts !== null && score !== null && putts > score;
 
 export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; onStarted: (round: Round, mode: "hole" | "table") => void }) {
@@ -20,8 +20,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
   const [teeName, setTeeName] = useState("");
   const [teeId, setTeeId] = useState("");
   const [holeCount, setHoleCount] = useState<9 | 18>(18);
-  const [pars, setPars] = useState<Array<number | null>>(emptyValues(18));
-  const [yardages, setYardages] = useState<Array<number | null>>(emptyValues(18));
+  const [pars, setPars] = useState<CardEdits>([]);
+  const [yardages, setYardages] = useState<CardEdits>([]);
   const [classification, setClassification] = useState<RoundClassification>("casual");
   const [tournamentMode, setTournamentMode] = useState(false);
   const [entryMode, setEntryMode] = useState<"hole" | "table">("hole");
@@ -35,6 +35,11 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
   const selectedCourse = courses?.find((course) => course.id === courseId);
   const selectedTee = selectedCourse?.tees.find((tee) => tee.id === teeId);
 
+  function resetCardEdits() {
+    setPars([]);
+    setYardages([]);
+  }
+
   function selectCourse(course: Course | undefined) {
     setCourseId(course?.id ?? "");
     setCourseName(course?.name ?? "");
@@ -42,8 +47,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     const tee = course?.tees[0];
     setTeeName(tee?.name ?? "");
     setTeeId(tee?.id ?? "");
-    setPars(Array.from({ length: 18 }, (_, index) => tee?.pars[index] ?? null));
-    setYardages(Array.from({ length: 18 }, (_, index) => tee?.yardages[index] ?? null));
+    resetCardEdits();
   }
 
   function changeHoleCount(value: 9 | 18) {
@@ -54,29 +58,30 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     setTeeName(value);
     const matched = selectedCourse?.tees.find((tee) => tee.name === value);
     setTeeId(matched?.id ?? "");
-    if (matched) {
-      setPars(Array.from({ length: 18 }, (_, index) => matched.pars[index] ?? null));
-      setYardages(Array.from({ length: 18 }, (_, index) => matched.yardages[index] ?? null));
-    }
+    if (matched) resetCardEdits();
   }
 
   function updateArray(
-    setter: React.Dispatch<React.SetStateAction<Array<number | null>>>,
+    setter: React.Dispatch<React.SetStateAction<CardEdits>>,
     index: number,
     raw: string
   ) {
     const value = raw === "" ? null : Number(raw);
-    setter((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)));
+    setter((current) => {
+      const edited = current.slice();
+      edited[index] = value;
+      return edited;
+    });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const invalidPar = pars.slice(0, holeCount).find((par) => par !== null && (!Number.isInteger(par) || par < 3 || par > 6));
+    const invalidPar = pars.slice(0, holeCount).find((par) => typeof par === "number" && (!Number.isInteger(par) || par < 3 || par > 6));
     if (invalidPar !== undefined) {
       setError("Pars must be whole numbers between 3 and 6. Leave an unknown par blank.");
       return;
     }
-    const invalidYardage = yardages.slice(0, holeCount).find((yardage) => yardage !== null && (!Number.isInteger(yardage) || yardage < 0 || yardage > 900));
+    const invalidYardage = yardages.slice(0, holeCount).find((yardage) => typeof yardage === "number" && (!Number.isInteger(yardage) || yardage < 0 || yardage > 900));
     if (invalidYardage !== undefined) {
       setError("Yardages must be whole numbers between 0 and 900, or blank when unknown.");
       return;
@@ -157,8 +162,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
                 const tee = selectedCourse.tees.find((candidate) => candidate.id === event.target.value);
                 setTeeId(tee?.id ?? "");
                 setTeeName(tee?.name ?? "");
-                setPars(Array.from({ length: 18 }, (_, index) => tee?.pars[index] ?? null));
-                setYardages(Array.from({ length: 18 }, (_, index) => tee?.yardages[index] ?? null));
+                resetCardEdits();
               }}>
                 <option value="">Add a tee</option>
                 {selectedCourse.tees.map((tee) => <option value={tee.id} key={tee.id}>{tee.name || "Unnamed tee"}</option>)}
@@ -198,11 +202,11 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
                 <strong>#{index + 1}</strong>
                 <label>
                   <span className="sr-only">Hole {index + 1} par</span>
-                  <input type="number" min="3" max="6" inputMode="numeric" aria-label={`Hole ${index + 1} par`} value={pars[index] ?? ""} onChange={(event) => updateArray(setPars, index, event.target.value)} />
+                  <input type="number" min="3" max="6" inputMode="numeric" aria-label={`Hole ${index + 1} par`} value={(pars[index] === undefined ? selectedTee?.pars[index] : pars[index]) ?? ""} onChange={(event) => updateArray(setPars, index, event.target.value)} />
                 </label>
                 <label>
                   <span className="sr-only">Hole {index + 1} yardage</span>
-                  <input type="number" min="0" max="900" inputMode="numeric" aria-label={`Hole ${index + 1} yardage`} value={yardages[index] ?? ""} onChange={(event) => updateArray(setYardages, index, event.target.value)} />
+                  <input type="number" min="0" max="900" inputMode="numeric" aria-label={`Hole ${index + 1} yardage`} value={(yardages[index] === undefined ? selectedTee?.yardages[index] : yardages[index]) ?? ""} onChange={(event) => updateArray(setYardages, index, event.target.value)} />
                 </label>
               </div>
             ))}

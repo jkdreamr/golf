@@ -41,12 +41,12 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
       const existing = await db.courses.where("normalizedName").equals(normalizedName).first();
       const existingTee = existing?.tees.find((candidate) => normalizeCourseName(candidate.name) === normalizeCourseName(teeName));
       const cardLength = Math.max(input.holeCount, existingTee?.pars.length ?? 0, existingTee?.yardages.length ?? 0);
-      const tee = teeName || input.pars?.some((value) => value !== null) || input.yardages?.some((value) => value !== null) || existingTee
+      const tee = teeName || input.pars?.some((value) => typeof value === "number") || input.yardages?.some((value) => typeof value === "number") || existingTee
         ? {
             id: existingTee?.id ?? createId(),
             name: teeName,
-            pars: Array.from({ length: cardLength }, (_, index) => input.pars?.[index] ?? existingTee?.pars[index] ?? null),
-            yardages: Array.from({ length: cardLength }, (_, index) => input.yardages?.[index] ?? existingTee?.yardages[index] ?? null)
+            pars: Array.from({ length: cardLength }, (_, index) => teeValue(input.pars?.[index], existingTee?.pars[index])),
+            yardages: Array.from({ length: cardLength }, (_, index) => teeValue(input.yardages?.[index], existingTee?.yardages[index]))
           }
         : null;
 
@@ -110,6 +110,10 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
 
   await db.rounds.add(round);
   return round;
+}
+
+function teeValue(edited: number | null | undefined, saved: number | null | undefined) {
+  return edited === undefined ? saved ?? null : edited;
 }
 
 export async function saveRound(round: Round): Promise<Round> {
