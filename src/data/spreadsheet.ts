@@ -78,6 +78,7 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Importe
         customValues: Object.fromEntries(fields.map(({ index: column, field }) => [field.id, row[column] ?? null])),
         note: String(cell("Note") ?? "")
       };
+      if (hole.score !== null && hole.putts !== null && hole.putts > hole.score) throw new Error("Putts cannot exceed strokes.");
       const round: ImportedRound = existing ?? {
         id: id || crypto.randomUUID(), hasSpreadsheetId: Boolean(id),
         courseId: null, courseName, teeId: null, teeName, holeCount, startedAt, completedAt: startedAt,

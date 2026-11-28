@@ -120,6 +120,11 @@ export async function saveRound(round: Round): Promise<Round> {
 
 export function applyHoleChanges(hole: HoleRecord, changes: Partial<Omit<HoleRecord, "number">>): HoleRecord {
   const next = { ...hole, ...changes, number: hole.number };
+  const count = (value: number | null, min: number) => value === null || !Number.isFinite(value) ? null : Math.max(min, Math.trunc(value));
+  next.score = count(next.score, 1);
+  next.putts = count(next.putts, 0);
+  next.penalties = count(next.penalties, 0);
+  if (next.score !== null && next.putts !== null) next.putts = Math.min(next.putts, next.score);
   const hasEnteredValue =
     next.score !== null ||
     next.putts !== null ||

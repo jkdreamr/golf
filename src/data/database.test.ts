@@ -59,6 +59,18 @@ describe("round persistence", () => {
     expect((await db.rounds.get(first.id))?.holes[1]).toMatchObject({ par: 3, yardage: 145 });
   });
 
+  it("does not autosave scores or counts outside their valid bounds", async () => {
+    const round = await createRound({ courseName: "Pine Ridge", holeCount: 9 });
+    const first = await saveHole(round.id, 0, { score: 0, putts: -3, penalties: -2 });
+    expect(first.holes[0]).toMatchObject({ score: 1, putts: 0, penalties: 0 });
+    const second = await saveHole(round.id, 0, { score: 4, putts: 5 });
+    expect(second.holes[0]).toMatchObject({ score: 4, putts: 4 });
+    const corrected = await saveHole(round.id, 0, { score: 3 });
+    expect(corrected.holes[0]).toMatchObject({ score: 3, putts: 3 });
+    const blank = await saveHole(round.id, 0, { score: null, putts: null, penalties: null });
+    expect(blank.holes[0]).toMatchObject({ score: null, putts: null, penalties: null });
+  });
+
   it("upgrades legacy rounds and adds the journal table", async () => {
     const name = `pin-migration-${crypto.randomUUID()}`;
     const oldDatabase = new Dexie(name);
