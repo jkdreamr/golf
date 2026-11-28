@@ -1,0 +1,12 @@
+{
+  "name": "pin-v3-prototypes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "catalog": "vite catalog",
+    "hole": "vite hole",
+    "build": "vite build catalog --base ./ && vite build hole --base ./",
+    "test": "node --test"
+  },
+  "devDependencies": { "@playwright/test": "^1.55.0", "vite": "^7.0.0" }
+}

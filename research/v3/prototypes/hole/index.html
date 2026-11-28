@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pin · Yardage Book</title></head>
+<body>
+<header class="sitebar"><a class="brand" id="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3l13 4-13 4m5 10H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Pin</a><div class="tools"><a class="pill" id="print-link">Print View</a><button class="pill" id="print" hidden>Print / Save PDF</button><button class="icon" id="theme" aria-label="Change appearance">◐</button></div></header>
+<main>
+  <div class="sheet">
+    <section class="heading" aria-label="Hole overview">
+      <p class="kicker" id="course"></p>
+      <div class="hero"><h1 id="title">Yardage Book</h1><span id="par"></span><div class="stepper"><button class="icon" id="previous" aria-label="Previous hole">‹</button><button class="icon" id="next" aria-label="Next hole">›</button></div></div>
+      <p class="sub" id="length"></p>
+    </section>
+    <figure class="map-frame">
+      <svg id="map" viewBox="0 0 480 535" role="img" aria-label="Hole map"></svg>
+      <div class="zoom" aria-label="Map zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Reset zoom">↺</button></div>
+      <figcaption><span>Not Elevation</span><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></figcaption>
+    </figure>
+    <div class="sidebar">
+      <section class="panel distances"><h2>Green From Tee <span>(yd)</span></h2><div class="metrics" id="metrics"></div></section>
+      <section class="panel strategy"><h2>Hazard Carries</h2><ul id="carries"></ul><p id="carry-note" class="credit">Tee to Far Edge</p></section>
+      <div class="legend"><span><i class="fairway"></i>Fairway</span><span><i class="green"></i>Green</span><span><i class="bunker"></i>Bunker</span><span><i class="water"></i>Water</span></div>
+      <p class="credit">OSM estimates only. Not for live ranging.<span class="print-credit">openstreetmap.org/copyright</span></p>
+    </div>
+    <nav class="holes" aria-label="Select a hole"><div class="hole-label"><h2>Hole Guide</h2><span>1–18</span></div><div id="holes" class="hole-grid"></div></nav>
+  </div>
+  <p id="error" class="credit" role="status"></p>
+</main>
+<script type="module" src="./main.js"></script>
+</body></html>
