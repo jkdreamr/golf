@@ -32,7 +32,7 @@ export function useWorkspaceMotion(canvas: RefObject<HTMLDivElement | null>, rou
 
   function slide(from: string, to: string, milliseconds = duration) {
     animation.current?.cancel();
-    if (!matchMedia(reduced).matches) animation.current = canvas.current?.animate({ translate: [from, to] }, {
+    if (!matchMedia(reduced).matches) animation.current = canvas.current?.animate({ left: [from, to] }, {
       duration: milliseconds, easing: spring
     }) ?? null;
   }
@@ -55,10 +55,10 @@ export function useWorkspaceMotion(canvas: RefObject<HTMLDivElement | null>, rou
     movingBack.current = false;
     drag.current = null;
     const node = canvas.current;
-    node?.style.removeProperty("translate");
+    node?.style.removeProperty("left");
     animation.current?.cancel();
     if (!node || !matchMedia(mobile).matches || matchMedia(reduced).matches || (!detail && !back)) return;
-    slide(back ? "-12% 0" : "100% 0", "0 0");
+    slide(back ? "-12%" : "100%", "0px");
   }, [canvas, detail, standalone, url]);
 
   function start(event: PointerEvent<HTMLDivElement>) {
@@ -77,7 +77,7 @@ export function useWorkspaceMotion(canvas: RefObject<HTMLDivElement | null>, rou
       finish(event, true);
       return;
     }
-    if (canvas.current && !matchMedia(reduced).matches) canvas.current.style.translate = `${distance}px 0`;
+    if (canvas.current && !matchMedia(reduced).matches) canvas.current.style.left = `${distance}px`;
   }
 
   function finish(event: PointerEvent<HTMLDivElement>, cancelled = false) {
@@ -87,14 +87,14 @@ export function useWorkspaceMotion(canvas: RefObject<HTMLDivElement | null>, rou
     const distance = Math.max(0, event.clientX - active.x);
     const elapsed = Math.max(1, performance.now() - active.time);
     const node = canvas.current;
-    const from = node?.style.translate || "0 0";
-    node?.style.removeProperty("translate");
+    const from = node?.style.left || "0px";
+    node?.style.removeProperty("left");
     const horizontal = distance > Math.abs(event.clientY - active.y);
     if (!cancelled && horizontal && (distance > innerWidth / 3 || (distance > 44 && distance / elapsed > .4))) {
       movingBack.current = true;
       history.back();
     } else {
-      slide(from, "0 0", 200);
+      slide(from, "0px", 200);
     }
   }
 

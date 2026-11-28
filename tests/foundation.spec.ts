@@ -141,6 +141,7 @@ test("standalone edge swipe returns to the previous page without requiring motio
   await swipe(15);
   await expect(page).toHaveURL(/#settings$/);
   await expect(page.locator(".workspace-canvas")).toHaveCSS("translate", "none");
+  await expect(page.locator(".workspace-canvas")).toHaveCSS("left", "0px");
   await swipe(200);
   await expect(page).toHaveURL(/#play$/);
   await expect(page.getByRole("heading", { name: "Play" })).toBeVisible();
