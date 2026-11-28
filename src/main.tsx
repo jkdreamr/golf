@@ -10,7 +10,7 @@ import { DEMO_PRACTICE, DEMO_ROUNDS } from "./data/demo";
 import { seedDefaults } from "./data/templates";
 import { getScoreToPar, summarizePerformance } from "./stats/engine";
 import { PerformanceExplorer, SampleChart } from "./app/analytics";
-import { Dialog, EmptyState, PinMark, formatDate } from "./app/common";
+import { Dialog, EmptyState, Icon, PinMark, formatDate } from "./app/common";
 import { DataPage, PrintableSheet } from "./app/data";
 import { Journal } from "./app/journal";
 import { PracticePage } from "./app/practice";
@@ -18,6 +18,7 @@ import { LivingScorecard, RoundRecorder, RoundSetupDialog } from "./app/round";
 import { hidesUnfinishedTournamentStats } from "./app/round-privacy";
 import "./styles/global.css";
 import "./styles/app.css";
+import "./styles/v3.css";
 
 type Page = "home" | "game" | "journal" | "practice" | "data" | "demo";
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -112,12 +113,8 @@ function App() {
 
   useEffect(() => {
     if (theme) { document.documentElement.dataset.theme = theme; localStorage.setItem("pin-theme", theme); }
+    else { delete document.documentElement.dataset.theme; localStorage.removeItem("pin-theme"); }
   }, [theme]);
-
-  function toggleTheme() {
-    const dark = theme === "dark" || (theme === null && matchMedia("(prefers-color-scheme: dark)").matches);
-    setTheme(dark ? "light" : "dark");
-  }
 
   async function install() {
     if (!installEvent) { setDialog("install"); return; }
@@ -138,20 +135,20 @@ function App() {
 
   return <>
     <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to Content</a>
-    <div className={page === "home" ? "site-shell" : "site-shell site-shell--app"}>
+    <div className={page === "home" ? "site-shell" : "site-shell site-shell--app v3-app"}>
     <header className="site-header"><div className="site-header__inner">
       <a href="#home" className="brand" aria-label="Pin home"><span className="brand-mark"><PinMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a>
-      {page === "home" ? <nav className="site-nav" aria-label="Explore Pin"><a href="#demo">Demo</a><button className="text-button" onClick={onPrint}>Stat Sheet</button></nav> :
-        <nav className="site-nav app-navigation" aria-label="Main navigation">{(["game", "journal", "practice"] as const).map((name) => <a key={name} href={`#${name}`} aria-current={page === name ? "page" : undefined}>{name[0].toUpperCase() + name.slice(1)}</a>)}<button className="button button--primary record-action" onClick={() => setDialog("record")}>Record</button></nav>}
-      <div className="header-actions"><button className="icon-button theme-button" type="button" onClick={toggleTheme} aria-label="Toggle light or dark theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M5 19l2-2" /></svg></button>
-      {page === "home" ? <a className="button button--primary header-cta" href="#game">Open Pin</a> :
-        <a className="data-link" href="#data" aria-current={page === "data" ? "page" : undefined}>Data</a>}</div>
+      {page === "home" ? <a className="button button--primary header-cta" href="#game">Open Pin</a> : <>
+        <nav className="site-nav app-navigation" aria-label="Main navigation">{(["game", "journal", "practice"] as const).map((name) => <a key={name} href={`#${name}`} aria-current={page === name ? "page" : undefined}><Icon name={name} /><span>{name[0].toUpperCase() + name.slice(1)}</span></a>)}<button className="button button--primary record-action" aria-label="Record" onClick={() => setDialog("record")}><Icon name="plus" /><span>Record</span></button></nav>
+        <a className="data-link v3-desktop-settings" href="#data" aria-current={page === "data" ? "page" : undefined}><Icon name="settings" size={18} /> Settings</a>
+      </>}
     </div></header>
     <div className="site-shell__content">
     {storageError && <p className="page-content form-error" role="alert">Pin could not open local storage. Check your browser settings and reload.</p>}
     {needsRefresh && !round && <aside className="pwa-notice"><span>A new version of Pin is ready.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
     {offlineReady && <div className="sr-only" role="status">Pin is ready to open offline.</div>}
     {page === "home" ? <Landing onPrint={onPrint} onInstall={() => void install()} /> : <main className="app-main" id="main" tabIndex={-1}>
+      {!round && page !== "data" && <a className="icon-button v3-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
       {round ? <RoundRecorder key={round.id} initialRound={round} initialMode={initialMode} onDone={() => setRound(null)} onBack={() => setRound(null)} /> : <>
         {page === "game" && <>
           {(active.length > 0 || newest) && <div className="page-content game-rounds">
@@ -166,7 +163,7 @@ function App() {
         </>}
         {page === "journal" && <Journal rounds={rounds} onRound={openRound} />}
         {page === "practice" && <PracticePage />}
-        {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} />}
+        {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={() => void install()} />}
         {page === "demo" && <><div className="page-content demo-workspace">
           <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#game" className="button button--secondary">Start with Your Own Data</a></div>
           <DemoScorecard />

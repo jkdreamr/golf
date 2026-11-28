@@ -3,7 +3,7 @@ import type { Round } from "../domain/types";
 import { createBackup, parseBackup, restoreBackup } from "../data/backup";
 import { seedDefaults } from "../data/templates";
 import { columnNames, defaultMapping, exportSheet, importRounds, previewImport, readSheet, type Mapping, type Sheet } from "../data/spreadsheet";
-import { Dialog } from "./common";
+import { Dialog, ListRow } from "./common";
 import { TemplateManager } from "./templates";
 
 export function PrintableSheet({ onClose }: { onClose: () => void }) {
@@ -49,7 +49,8 @@ export function PrintableSheet({ onClose }: { onClose: () => void }) {
   </Dialog>;
 }
 
-export function DataPage({ rounds, onPrint }: { rounds: Round[]; onPrint: () => void }) {
+export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: { rounds: Round[]; onPrint: () => void; theme: "light" | "dark" | null; onThemeChange: (theme: "light" | "dark" | null) => void; onInstall: () => void }) {
+  const [section, setSection] = useState("");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [mapping, setMapping] = useState<Mapping>(() => defaultMapping([]));
   const [backup, setBackup] = useState<ReturnType<typeof parseBackup> | null>(null);
@@ -66,12 +67,20 @@ export function DataPage({ rounds, onPrint }: { rounds: Round[]; onPrint: () => 
     finally { setBusy(false); }
   }
   return <div className="page-content data-page">
-    <div className="page-heading"><h1>Your data</h1><p>Records stay in this browser. Keep a JSON backup to move devices or recover after clearing site data.</p></div>
+    <div className="page-heading"><h1>Settings</h1></div>
+    <div className="v3-group">
+      <ListRow title="Appearance" detail={theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System"} onClick={() => setSection("Appearance")} />
+      {["Templates", "Import", "Export", "Backup & restore"].map((name) => <ListRow key={name} title={name} onClick={() => setSection(name)} />)}
+      <ListRow title="Print stat sheet" onClick={onPrint} />
+      <ListRow title="Storage info" onClick={() => setSection("Storage info")} />
+    </div>
     {message && <p role="status" className="notice">{message}</p>}
     {error && <p role="alert" className="form-error">{error}</p>}
-    <div className="data-tools">
-    <section className="explorer-panel form-stack">
-      <h2>Import Rounds</h2><p>Use one row per hole and the same date, course, and tee for each hole in a round. Extra columns are kept as custom stats.</p>
+    {section && <Dialog title={section} className="v3-sheet" onClose={() => setSection("")}>
+    {section === "Appearance" && <div className="segmented-control" role="group" aria-label="Appearance">{([[null, "System"], ["light", "Light"], ["dark", "Dark"]] as const).map(([value, label]) => <button type="button" className="segment" key={label} aria-pressed={theme === value} onClick={() => onThemeChange(value)}>{label}</button>)}</div>}
+    {section === "Templates" && <TemplateManager />}
+    {section === "Storage info" && <div className="form-stack"><p>Records stay in this browser. Keep a JSON backup before you clear site data or move devices.</p><button className="button button--secondary" onClick={() => { setSection(""); onInstall(); }}>Install Pin</button></div>}
+    {section === "Import" && <section className="form-stack">
       <label className="field"><span>CSV or XLSX File</span><input disabled={busy} type="file" accept=".csv,.xlsx" onChange={(event) => {
         const file = event.target.files?.[0]; event.target.value = "";
         if (file) void run(async () => { setSheet(null); const next = await readSheet(file); setMapping(defaultMapping(next.headers)); setSheet(next); });
@@ -83,33 +92,31 @@ export function DataPage({ rounds, onPrint }: { rounds: Round[]; onPrint: () => 
         {preview.errors.length > 0 && <ul className="form-error">{preview.errors.slice(0, 10).map((text) => <li key={text}>{text}</li>)}</ul>}
         {preview.warnings.length > 0 && <div className="notice" role="status"><strong>Import warnings ({preview.warnings.length})</strong><ul>{preview.warnings.slice(0, 10).map((text) => <li key={text}>{text}</li>)}</ul></div>}
         <button className="button button--primary" disabled={busy || !preview.rounds.length || !!preview.errors.length} onClick={() => void run(async () => {
-          const result = await importRounds(preview.rounds); setSheet(null); setMessage(`Imported ${result.added} rounds; skipped ${result.skipped} duplicates.`);
+          const result = await importRounds(preview.rounds); setSheet(null); setSection(""); setMessage(`Imported ${result.added} rounds; skipped ${result.skipped} duplicates.`);
         })}>Import Rounds</button>
       </>}
-    </section>
-    <section className="explorer-panel form-stack">
-      <h2>Export or print</h2><p>Spreadsheets contain round holes. JSON includes your full database.</p>
+    </section>}
+    {section === "Export" && <section className="form-stack">
       <div className="button-row">
         <button className="button button--secondary" disabled={!rounds.length || busy} onClick={() => void run(() => exportSheet(rounds, "csv"))}>CSV</button>
         <button className="button button--secondary" disabled={!rounds.length || busy} onClick={() => void run(() => exportSheet(rounds, "xlsx"))}>XLSX</button>
-        <button className="button button--secondary" onClick={onPrint}>Printable Sheet</button>
+      </div>
+    </section>}
+    {section === "Backup & restore" && <section className="form-stack">
         <button className="button button--primary" disabled={busy} onClick={() => void run(async () => {
           const data = await createBackup();
           const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
           const link = document.createElement("a"); link.href = url; link.download = "pin-backup.json"; link.click();
           window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         })}>Download Backup</button>
-      </div>
-    </section>
-    <section className="explorer-panel form-stack">
-      <h2>Restore backup</h2><p>Restoration replaces every record on this device. Export your current data first.</p>
+      <p>Restoration replaces every record on this device. Export your current data first.</p>
       <label className="field"><span>Pin JSON Backup</span><input disabled={busy} type="file" accept=".json" onChange={(event) => {
         const file = event.target.files?.[0]; event.target.value = "";
         if (file) void run(async () => { setBackup(null); setBackup(parseBackup(JSON.parse(await file.text()))); });
       }} /></label>
-      {backup && <div className="button-row"><button className="button button--quiet" onClick={() => setBackup(null)}>Cancel</button><button className="button button--primary" disabled={busy} onClick={() => void run(async () => { await restoreBackup(backup); await seedDefaults(); setBackup(null); setMessage("Backup restored."); })}>Replace Local Data with Backup</button></div>}
-    </section>
-    </div>
-    <TemplateManager />
+      {backup && <div className="button-row"><button className="button button--quiet" onClick={() => setBackup(null)}>Cancel</button><button className="button button--primary" disabled={busy} onClick={() => void run(async () => { await restoreBackup(backup); await seedDefaults(); setBackup(null); setSection(""); setMessage("Backup restored."); })}>Replace Local Data with Backup</button></div>}
+    </section>}
+    {error && <p role="alert" className="form-error">{error}</p>}
+    </Dialog>}
   </div>;
 }

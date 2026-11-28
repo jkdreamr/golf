@@ -1,0 +1,46 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand
+ * nav: sidebar and lower tabs · signature: live golf instrument · states: empty, live, review
+ * axes: numeric hierarchy and filled controls · v2.0.0 */
+.v3-app, .v3-landing {
+  --tint: color-mix(in srgb, var(--ink) 6%, transparent);
+  --tint-strong: color-mix(in srgb, var(--ink) 10%, transparent);
+  --v3-gutter: clamp(16px, 4vw, 48px);
+}
+.v3-app .app-main { position: relative; max-width: 1080px; margin-inline: auto; }
+.v3-app .page-content { padding: 32px var(--v3-gutter); }
+.v3-app .page-heading h1 { margin: 0; letter-spacing: -.05em; }
+.v3-app .v3-mobile-settings { display: none; }
+.v3-app .app-navigation :is(a, button), .v3-desktop-settings { display: flex; align-items: center; gap: 10px; }
+.v3-desktop-settings { margin-top: auto; min-height: 44px; text-decoration: none; }
+.v3-row { display: flex; text-align: start; align-items: center; gap: 12px; padding: 12px 14px; min-height: 52px; width: 100%; color: var(--ink); border: 0; background: transparent; }
+.v3-row + .v3-row { border-top: 1px solid var(--line); }
+.v3-row__copy { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.v3-row__copy small, .v3-row > svg { color: var(--ink-secondary); }
+.v3-group { background: var(--tint); border-radius: 16px; overflow: clip; }
+.v3-row:active { background: var(--tint-strong); }
+.v3-app :is(.segment, .range-select, .scorecard-tabs button) { border: 0; background: var(--tint); }
+.v3-app :is(.segment, .scorecard-tabs button)[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
+.v3-app :is(.button, .v3-row):active:not(:disabled) { transform: scale(.97); }
+.v3-sheet { border: 0; }
+.v3-fullscreen { border: 0; padding: 0; margin: 0; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; background: var(--canvas); color: var(--ink); overscroll-behavior: contain; }
+.v3-fullscreen::backdrop { background: var(--canvas); }
+.v3-fullscreen .icon-button, .v3-sheet .icon-button { background: var(--tint); border-radius: 50%; }
+.v3-sheet .segment { min-height: 44px; }
+.v3-sheet[open] { animation: v3-sheet-in 280ms cubic-bezier(.18,.85,.25,1.09) both; }
+@keyframes v3-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+@media (min-width: 721px) {
+  .v3-app { grid-template-columns: 220px minmax(0,1fr); }
+}
+@media (max-width: 720px) {
+  .v3-app { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .v3-app > .site-header { height: 0; border: 0; background: none; }
+  .v3-app > .site-header .site-header__inner { height: 0; min-height: 0; padding: 0; }
+  .v3-app > .site-header :is(.brand, .v3-desktop-settings) { display: none; }
+  .v3-app .v3-mobile-settings { display: grid; position: absolute; z-index: 2; inset: 30px var(--v3-gutter) auto auto; }
+  .v3-app .page-heading { padding-inline-end: 52px; }
+  .v3-app .app-navigation { height: calc(72px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 83%, transparent); backdrop-filter: blur(18px); align-items: center; padding-top: 0; }
+  .v3-app .app-navigation a { flex-direction: column; justify-content: center; min-height: 50px; gap: 2px; font-size: 11px; color: var(--ink-secondary); }
+  .v3-app .app-navigation a[aria-current="page"] { background: transparent; color: var(--accent-strong); }
+  .v3-app .app-navigation .record-action { justify-self: center; width: 48px; height: 48px; margin: 0; padding: 0; border-radius: 50%; }
+  .v3-app .record-action span { display: none; }
+}
