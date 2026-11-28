@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { render } from "@testing-library/react";
+import { createElement } from "react";
 import { DEMO_ROUNDS } from "../../data/demo";
 import type { Round } from "../../domain/types";
 import { scoringTerrain, signatureFacts } from "./data";
-import { signatureSectors } from "./round-signature";
+import { RoundSignature, signatureSectors } from "./round-signature";
 
 const sample = DEMO_ROUNDS[0];
 
@@ -33,5 +35,12 @@ describe("visualization data", () => {
     expect(sectors).toEqual(signatureSectors(round));
     expect(sectors[0]).toMatchObject({ number: 1, putts: 8, angle: 0 });
     expect(sectors[0].contours).toHaveLength(6);
+  });
+
+  it("does not render abandoned tournament artwork", () => {
+    const round: Round = { ...sample, status: "abandoned", tournamentMode: true };
+    const { container, unmount } = render(createElement(RoundSignature, { round }));
+    expect(container.firstChild).toBeNull();
+    unmount();
   });
 });

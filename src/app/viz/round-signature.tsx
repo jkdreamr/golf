@@ -106,7 +106,8 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
     setLocalIndex(next);
     onSelect?.(next);
   });
-  if (round.aggregate || hidesUnfinishedTournamentStats(round) || !sectors.some(({ known }) => known)) return null;
+  if (round.aggregate || hidesUnfinishedTournamentStats(round) || (round.tournamentMode && round.status !== "complete") ||
+      !sectors.some(({ known }) => known)) return null;
   const scored = sectors.filter(({ relative }) => relative !== null).length;
   const describe = `Hole ${current.number}: ${current.relative === null ? "To par not recorded" : signed(current.relative)}, ${current.putts ?? "unknown"} putts`;
   const svg = <svg className="viz-signature__art play-signature__art" data-thumb={thumb || undefined} width={size} height={size} viewBox="0 0 360 360"
