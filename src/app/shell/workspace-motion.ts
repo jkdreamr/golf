@@ -12,10 +12,15 @@ function isDetail(route: Route) {
   );
 }
 
+function historyIndex() {
+  return (window as Window & { navigation?: { currentEntry?: { index: number } } }).navigation?.currentEntry?.index ?? -1;
+}
+
 export function useWorkspaceMotion(canvas: RefObject<HTMLDivElement | null>, route: Route, standalone: boolean) {
   const url = location.href;
-  const [canSwipe, setCanSwipe] = useState(false);
-  const last = useRef({ url, length: history.length, detail: isDetail(route), parent: parentOf(url) });
+  const detail = isDetail(route);
+  const [canSwipe, setCanSwipe] = useState(() => standalone && detail && !!parentOf(url));
+  const last = useRef({ url, length: history.length, index: historyIndex(), detail, parent: parentOf(url) });
   const animation = useRef<Animation | null>(null);
   const drag = useRef<{ id: number; x: number; y: number; time: number } | null>(null);
   const movingBack = useRef(false);
@@ -36,13 +41,16 @@ export function useWorkspaceMotion(canvas: RefObject<HTMLDivElement | null>, rou
     const previous = last.current;
     if (previous.url === url) return;
     const length = history.length;
-    const detail = isDetail(route);
-    const back = movingBack.current || previous.parent === url || (previous.detail && !detail);
-    if (!back && length > previous.length) {
-      history.replaceState({ ...history.state, pinWorkspace: { url, parent: previous.url } }, "");
+    const index = historyIndex();
+    const indexed = index >= 0 && previous.index >= 0;
+    const back = movingBack.current || (indexed && index < previous.index) || previous.parent === url || (previous.detail && !detail);
+    const push = indexed ? index > previous.index : length > previous.length;
+    if (!parentOf(url)) {
+      const parent = !back && push ? previous.url : indexed && index === previous.index ? previous.parent : undefined;
+      if (parent) history.replaceState({ ...history.state, pinWorkspace: { url, parent } }, "");
     }
     const parent = parentOf(url);
-    last.current = { url, length, detail, parent };
+    last.current = { url, length, index, detail, parent };
     setCanSwipe(standalone && detail && !!parent);
     movingBack.current = false;
     drag.current = null;
@@ -51,7 +59,7 @@ export function useWorkspaceMotion(canvas: RefObject<HTMLDivElement | null>, rou
     animation.current?.cancel();
     if (!node || !matchMedia(mobile).matches || matchMedia(reduced).matches || (!detail && !back)) return;
     slide(back ? "-12% 0" : "100% 0", "0 0");
-  }, [canvas, route, standalone, url]);
+  }, [canvas, detail, standalone, url]);
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!canSwipe || event.pointerType !== "touch" || !event.isPrimary || movingBack.current ||

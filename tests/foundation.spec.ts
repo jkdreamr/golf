@@ -144,4 +144,8 @@ test("standalone edge swipe returns to the previous page without requiring motio
   await swipe(200);
   await expect(page).toHaveURL(/#play$/);
   await expect(page.getByRole("heading", { name: "Play" })).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(edge).toBeVisible();
+  await swipe(200);
+  await expect(page).toHaveURL(/#play$/);
 });
