@@ -12,10 +12,12 @@ import { getScoreToPar, summarizePerformance } from "../../stats/engine";
 import { Dialog, Fullscreen, Icon, InlineNotice, ListRow, SignedScore, formatDate } from "../common";
 import { Button, Tile } from "../ui/primitives";
 import { holeOrder, readPlan, writePlan, type Layout } from "./round-plan";
+import { HoleEntry, tooManyPutts, type HolePatch } from "./hole-entry";
+import { Spreadsheet } from "./spreadsheet";
 import "./play.css";
 
 type CardEdits = Array<number | null | undefined>;
-const tooManyPutts = ({ putts, score }: HoleRecord) => putts !== null && score !== null && putts > score;
+type HoleChange = { index: number; changes: HolePatch };
 
 export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; onStarted: (round: Round) => void }) {
   const courses = useCourses();
@@ -240,7 +242,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
         <div className="play-setup__entry">
           <label className="field">
             <span>Stat sheet</span>
-            <select name="template" value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+            <select name="template" aria-label="Stat Sheet" value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
               {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
             </select>
           </label>
@@ -425,40 +427,74 @@ export function RoundInstrument({ round, index, onSelect, onRecord, onClose, onM
 
 export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: Round; onDone: (round: Round) => void; onBack: () => void }) {
   const [round, setRound] = useState(initialRound);
-  const [selectedHole, setSelectedHole] = useState(Math.max(0, initialRound.holes.findIndex((hole) => !hole.played)));
+  const [plan] = useState(() => readPlan(initialRound));
+  const [selectedHole, setSelectedHole] = useState(plan.cursor);
   const [metric, setMetric] = useState<ScorecardMetric>("score");
   const [syncState, setSyncState] = useState("Saved on this Device");
-  const [undoState, setUndoState] = useState<{ index: number; hole: HoleRecord } | null>(null);
+  const [undoState, setUndoState] = useState<HoleChange[] | null>(null);
   const [mode, setMode] = useState<"review" | RoundEntryMode | "finish">(initialRound.status === "complete" ? "review" : initialRound.entryMode ?? "hole");
   const [sheet, setSheet] = useState("");
-  const queue = useRef<Promise<void>>(Promise.resolve());
-  const savingFailed = useRef(false);
-  const pendingWrites = useRef(0);
+  const queue = useRef<(() => Promise<unknown>)[]>([]);
+  const writeInFlight = useRef<Promise<void> | null>(null);
+  const finishing = useRef(false);
+  const latest = useRef(round);
+  const order = round.status === "complete" ? round.holes.map((_, index) => index) : holeOrder(round.holes.length, plan);
   const hole = round.holes[selectedHole];
   const isTournament = round.tournamentMode && round.status === "in-progress";
-  const summary = summarizePerformance([round]);
+  const summary = isTournament ? null : summarizePerformance([round]);
+  const recorded = round.holes.some((item) => item.played);
+  const blocked = syncState === "Could not save";
 
-  function save(job: () => Promise<unknown>) {
-    if (pendingWrites.current === 0) savingFailed.current = false;
-    pendingWrites.current += 1;
-    setSyncState("Saving…");
-    queue.current = queue.current.then(async () => {
-      try {
-        await job();
-      } catch {
-        savingFailed.current = true;
-      } finally {
-        pendingWrites.current -= 1;
-        if (pendingWrites.current === 0) setSyncState(savingFailed.current ? "Could not save" : "Saved on this Device");
-      }
-    });
+  function selectHole(index: number) {
+    setSelectedHole(index);
+    if (round.status === "in-progress") writePlan(round.id, { ...plan, cursor: index });
   }
-  function record(changes: Partial<Omit<HoleRecord, "number">>, holeIndex = selectedHole) {
-    const before = round.holes[holeIndex];
-    if (!before) return;
-    setUndoState({ index: holeIndex, hole: before });
-    setRound((current) => ({ ...current, holes: current.holes.map((item, index) => index === holeIndex ? applyHoleChanges(item, changes) : item) }));
-    save(() => saveHole(round.id, holeIndex, changes));
+  function drain() {
+    if (writeInFlight.current) return writeInFlight.current;
+    if (!queue.current.length) return Promise.resolve();
+    setSyncState("Saving…");
+    writeInFlight.current = (async () => {
+      try {
+        while (queue.current.length) {
+          await queue.current[0]();
+          queue.current.shift();
+        }
+        setSyncState("Saved on this Device");
+      } catch {
+        setSyncState("Could not save");
+      } finally {
+        writeInFlight.current = null;
+      }
+    })();
+    return writeInFlight.current;
+  }
+  function save(job: () => Promise<unknown>) {
+    queue.current.push(job);
+    void drain();
+  }
+  function apply(changes: HoleChange[], capture = true) {
+    if (!changes.length || finishing.current) return;
+    const holes = latest.current.holes.slice();
+    const inverse: HoleChange[] = [];
+    const updates = changes.map(({ index, changes: patch }) => {
+      const before = holes[index];
+      const after = applyHoleChanges(before, patch);
+      const previous: HolePatch = { played: before.played };
+      for (const key of Object.keys(patch) as (keyof HolePatch)[]) Object.assign(previous, { [key]: before[key] });
+      if ("greenInRegulation" in patch) previous.approachMiss = before.approachMiss;
+      inverse.push({ index, changes: previous });
+      holes[index] = after;
+      return { index, patch };
+    });
+    if (capture) setUndoState(inverse);
+    latest.current = { ...latest.current, holes };
+    setRound((current) => ({ ...current, holes }));
+    save(() => db.transaction("rw", db.rounds, async () => {
+      for (const { index, patch } of updates) await saveHole(round.id, index, patch);
+    }));
+  }
+  function record(changes: HolePatch, holeIndex = selectedHole) {
+    apply([{ index: holeIndex, changes }]);
   }
   function switchEntryMode(entryMode: RoundEntryMode) {
     setSheet("");
@@ -467,32 +503,29 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
   }
   function undo() {
     if (!undoState) return;
-    const { index, hole: previous } = undoState;
-    setRound((current) => ({ ...current, holes: current.holes.map((item, itemIndex) => itemIndex === index ? previous : item) }));
+    apply(undoState, false);
     setUndoState(null);
-    save(() => saveHole(round.id, index, previous));
   }
   async function close() {
-    await queue.current;
-    if (savingFailed.current) {
-      savingFailed.current = false;
-      setSyncState("Could not save");
-      return;
-    }
+    await drain();
+    if (queue.current.length) return;
     setSheet("");
     if (round.status === "complete") setMode("review");
     else onBack();
   }
   async function finish() {
-    if (!summary.holesPlayed) { setSyncState("Could not finish an empty round"); return; }
-    await queue.current;
-    if (savingFailed.current) { setSyncState("Could not save"); return; }
+    if (!recorded || finishing.current) return;
+    finishing.current = true;
     try {
+      await drain();
+      if (queue.current.length) return;
       setRound(await finishRoundRecord(round.id, "complete"));
       setSheet("");
       setMode("finish");
     } catch {
       setSyncState("Could not finish");
+    } finally {
+      finishing.current = false;
     }
   }
   if (!hole) return <section className="page-content">
@@ -500,9 +533,9 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
     {round.aggregate ? <div className="pin-group"><div className="pin-row"><strong>{round.aggregate.strokes ?? "—"}</strong><span>Strokes · {round.aggregate.holesPlayed} holes</span></div><p className="pin-row">Round totals only</p></div> : <InlineNotice tone="warning">No hole data</InlineNotice>}
   </section>;
 
-  const scorecard = <LivingScorecard round={round} selectedHole={selectedHole} onSelectHole={setSelectedHole} onMetricChange={setMetric} metric={metric} compact />;
-  const hero = <div className="pin-review__hero"><strong>{summary.scoring.recorded ? mode === "finish" ? <FinishScore score={summary.scoring.total} /> : summary.scoring.total : "–"}</strong><span><SignedScore score={getScoreToPar(round)} /></span></div>;
-  const outcomes = [["Putts", summary.putts.recorded ? summary.putts.total : "–"], ["GIR", summary.greens.recorded ? summary.greens.hits + "/" + summary.greens.recorded : "–"], ["Fairways", summary.fairways.recorded ? summary.fairways.hits + "/" + summary.fairways.recorded : "–"], ["Scrambling", summary.scrambling.recorded ? summary.scrambling.hits + "/" + summary.scrambling.recorded : "–"], ["Penalties", summary.penalties.recorded ? summary.penalties.total : "–"]] as const;
+  const scorecard = <LivingScorecard round={round} selectedHole={selectedHole} onSelectHole={selectHole} onMetricChange={setMetric} metric={metric} compact />;
+  const hero = summary && <div className="pin-review__hero"><strong>{summary.scoring.recorded ? summary.scoring.total : "–"}</strong><span><SignedScore score={getScoreToPar(round)} /></span></div>;
+  const outcomes = summary ? [["Putts", summary.putts.recorded ? summary.putts.total : "–"], ["GIR", summary.greens.recorded ? summary.greens.hits + "/" + summary.greens.recorded : "–"], ["Fairways", summary.fairways.recorded ? summary.fairways.hits + "/" + summary.fairways.recorded : "–"], ["Scrambling", summary.scrambling.recorded ? summary.scrambling.hits + "/" + summary.scrambling.recorded : "–"], ["Penalties", summary.penalties.recorded ? summary.penalties.total : "–"]] as const : [];
   const birdies = round.holes.filter((item) => item.played && scoreRelation(item.score, item.par) === "birdie").length;
   const eagles = round.holes.filter((item) => item.played && scoreRelation(item.score, item.par) === "eagle").length;
   const albatrosses = round.holes.filter((item) => item.played && scoreRelation(item.score, item.par) === "albatross").length;
@@ -510,28 +543,22 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
   const back = round.holeCount === 18 ? scorecardTotal(round.holes.slice(9), "score") : null;
 
   return <>
-    {mode === "hole" && <Fullscreen label="Record round" className="pin-fullscreen--record" onClose={() => void close()}>
-      <RoundInstrument round={round} index={selectedHole} onSelect={setSelectedHole} onRecord={record} onClose={() => void close()} onMore={() => setSheet("More")} status={syncState} tournament={isTournament}
-        onNext={() => selectedHole < round.holes.length - 1 ? setSelectedHole(selectedHole + 1) : round.status === "complete" ? void close() : void finish()} />
+    {mode === "hole" && <Fullscreen label="Record round" className="play-record-dialog" onClose={() => void close()}>
+      <HoleEntry round={round} order={order} index={selectedHole} onSelect={selectHole} onRecord={record} onBack={() => void close()} onMore={() => setSheet("More")}
+        status={syncState} tournament={isTournament} blocked={blocked} onRetry={() => void drain()} canUndo={!!undoState} onUndo={undo}
+        onNext={() => {
+          const next = order[order.indexOf(selectedHole) + 1];
+          if (next !== undefined) selectHole(next);
+          else if (round.status === "complete") void close();
+          else void finish();
+        }}>
+        {round.templateFields.map((field) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]}
+          onChange={(value) => record({ customValues: { ...latest.current.holes[selectedHole].customValues, [field.id]: value } })} />)}
+      </HoleEntry>
     </Fullscreen>}
-    {mode === "table" && <Dialog title="Spreadsheet" className="pin-sheet spreadsheet-dialog" onClose={() => void close()}>
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="Spreadsheet round entry">
-          <table className="bulk-table"><thead><tr><th>Hole</th><th>Par</th><th>Strokes</th><th>Putts</th>{!isTournament && <><th>GIR</th><th>Fairway</th><th>Penalties</th></>}</tr></thead>
-            <tbody>{round.holes.map((item, index) => <tr key={item.number}>
-              <th scope="row">{item.number}</th><td>{item.par ?? "—"}</td>
-              {(["score", "putts"] as const).map((field) => <td key={field}><input aria-label={`Hole ${item.number} ${field}`} aria-invalid={field === "putts" && tooManyPutts(item) ? true : undefined} aria-describedby={field === "putts" && tooManyPutts(item) ? `putts-warning-${item.number}` : undefined} type="number" inputMode="numeric" min={field === "score" ? 1 : 0} max={99} value={item[field] ?? ""} onChange={(event) => { const raw = event.target.value; if (!raw || event.target.validity.valid) record({ [field]: raw ? Number(raw) : null }, index); }} />{field === "putts" && tooManyPutts(item) && <small id={`putts-warning-${item.number}`} className="form-error">Putts exceed strokes.</small>}</td>)}
-              {!isTournament && <>
-                <td><select aria-label={`Hole ${item.number} GIR`} value={item.greenInRegulation === null ? "" : String(item.greenInRegulation)} onChange={(event) => record({ greenInRegulation: event.target.value === "" ? null : event.target.value === "true", approachMiss: null }, index)}><option value="">Not entered</option><option value="true">Yes</option><option value="false">No</option></select></td>
-                <td><select aria-label={`Hole ${item.number} fairway`} disabled={item.par !== 4 && item.par !== 5} value={item.fairway ?? ""} onChange={(event) => record({ fairway: (event.target.value || null) as FairwayResult }, index)}><option value="">Not entered</option><option value="hit">Hit</option><option value="other">Miss</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option></select></td>
-                <td><input aria-label={`Hole ${item.number} penalties`} type="number" inputMode="numeric" min={0} max={99} value={item.penalties ?? ""} onChange={(event) => { const raw = event.target.value; if (!raw || event.target.validity.valid) record({ penalties: raw ? Number(raw) : null }, index); }} /></td>
-              </>}
-            </tr>)}</tbody>
-          </table>
-        </div>
-        <button type="button" className="button button--quiet" onClick={undo} disabled={!undoState}>Undo Last Change</button>
-        <button type="button" className="button button--quiet" onClick={() => switchEntryMode("hole")}>Hole by hole</button>
-      {round.status === "in-progress" && <button className="button button--primary" onClick={() => void finish()}>Finish round</button>}
-    </Dialog>}
+    {mode === "table" && <Spreadsheet round={round} order={order} selected={selectedHole} tournament={isTournament} status={syncState} canUndo={!!undoState} blocked={blocked}
+      onRecord={record} onSelect={selectHole} onBatch={apply} onRetry={() => void drain()} onClose={() => void close()} onHoleMode={() => switchEntryMode("hole")}
+      onUndo={undo} onFinish={round.status === "in-progress" ? () => void finish() : undefined} />}
     {mode === "finish" && <Fullscreen label="Round complete" onClose={() => onDone(round)}>
       <div className="page-content pin-review pin-finish">
         <div className="signature-feature"><div><h1>Round complete</h1><p>{round.courseName}</p>{hero}</div><RoundSignature holes={round.holes} roundId={round.id} /></div>
@@ -568,25 +595,8 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
           <label className="field"><span>Hole note</span><textarea rows={3} maxLength={180} value={hole.note} onChange={(event) => record({ note: event.target.value })} /></label>
         </>}
         <button className="button button--secondary" disabled={!undoState} onClick={() => { undo(); setSheet(""); }}>Undo Last Change</button>
-        {round.status !== "complete" && <button className="button button--quiet" disabled={!summary.holesPlayed} onClick={() => void finish()}>Finish round</button>}
+        {round.status !== "complete" && <button className="button button--quiet" disabled={!recorded || blocked} onClick={() => void finish()}>Finish round</button>}
       </div>}
     </Dialog>}
   </>;
-}
-
-function FinishScore({ score }: { score: number }) {
-  const [value, setValue] = useState(score);
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const start = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const progress = Math.min(1, (now - start) / 360);
-      setValue(Math.round(score - Math.min(12, score) * (1 - progress) ** 2));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [score]);
-  return <span aria-label={String(score)}>{value}</span>;
 }
