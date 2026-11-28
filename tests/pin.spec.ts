@@ -1,9 +1,8 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { read, utils, write } from "xlsx";
 import { readFile } from "node:fs/promises";
 import { DEMO_ROUNDS } from "../src/data/demo";
-import { scoringTrend } from "../src/app/landing/trend";
 import { scoreRelation } from "../src/app/ui/scorecard";
 
 test("records a partial round, keeps zero and false, and shows it in Journal", async ({ page }) => {
@@ -128,25 +127,8 @@ test("spreadsheet keeps distraction-free tournament controls hidden after switch
   await expect(spreadsheet.getByRole("combobox", { name: "Hole 1 fairway", exact: true })).toBeEnabled();
 });
 
-test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile, browserName, colorScheme }) => {
-  await page.goto("/");
-  async function pressPreview(control: Locator) {
-    if (browserName !== "chromium") {
-      await control.click();
-      return;
-    }
-    let point: { x: number; y: number } | null = null;
-    await expect.poll(async () => {
-      point = await control.evaluate((element) => {
-        const { x, y, width, height } = element.getBoundingClientRect();
-        const center = { x: x + width / 2, y: y + height / 2 };
-        return element.contains(document.elementFromPoint(center.x, center.y)) ? center : null;
-      });
-      return point;
-    }).not.toBeNull();
-    if (isMobile) await page.touchscreen.tap(point!.x, point!.y);
-    else await page.mouse.click(point!.x, point!.y);
-  }
+test("the demo scorecard and chart use isolated sample data", async ({ page, isMobile, browserName, colorScheme }) => {
+  await page.goto("/#demo");
   const positive = colorScheme === "dark" ? "rgb(48, 209, 88)" : "rgb(28, 114, 52)";
   const negative = colorScheme === "dark" ? "rgb(255, 147, 140)" : "rgb(191, 39, 36)";
   const neutral = colorScheme === "dark" ? "rgb(199, 199, 204)" : "rgb(86, 86, 92)";
@@ -155,55 +137,6 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
     const toPar = (round: (typeof rounds)[number]) => round.holes.reduce((sum, { score, par }) => sum + score! - par!, 0) / round.holeCount;
     return strokeForChange(toPar(rounds.at(-1)!) - toPar(rounds[0]));
   };
-  const chapters = page.getByRole("navigation", { name: "Landing chapters" });
-  const stage = page.locator(".yardage-stage");
-  await expect(stage).toHaveAttribute("data-motion", /static|scrub/);
-  async function jump(label: string, target: string, progress: number) {
-    if (await chapters.isVisible()) {
-      await chapters.getByRole("link", { name: label }).click();
-    } else {
-      if (await stage.getAttribute("data-motion") === "static") {
-        await page.locator(target).scrollIntoViewIfNeeded();
-      } else {
-        await stage.evaluate((element, progress) => {
-          const track = element.parentElement!.getBoundingClientRect();
-          window.scrollTo({ top: scrollY + track.top + (track.height - element.clientHeight) * progress, behavior: "instant" });
-        }, progress);
-      }
-    }
-  }
-  await jump("Trends", "#chapter-trends", .54);
-  const preview = page.getByRole("region", { name: "Interactive Game preview" });
-  const { average } = scoringTrend;
-  const landingChange = average.at(-1)! - average[0];
-  const landingNeutral = colorScheme === "dark" ? "rgb(161, 161, 166)" : "rgb(110, 110, 115)";
-  await expect(preview.locator(".chart-line")).toHaveCSS("stroke",
-    landingChange < 0 ? "rgb(52, 199, 89)" : landingChange > 0 ? "rgb(255, 59, 48)" : landingNeutral);
-  await page.locator(".yardage-nav").getByRole("link", { name: "Pin." }).click();
-  const instrument = page.getByRole("region", { name: "Interactive Record preview" });
-  await pressPreview(instrument.getByRole("button", { name: /^Go to hole 3,/ }));
-  await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 3");
-  const signature = page.locator(".yardage-signature path").first();
-  const originalSignature = await signature.getAttribute("d");
-  expect(originalSignature).toBeTruthy();
-  await pressPreview(instrument.getByRole("button", { name: "Increase strokes" }));
-  await expect(signature).not.toHaveAttribute("d", originalSignature!);
-  await pressPreview(instrument.getByRole("button", { name: "Next hole" }));
-  await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
-  const beforeEdit = await signature.getAttribute("d");
-  await jump("Scorecard", "#chapter-scorecard", .18);
-  await pressPreview(page.getByRole("button", { name: "Add one stroke" }));
-  await expect(signature).not.toHaveAttribute("d", beforeEdit!);
-  await jump("Practice", "#chapter-practice", .73);
-  const focus = page.getByRole("region", { name: "Interactive Focus preview" });
-  await pressPreview(focus.getByRole("button", { name: "Generate practice session" }));
-  await expect(focus.getByRole("heading", { name: "Up & down challenge" })).toBeFocused();
-  await pressPreview(focus.getByRole("button", { name: "Saved par" }));
-  await expect(focus.getByRole("status")).toContainText("Attempt 2 of 10 · 1 save");
-  await pressPreview(focus.getByRole("button", { name: "Reset demo" }));
-  await expect(focus.getByRole("button", { name: "Generate practice session" })).toBeVisible();
-  await page.locator(".yardage-nav").getByRole("link", { name: "Pin." }).click();
-  await pressPreview(page.getByRole("link", { name: "Try the demo" }));
   await expect(page.getByText(new RegExp(`^Avg\\. (to par|strokes) per 18 · ${DEMO_ROUNDS.length} rounds$`))).toBeVisible();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(DEMO_ROUNDS.length);
   await button(page, "Raw rounds").click();
@@ -313,9 +246,9 @@ test("the landing keeps Open app reachable after the mobile hero", async ({ page
   const stage = page.locator(".yardage-stage");
   await stage.evaluate((element) => {
     const story = element.parentElement!.getBoundingClientRect();
-    window.scrollTo({ top: scrollY + story.top + (story.height - element.clientHeight) * .54, behavior: "instant" });
+    window.scrollTo({ top: scrollY + story.top + (story.height - element.clientHeight) * .67, behavior: "instant" });
   });
-  await expect(page.getByRole("region", { name: "Interactive Game preview" })).toBeInViewport();
+  await expect(page.getByRole("img", { name: "Pin’s Game screen showing scores over time." })).toBeInViewport();
   await expect(open).toBeInViewport();
   await open.click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
