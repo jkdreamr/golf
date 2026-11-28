@@ -21,6 +21,33 @@ const holesFor = (scores: number[], pars: number[], fir: Array<boolean | null>, 
   });
 
 const basePars = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4];
+const demoCourses = [
+  { id: "demo-course", name: "Juniper Ridge" },
+  { id: "demo-course-pine", name: "Pine Creek" },
+  { id: "demo-course-willow", name: "Willow Dunes" }
+];
+let randomState = 73;
+function sample() {
+  randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
+  return randomState / 2 ** 32;
+}
+
+const historicalRounds = Array.from({ length: 35 }, (_, index) => {
+  const date = new Date(Date.UTC(2023, 11, 3 + Math.round(index * 14.1) + (index === 0 ? 0 : Math.floor(sample() * 9)), 14)).toISOString();
+  const course = index % 5 < 3 ? demoCourses[0] : demoCourses[index % 5 - 2];
+  const form = (sample() + sample() - 1) * .32 - index / 340;
+  const holes = basePars.map((par, i): HoleRecord => {
+    const fairway = par === 3 ? null : sample() < .55 - form ? "hit" : sample() < .5 ? "left" : "right";
+    const penalty = sample() < .04 + Math.max(0, form) * .2 ? 1 : 0;
+    const gir = !penalty && sample() < .38 - form + (fairway === "hit" ? .14 : 0);
+    const roll = sample();
+    const putts = roll < (gir ? .12 : .34) ? 1 : roll > .92 - Math.max(0, form) ? 3 : 2;
+    const score = (gir ? par - 2 : par - 1 + (sample() < .23 + form ? 1 : 0)) + putts + penalty;
+    return { number: i + 1, par, yardage: null, played: true, score, putts, fairway, greenInRegulation: gir, approachMiss: gir ? null : i % 2 === 0 ? "short" : "right", penalties: penalty, customValues: {}, note: "" };
+  });
+  return { date, course, holes };
+});
+
 const roundsSeed = [
   { date: "2025-04-06T14:00:00.000Z", scores: [5, 4, 4, 6, 5, 5, 3, 7, 5, 5, 5, 4, 6, 4, 5, 4, 6, 5] },
   { date: "2025-04-20T14:00:00.000Z", scores: [4, 5, 3, 6, 4, 5, 4, 6, 5, 5, 4, 4, 6, 5, 4, 3, 5, 5] },
@@ -29,24 +56,29 @@ const roundsSeed = [
   { date: "2025-06-01T14:00:00.000Z", scores: [4, 5, 2, 3, 4, 6, 3, 6, 4, 4, 4, 4, 6, 5, 4, 3, 6, 4] }
 ];
 
-export const DEMO_ROUNDS: Round[] = roundsSeed.map((seed, roundIndex) => {
-  const id = `demo-round-${roundIndex + 1}`;
-  const holes = holesFor(
+const featuredRounds = roundsSeed.map((seed, roundIndex) => ({
+  date: seed.date,
+  course: demoCourses[0],
+  holes: holesFor(
     seed.scores,
     basePars,
     basePars.map((par, index) => (par === 4 || par === 5 ? (index + roundIndex) % 3 !== 0 : null)),
     basePars.map((par, index) => (seed.scores[index] <= par - 2 ? true : seed.scores[index] >= par + 2 ? false : (index + roundIndex) % 5 !== 0)),
     seed.scores.map((score, index) => Math.max(1, Math.min(3, score - basePars[index] + 2)))
-  );
+  )
+}));
+
+export const DEMO_ROUNDS: Round[] = [...historicalRounds, ...featuredRounds].map(({ date, course, holes }, roundIndex) => {
+  const id = `demo-round-${roundIndex + 1}`;
   return {
     id,
-    courseId: "demo-course",
-    courseName: "Juniper Ridge · demo",
-    teeId: "demo-blue",
+    courseId: course.id,
+    courseName: course.name + " · demo",
+    teeId: course.id + "-blue",
     teeName: "Blue",
     holeCount: 18,
-    startedAt: seed.date,
-    completedAt: seed.date,
+    startedAt: date,
+    completedAt: date,
     status: "complete",
     classification: "casual",
     tournamentMode: false,
@@ -56,8 +88,8 @@ export const DEMO_ROUNDS: Round[] = roundsSeed.map((seed, roundIndex) => {
     holes,
     notes: "Sample only — not a real round.",
     tags: ["demo"],
-    createdAt: seed.date,
-    updatedAt: seed.date
+    createdAt: date,
+    updatedAt: date
   };
 });
 

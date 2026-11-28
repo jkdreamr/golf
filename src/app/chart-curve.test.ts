@@ -16,6 +16,13 @@ describe("monotoneCurve", () => {
       }
     }
   });
+
+  it("keeps sparse samples closer to straight segments than denser samples", () => {
+    const sparse = monotoneCurve([0, 10, 0]);
+    const dense = monotoneCurve([0, 10, 0, 0, 0, 0, 0, 0]);
+    expect(sparse.valueAt(.5)).toBeGreaterThanOrEqual(5);
+    expect(sparse.valueAt(.5)).toBeLessThan(dense.valueAt(.5));
+  });
 });
 
 describe("trendDirection", () => {

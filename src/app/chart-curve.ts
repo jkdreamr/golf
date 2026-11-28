@@ -6,10 +6,12 @@ export function monotoneCurve(values: number[]) {
     if (before === undefined || after === undefined) return before ?? after ?? 0;
     return before * after <= 0 ? 0 : 2 * before * after / (before + after);
   });
-  const segments = slopes.map((_, index) => ({
+  const smoothing = values.length < 8 ? .25 : 1;
+  const blend = (slope: number, tangent: number) => slope + (tangent - slope) * smoothing;
+  const segments = slopes.map((slope, index) => ({
     start: values[index],
-    first: values[index] + tangents[index] / 3,
-    second: values[index + 1] - tangents[index + 1] / 3,
+    first: values[index] + blend(slope, tangents[index]) / 3,
+    second: values[index + 1] - blend(slope, tangents[index + 1]) / 3,
     end: values[index + 1]
   }));
   return {

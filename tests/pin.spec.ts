@@ -61,7 +61,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await expect(page.getByRole("heading", { name: "Game Trends" })).toBeVisible();
   await page.getByRole("button", { name: /^Fairways / }).click();
   await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
-  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuenow", "4");
+  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuenow", "39");
   await page.getByRole("link", { name: "Journal", exact: true }).click();
   await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
   await context.setOffline(false);
@@ -124,8 +124,12 @@ test("spreadsheet keeps distraction-free tournament controls hidden after switch
   await expect(spreadsheet.getByRole("combobox", { name: "Hole 1 fairway", exact: true })).toBeEnabled();
 });
 
-test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile }) => {
+test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile, colorScheme }) => {
   await page.goto("/");
+  const positive = colorScheme === "dark" ? "rgb(111, 197, 157)" : "rgb(17, 100, 66)";
+  const negative = colorScheme === "dark" ? "rgb(240, 139, 132)" : "rgb(189, 63, 63)";
+  const preview = page.getByRole("region", { name: "Interactive Game preview" });
+  await expect(preview.locator(".chart-line")).toHaveCSS("stroke", positive);
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });
   await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
   await expect(instrument.locator(".v3-hole-label")).toContainText("Hole 3");
@@ -133,7 +137,14 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await instrument.getByRole("button", { name: "Next hole" }).click();
   await expect(instrument.locator(".v3-hole-label")).toContainText("Hole 4");
   await page.getByRole("link", { name: "Try the demo" }).click();
-  await expect(page.getByText(/^(To par|Strokes) per 18 · 5 rounds$/)).toBeVisible();
+  await expect(page.getByText(/^(To par|Strokes) per 18 · 40 rounds$/)).toBeVisible();
+  const chart = page.getByRole("slider", { name: "Select Round on Chart" });
+  const svg = chart.locator("svg");
+  await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){39}$/);
+  for (const [range, stroke] of [["5R", positive], ["20R", negative], ["1Y", positive], ["All", positive]]) {
+    await button(page, range).click();
+    await expect(svg.locator(".chart-line")).toHaveCSS("stroke", stroke);
+  }
   await expect(button(page, /Hole 4, Score/)).toHaveClass(/scorecard__cell--eagle/);
   await button(page, /Hole 3, Score/).click();
   await expect(page.locator(".instrument-footer")).toContainText("Hole 3");
@@ -154,12 +165,12 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await button(page, /^Fairways /).click();
   await expect(button(page, /^Fairways /)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Fairways hit", exact: true })).toBeVisible();
-  const chart = page.getByRole("slider", { name: "Select Round on Chart" });
+  await button(page, "5R").click();
+  const idleStroke = await svg.locator(".chart-line").evaluate((line) => getComputedStyle(line).stroke);
   await chart.press("End");
   await expect(chart).toHaveAttribute("aria-valuenow", "4");
   await chart.press("ArrowLeft");
   await expect(chart).toHaveAttribute("aria-valuenow", "3");
-  const svg = chart.locator("svg");
   await svg.scrollIntoViewIfNeeded();
   await expect(svg.locator(".chart-line")).toHaveAttribute("d", /^M[^MC]+(?:C[^MC]+){4}$/);
   await expect(svg.locator(".chart-line")).toHaveCSS("stroke-linejoin", "round");
@@ -180,6 +191,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   }
   await expect(chart).toHaveAttribute("aria-valuenow", "1");
   await expect(svg.locator(".chart-line")).toHaveAttribute("mask", /^url/);
+  await expect(svg.locator(".chart-line")).toHaveCSS("stroke", idleStroke);
   await expect.poll(async () => (await point.boundingBox())!.x).toBeGreaterThan(bounds.x + 2);
   await expect(page.locator(".chart__reading")).toContainText("Single Round:");
   if (touch) {
@@ -195,7 +207,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
 });
 
-test("Game compares equivalent scoring windows and keeps tile values on one line", async ({ page, isMobile }) => {
+test("Game compares equivalent scoring windows and keeps tile values on one line", async ({ page, isMobile, colorScheme }) => {
   const rows = Array.from({ length: 10 }, (_, i) => `Course ${i + 1},2025-01-${10 + i},Blue,9,1,4,${i < 5 ? 5 : 4},2,hit`);
   await page.goto("/#data");
   await button(page, "Import").click();
@@ -211,6 +223,7 @@ test("Game compares equivalent scoring windows and keeps tile values on one line
   await button(page, "5R").click();
   await expect(page.getByText("To par per 18 · 5 rounds")).toBeVisible();
   await expect(page.getByText("−18.0 vs previous 5", { exact: true })).toHaveAttribute("data-direction", "better");
+  await expect(page.locator(".chart-line")).toHaveCSS("stroke", colorScheme === "dark" ? "rgb(176, 177, 183)" : "rgb(97, 99, 106)");
   await expect(page.locator(".performance-chart")).toHaveCSS("height", isMobile ? "220px" : "320px");
   const values = page.locator(".performance-summary .metric-summary strong");
   await expect(values).toHaveCount(4);
@@ -251,6 +264,7 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
     expect(bounds.width).toBeGreaterThanOrEqual(56);
     expect(bounds.height).toBeGreaterThanOrEqual(64);
   }
+  await expect(button(page, "Set 2 putts")).toHaveCSS("min-height", "64px");
   for (let hole = 1; hole <= 9; hole += 1) {
     await score.fill(String(hole === 9 ? 5 : 4));
     if (hole === 1) {
