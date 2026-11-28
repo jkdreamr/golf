@@ -142,6 +142,7 @@
 }
 
 .home-reading h2 { color: var(--ink-secondary); padding: 0; }
+.home-reading__signature, .home-trend, .home-focus--empty { display: none; }
 
 .home-reading__body {
   display: flex;
@@ -198,6 +199,21 @@
 }
 
 @media (min-width: 1120px) {
+  .workspace .home-book { padding-block: var(--space-10); }
+  .home-personal { grid-template-columns: minmax(0, 1.75fr) minmax(260px, 1fr); }
+  .home-section h2, .home-reading h2 { font-size: 1.0625rem; }
+  .home-reading:has(.home-reading__signature svg) { grid-template-columns: minmax(0, 1fr) clamp(120px, 13vw, 200px); column-gap: var(--space-6); padding: var(--space-6); }
+  .home-reading__signature:has(svg) { display: grid; align-items: center; grid-column: 2; grid-row: 1 / span 2; color: var(--accent-strong); }
+  .home-reading__signature svg { width: 100%; height: auto; }
+  .home-reading__footer { grid-column: 1 / -1; }
+  .home-trend, .home-focus--empty { display: block; }
+  .home-trend { border-top: 1px solid var(--line); padding-top: var(--space-4); }
+  .home-trend header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+  .home-trend header h2 { padding: 0; }
+  .home-trend header a { display: inline-flex; align-items: center; min-height: 44px; }
+  .home-trend .chart-wrap { margin-block: var(--space-2) 0; }
+  .home-trend .performance-chart { height: 110px; }
+  .home-trend .chart-value strong { font-size: 2.35rem; }
   .home-start { grid-template-columns: minmax(0, 1.45fr) minmax(235px, 1fr); }
   .home-intro, .home-loading { min-height: 340px; }
   .home-intro__mark { inset-inline-end: -132px; }

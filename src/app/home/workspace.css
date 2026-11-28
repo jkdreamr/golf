@@ -1,9 +1,4 @@
 .workspace-inspector p { margin: 0; overflow-wrap: anywhere; }
-.workspace-shortcuts { margin-block-start: var(--space-5); padding-block-start: var(--space-4); border-block-start: 1px solid var(--line); }
-.workspace-shortcuts dl { margin: var(--space-2) 0 0; }
-.workspace-shortcuts dl > div { display: flex; align-items: center; justify-content: space-between; min-height: var(--space-8); gap: var(--space-2); }
-.workspace-shortcuts dd { margin: 0; }
-.workspace-shortcuts kbd { font: inherit; color: var(--ink); white-space: nowrap; }
 
 @media (max-width: 720px) {
   html:has(.workspace) { scroll-padding-block-end: calc(76px + env(safe-area-inset-bottom)); }

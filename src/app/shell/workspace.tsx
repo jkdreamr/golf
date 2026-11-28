@@ -49,7 +49,7 @@ export function Workspace({ page, standalone, rounds = [], sessions = [], onReco
   const resume = personal ? getActiveSessions(rounds, sessions)[0] : undefined;
   const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
 
-  return <div className="workspace pin-app" data-standalone={standalone || undefined} data-has-session={resume ? "" : undefined}>
+  return <div className="workspace pin-app" data-standalone={standalone || undefined} data-has-session={resume ? "" : undefined} data-source-panel={inspector ? "" : undefined}>
     <aside className="workspace-sidebar workspace-rail" aria-label="Workspace">
       <a href="#home" className="brand" aria-label="Pin home"><span className="brand-mark"><ContourMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a>
       <button className="workspace-search" onClick={onSearch} aria-keyshortcuts="Meta+K Control+K"><Icon name="search" size={18} /><span>Search</span><kbd aria-hidden="true">{searchKey}</kbd></button>
@@ -61,17 +61,11 @@ export function Workspace({ page, standalone, rounds = [], sessions = [], onReco
       <a href="#data" className="workspace-settings" aria-current={page === "data" ? "page" : undefined}><Icon name="settings" size={19} /><span>Settings</span></a>
     </aside>
     <div className="workspace-canvas">{children}</div>
-    <aside className="workspace-inspector" aria-label="Source record inspector">
+    {inspector && <aside className="workspace-inspector" aria-label="Source record inspector">
       <h2>Source record</h2>
-      {inspector ? <>
         <p><strong>{inspector.courseName}</strong></p>
         <p>{formatDate(inspector.startedAt)} · {inspector.holeCount} holes{inspector.teeName ? " · " + inspector.teeName : ""}</p>
         <a href={routeHref(page, { round: inspector.id })} className="button button--secondary">Open scorecard</a>
-      </> : <p>{page === "game" || page === "demo" ? "Select a point on the chart to see its round." : "No round selected"}</p>}
-      {page === "home" && !inspector && <section className="workspace-shortcuts" aria-label="Keyboard shortcuts">
-        <h2>Shortcuts</h2>
-        <dl>{[["Search", searchKey], ["Record", "R"], ["Game", "G"], ["Practice", "P"], ["Journal", "J"]].map(([name, key]) => <div key={name}><dt>{name}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
-      </section>}
-    </aside>
+    </aside>}
   </div>;
 }

@@ -96,6 +96,7 @@
 .play-recorder__stats :is(input, select) { font-size: 1rem; min-height: 44px; min-width: 0; }
 .play-recorder__inspector { grid-area: holes; min-width: 0; }
 .play-recorder__inspector-header { display: none; }
+.play-recorder__live-card { display: none; }
 .play-recorder__holes { display: flex; overflow: auto; scrollbar-width: thin; }
 .play-recorder__holes button {
   display: grid;
@@ -147,6 +148,20 @@
   .play-recorder__pad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .play-recorder__pad .segment { min-height: 50px; }
   .play-recorder__footer { grid-template-columns: auto auto minmax(150px, 1fr); }
+}
+@media (min-width: 1120px) and (min-height: 640px) {
+  .play-recorder {
+    max-width: 1430px;
+    grid-template-columns: minmax(0, 1fr) minmax(330px, .76fr);
+  }
+  .play-recorder__bar h1 { font-size: 1.5rem; }
+  .play-recorder__pad .segment { min-height: 60px; }
+  .play-recorder__inspector { overflow-y: auto; overscroll-behavior: contain; }
+  .play-recorder__inspector-header h2 { font-size: 1.375rem; }
+  .play-recorder__live-card { display: table; width: 100%; margin-block-start: var(--space-5); border-collapse: collapse; font-size: var(--text-label); font-variant-numeric: tabular-nums; text-align: center; }
+  .play-recorder__live-card :is(th, td) { padding: var(--space-2) var(--space-1); border-block-end: 1px solid var(--line); }
+  .play-recorder__live-card thead { color: var(--ink-secondary); }
+  .play-recorder__live-card tr[data-current] { background: var(--accent-soft); color: var(--accent-strong); }
 }
 
 .dialog.play-sheet { width: min(940px, calc(100% - 28px)); }

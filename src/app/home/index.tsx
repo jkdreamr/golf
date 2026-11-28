@@ -8,6 +8,8 @@ import { Button, Skeleton } from "../ui/primitives";
 import { ContourMark, Icon } from "../ui/icons";
 import { routeHref } from "../shell/router";
 import { getActiveSessions } from "../shell/workspace";
+import { SampleChart } from "../game";
+import { SignatureArtwork } from "../play/signature";
 import "./home.css";
 
 const shortDate = { month: "short", day: "numeric" } as const;
@@ -45,6 +47,7 @@ function RecentRound({ round, onRound }: { round: Round; onRound: (round: Round)
   const { scoring, holesPlayed } = summarizePerformance([round]);
   return <section className="home-reading" aria-labelledby="home-reading-label">
     <h2 id="home-reading-label">Last round</h2>
+    <div className="home-reading__signature"><SignatureArtwork round={round} size={48} decorative /></div>
     <div className="home-reading__body">
       <div>
         <h3>{round.courseName}</h3>
@@ -135,6 +138,10 @@ export function Home({ rounds, sessions, standalone, unavailable, onStart, onRou
       : <div className="home-personal">
         <div className="home-primary">
           {lastRound ? <RecentRound round={lastRound} onRound={onRound} /> : lastPractice ? <RecentPractice session={lastPractice} /> : null}
+          {lastRound && rounds && rounds.filter((round) => round.status === "complete").length > 1 && <section className="home-section home-trend">
+            <header><h2>Recent scoring</h2><a href="#game" className="text-button">Explore Game <Icon name="chevron" size={16} /></a></header>
+            <SampleChart rounds={rounds.filter((round) => round.status === "complete").slice(0, 10)} />
+          </section>}
           {activeSessions.length > 0 && <section className="home-section">
             <h2>In progress</h2>
             {activeSessions.map((session) => <a className="home-row" key={session.href} href={session.href}><Icon name={session.kind === "round" ? "game" : "practice"} size={20} /><span><strong>{session.title}</strong><small>{session.kind === "round" ? "Round" : "Practice"} in progress</small></span><Icon name="chevron" size={17} /></a>)}
@@ -158,10 +165,12 @@ export function Home({ rounds, sessions, standalone, unavailable, onStart, onRou
               <a className="button button--secondary" href="#practice"><Icon name="practice" size={18} /> Start a practice test</a>
             </>}
           </section>
-          {focus && <section className="home-section home-focus">
+          {lastPractice && lastRound && <RecentPractice session={lastPractice} />}
+          <section className={`home-section home-focus${focus ? "" : " home-focus--empty"}`}>
             <h2>Current focus</h2>
-            <a className="home-row" href={focus.href}><span><strong>{focus.title}</strong>{focus.body && <small>{focus.body}</small>}</span><Icon name="chevron" size={17} /></a>
-          </section>}
+            {focus ? <a className="home-row" href={focus.href}><span><strong>{focus.title}</strong>{focus.body && <small>{focus.body}</small>}</span><Icon name="chevron" size={17} /></a>
+              : <a className="home-row" href="#journal"><span><strong>What are you working on?</strong><small>Add a goal or swing thought in Journal.</small></span><Icon name="chevron" size={17} /></a>}
+          </section>
           {favorites.length > 0 && <section className="home-section">
             <h2>Favorite routines</h2>
             {favorites.map((routine) => <button type="button" key={routine.id} disabled={starting} className="home-row" onClick={() => void openFavorite(routine)}><Icon name="practice" size={20} /><span><strong>{routine.name}</strong>{routine.category && <small>{routine.category}</small>}</span><Icon name="chevron" size={17} /></button>)}

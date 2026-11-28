@@ -141,7 +141,16 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
             <span>{item.number}</span><b>{tournament ? item.played ? "✓" : "·" : item.score ?? (item.played ? "✓" : "·")}</b>
           </button>;
         })}
-      </div>
+    </div>
+    {!tournament && <table className="play-recorder__live-card" aria-label="Live scorecard">
+      <thead><tr><th scope="col">Hole</th><th scope="col">Par</th><th scope="col">Strokes</th><th scope="col">Putts</th><th scope="col">GIR</th></tr></thead>
+      <tbody>{order.map((i) => {
+        const item = round.holes[i];
+        return <tr key={i} data-current={i === index || undefined}>
+          <th scope="row">{item.number}</th><td>{item.par ?? "—"}</td><td>{item.score ?? "—"}</td><td>{item.putts ?? "—"}</td><td>{item.greenInRegulation === null ? "—" : item.greenInRegulation ? "Yes" : "No"}</td>
+        </tr>;
+      })}</tbody>
+    </table>}
     </aside>
     <div className={blocked ? "play-recorder__error" : "sr-only"}><span role="status">{status}</span>
       {blocked && <Button tone="quiet" onClick={onRetry}>Retry save</Button>}

@@ -22,6 +22,15 @@ test("opens the app, moves through history and inspects a source round", async (
   test.skip(Boolean(info.project.metadata.standalone), "Standalone launch has its own workflow");
   await page.goto("/#home");
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  if ((page.viewportSize()?.width ?? 0) <= 720) {
+    const tabBar = page.locator(".workspace-nav");
+    for (const tab of await tabBar.locator("a, button").all()) {
+      const size = await tab.boundingBox();
+      expect(size?.height).toBeGreaterThanOrEqual(44);
+      expect(size?.width).toBeGreaterThanOrEqual(44);
+    }
+    await expect(tabBar).toHaveCSS("min-height", "54px");
+  }
   await page.getByRole("link", { name: "Game", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
   await page.goBack();
@@ -46,9 +55,11 @@ test("opens the app, moves through history and inspects a source round", async (
   if ((page.viewportSize()?.width ?? 0) >= 1120) {
     await page.goto("/#demo");
     const chart = page.getByRole("slider", { name: "Select Round on Chart" });
-    await chart.press("Home");
     const inspector = page.getByRole("complementary", { name: "Source record inspector" });
     await expect(inspector.getByRole("link", { name: "Open scorecard" })).toBeInViewport();
+    const initial = await inspector.getByRole("link", { name: "Open scorecard" }).getAttribute("href");
+    await chart.press("Home");
+    await expect(inspector.getByRole("link", { name: "Open scorecard" })).not.toHaveAttribute("href", initial!);
     await inspector.getByRole("link", { name: "Open scorecard" }).click();
     await expect(page).toHaveURL(/#demo\?round=/);
   }

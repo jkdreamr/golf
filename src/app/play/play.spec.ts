@@ -40,6 +40,13 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   started = performance.now();
   await button(page, "Set 5 strokes").click();
   await button(page, "Set 2 putts").click();
+  const viewport = page.viewportSize();
+  if (viewport && viewport.width >= 1120 && viewport.height >= 640) {
+    const card = recorded(page).getByRole("table", { name: "Live scorecard" });
+    const row = card.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "1", exact: true }) });
+    await expect(row.getByRole("cell").nth(1)).toHaveText("5");
+    await expect(row.getByRole("cell").nth(2)).toHaveText("2");
+  }
   await button(page, "Next hole").click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeVisible();
   await expect(recorded(page).locator('[role="status"]')).toHaveText("Saved on this Device");

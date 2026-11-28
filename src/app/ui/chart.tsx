@@ -10,9 +10,9 @@ export function weightedAverage(points: Pick<ChartDatum, "value" | "recorded">[]
   return count ? points.reduce((sum, item) => sum + item.value * item.recorded, 0) / count : null;
 }
 
-function displayMetric(value: number | null, unit: ChartUnit): string {
+function displayMetric(value: number | null, unit: ChartUnit, precision = 2): string {
   if (value === null) return "—";
-  return unit === "percent" ? formatPercent(value) : formatNumber(value, 2);
+  return unit === "percent" ? formatPercent(value) : formatNumber(value, precision);
 }
 
 export function Chart({
@@ -22,6 +22,9 @@ export function Chart({
   displayScale = 1,
   heading = "Scoring",
   basis,
+  averageBasis,
+  precision,
+  smooth = false,
   comparison,
   aggregate,
   toPar = false,
@@ -38,6 +41,9 @@ export function Chart({
   displayScale?: number;
   heading?: string;
   basis?: string;
+  averageBasis?: string;
+  precision?: number;
+  smooth?: boolean;
   comparison?: React.ReactNode;
   aggregate?: number | null;
   toPar?: boolean;
@@ -82,7 +88,10 @@ export function Chart({
     return left + (relative - positions[left]) / (positions[right] - positions[left]);
   }
   const y = (value: number) => padding.top + ((high - value) / (high - low || 1)) * plotHeight;
-  const curve = monotoneCurve(values, positions);
+  const trend = smooth ? points.map((point, index) =>
+    weightedAverage(points.slice(Math.max(0, index - 4), index + 1)) ?? point.value
+  ) : values;
+  const curve = monotoneCurve(trend, positions);
   const path = curve.path(x, y);
   const averagePath = showAverage ? monotoneCurve(points.map((point, index) =>
     weightedAverage(points.slice(Math.max(0, index - 2), index + 1)) ?? point.value
@@ -90,10 +99,10 @@ export function Chart({
   const active = points[activeIndex];
   const cursorPosition = cursor ?? (aggregate === undefined && !settled ? activeIndex : null);
   const cursorX = cursorPosition === null ? null : x(relativeAt(cursorPosition));
-  const direction = trendDirection(values[0], values.at(-1), lowerIsBetter);
+  const direction = trendDirection(trend[0], trend.at(-1), lowerIsBetter);
   const value = aggregate === undefined ? active?.value ?? null : aggregate;
   const scaled = value === null ? null : value * displayScale;
-  const shown = toPar && scaled === 0 ? "E" : (toPar && scaled !== null && scaled > 0 ? "+" : "") + displayMetric(scaled, unit);
+  const shown = toPar && scaled === 0 ? "E" : (toPar && scaled !== null && scaled > 0 ? "+" : "") + displayMetric(scaled, unit, aggregate === undefined ? undefined : precision);
 
   function scrub(event: React.PointerEvent<SVGSVGElement>) {
     const svg = svgRef.current;
@@ -149,7 +158,7 @@ export function Chart({
       <div className="chart__reading" aria-live="polite">
         <h2>{heading}</h2><div className="chart-value"><strong key={heading + shown}>{shown}</strong></div>
         <span key={active && aggregate === undefined ? active.id : heading} className="chart-caption">{[
-          basis,
+          aggregate === undefined ? basis : averageBasis ?? basis,
           aggregate === undefined && active ? `Single Round: ${active.label}, ${active.detail}` : `${points.length} ${points.length === 1 ? "round" : "rounds"}`
         ].filter(Boolean).join(" · ")}</span>
         {aggregate !== undefined && comparison}
@@ -197,9 +206,12 @@ export function Chart({
           {cursorX === null || <rect width={cursorX} height={height} className="chart-mask-past" />}
         </mask></defs>
         <path d={path} pathLength={1} className="chart-line" mask={cursorX === null ? undefined : `url(#${maskId})`} />
+        {smooth && <g className="chart-raw-points">
+          {points.map((point, index) => <circle key={point.id} cx={x(positions[index])} cy={y(point.value)} r={1} />)}
+        </g>}
         {cursorPosition !== null && cursorX !== null && <>
           <line x1={cursorX} x2={cursorX} y1={padding.top} y2={height - padding.bottom} className="chart-crosshair" />
-          <circle cx={cursorX} cy={y(curve.valueAt(cursorPosition))} r={1} className="chart-point chart-point--active" />
+          <circle cx={smooth && active ? x(positions[activeIndex]) : cursorX} cy={y(smooth && active ? active.value : curve.valueAt(cursorPosition))} r={1} className="chart-point chart-point--active" />
         </>}
         {cursorX === null && points.length === 1 && <circle cx={x(positions[0])} cy={y(values[0])} r={1} className="chart-point chart-point--active" />}
       </svg>

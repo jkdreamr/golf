@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { PracticeSession, Round } from "../../domain/types";
 import { getScoreToPar, summarizePerformance } from "../../stats/engine";
@@ -122,6 +122,7 @@ export function PerformanceExplorer({
   const storedGoal = useLiveQuery(() => isDemo ? undefined : db.settings.get(`goal:${metric}`), [metric, isDemo]);
   const [goalInput, setGoalInput] = useState("");
   const [showAverage, setShowAverage] = useState(false);
+  const [useSmoothedTrend, setUseSmoothedTrend] = useState(true);
   const [selectedRound, setSelectedRound] = useState<Round>();
   const [saveError, setSaveError] = useState("");
   const openingPractice = useRef(false);
@@ -151,13 +152,13 @@ export function PerformanceExplorer({
   const toPar = metric === "scoring" && goal === null && scoringToPar(ordered);
   const pointsFor = (items: Round[]) => items.map((round) => ({ round, ...(metric === "scoring" ? scoringPoint(round, toPar) : valueForRound(round, metric)) })).filter((point): point is ChartPoint => point.value !== null);
   const chartPoints = pointsFor(ranged);
+  const canSmooth = chartPoints.length >= 5;
   const workingView = metric + JSON.stringify(dimensions);
   const morph = useRangeMorph(range, `${workingView}:${chartPoints.length}:${goal}`);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   function inspectPoint(id: string) {
     const record = chartPoints.find((point) => point.round.id === id)?.round;
     setSelectedRound(record);
-    onInspectRound?.(record);
   }
   function selectFromTap(event: React.MouseEvent<HTMLDivElement>) {
     const svg = (event.target as Element).closest<SVGSVGElement>(".performance-chart");
@@ -172,7 +173,7 @@ export function PerformanceExplorer({
   const [sheet, setSheet] = useState("");
   const safeIndex = Math.min(activeIndex ?? chartPoints.length - 1, Math.max(0, chartPoints.length - 1));
   const summary = summarizePerformance(ranged);
-  function resetSelection() { setActiveIndex(null); setSelectedRound(undefined); onInspectRound?.(undefined); }
+  function resetSelection() { setActiveIndex(null); setSelectedRound(undefined); }
   function changeMetric(next: string) { onFiltersChange({ ...filters, metric: next }); resetSelection(); setGoalInput(""); setSheet(""); setSaveError(""); }
   function changeFilter(key: keyof typeof defaultFilters, value: string) {
     onFiltersChange({ ...filters, ...(key === "course" ? { tee: "" } : {}), [key]: value });
@@ -194,6 +195,10 @@ export function PerformanceExplorer({
     (!filters.through || session.startedAt.slice(0, 10) <= filters.through));
   const focus = typeof practiceFocus?.value === "string" ? practiceFocus.value : null;
   const source = selectedRound ?? chartPoints.at(-1)?.round;
+  useLayoutEffect(() => {
+    onInspectRound?.(source);
+    return () => onInspectRound?.(undefined);
+  }, [onInspectRound, source]);
   const activeFilters = Object.values(dimensions).filter(Boolean).length;
   const sourceNotes = source ? annotations?.filter((entry) => entry.roundId === source.id) ?? [] : [];
   const dates = { month: "short", day: "numeric" } as const;
@@ -250,10 +255,14 @@ export function PerformanceExplorer({
     <section className="pin-analytics">
       <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
         <div ref={morph.root} onPointerDownCapture={morph.interrupt} onKeyDownCapture={morph.interrupt} onClick={selectFromTap}>
-          {chartPoints.length ? <Chart key={workingView + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} onInspectPoint={inspectPoint} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>{ranged.length ? "No recorded outcomes." : "No rounds match this view."}</p></div>}
+          {chartPoints.length ? <Chart key={workingView + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} smooth={canSmooth && useSmoothedTrend} precision={metric === "scoring" ? 1 : undefined} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} averageBasis={metric === "scoring" ? toPar ? "Avg. to par per 18" : "Avg. strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} onInspectPoint={inspectPoint} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>{ranged.length ? "No recorded outcomes." : "No rounds match this view."}</p></div>}
         </div>
         {chartPoints.length > 1 && <div className="game-chart-dates"><time dateTime={chartPoints[0].round.startedAt}>{formatDate(chartPoints[0].round.startedAt, dates)}</time><time dateTime={chartPoints.at(-1)!.round.startedAt}>{formatDate(chartPoints.at(-1)!.round.startedAt, dates)}</time></div>}
         <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" aria-pressed={range === id} key={id} onClick={() => { onFiltersChange({ ...filters, range: id }); resetSelection(); }}>{label}</button>)}</div>
+        {canSmooth && <div className="game-trend-mode" role="group" aria-label="Trend line">
+          <button type="button" className="segment" aria-pressed={useSmoothedTrend} onClick={() => setUseSmoothedTrend(true)}>5-round trend</button>
+          <button type="button" className="segment" aria-pressed={!useSmoothedTrend} onClick={() => setUseSmoothedTrend(false)}>Raw rounds</button>
+        </div>}
         <div className="game-coverage"><span>{coverage ? `${"hits" in coverage ? `${coverage.hits} / ${coverage.recorded} successes · ` : ""}${coverage.recorded} / ${coverage.eligible} ${metric === "fir" ? "known opportunities" : "eligible holes"} recorded` : `${point?.recorded ?? chartPoints.reduce((sum, item) => sum + item.recorded, 0)} values recorded`}</span></div>
         {goal !== null && <small className="game-coverage">Target · {unit === "percent" ? formatPercent(goal) : formatNumber(goal * scale, 2)}{metric === "scoring" ? " strokes per 18" : ""}</small>}
         {source && <div className="game-coverage game-source-actions">
