@@ -3,7 +3,6 @@ import AxeBuilder from "@axe-core/playwright";
 import { read, utils, write } from "xlsx";
 import { readFile } from "node:fs/promises";
 import { DEMO_ROUNDS } from "../src/data/demo";
-import { scoringTrend } from "../src/app/landing/trend";
 import { scoreRelation } from "../src/app/ui/scorecard";
 
 test("records a partial round, keeps zero and false, and shows it in Journal", async ({ page }) => {
@@ -60,7 +59,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await context.setOffline(true);
   const response = await page.reload();
   expect(response?.fromServiceWorker()).toBe(true);
-  await expect(page.getByRole("heading", { name: "Track less. Understand more. Play better." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your golf. In focus." })).toBeVisible();
   await page.goto("/#demo");
   await expect(page.getByRole("heading", { name: "Game Trends" })).toBeVisible();
   await page.getByRole("button", { name: /^Fairways / }).click();
@@ -128,8 +127,8 @@ test("spreadsheet keeps distraction-free tournament controls hidden after switch
   await expect(spreadsheet.getByRole("combobox", { name: "Hole 1 fairway", exact: true })).toBeEnabled();
 });
 
-test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile, browserName, colorScheme }) => {
-  await page.goto("/");
+test("the demo scorecard and chart use isolated sample data", async ({ page, isMobile, browserName, colorScheme }) => {
+  await page.goto("/#demo");
   const positive = colorScheme === "dark" ? "rgb(48, 209, 88)" : "rgb(28, 114, 52)";
   const negative = colorScheme === "dark" ? "rgb(255, 147, 140)" : "rgb(191, 39, 36)";
   const neutral = colorScheme === "dark" ? "rgb(199, 199, 204)" : "rgb(86, 86, 92)";
@@ -138,30 +137,6 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
     const toPar = (round: (typeof rounds)[number]) => round.holes.reduce((sum, { score, par }) => sum + score! - par!, 0) / round.holeCount;
     return strokeForChange(toPar(rounds.at(-1)!) - toPar(rounds[0]));
   };
-  const preview = page.getByRole("region", { name: "Interactive Game preview" });
-  const { average } = scoringTrend;
-  await expect(preview.locator(".chart-line")).toHaveCSS("stroke", strokeForChange(average.at(-1)! - average[0]));
-  const instrument = page.getByRole("region", { name: "Interactive Record preview" });
-  await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
-  await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 3");
-  const signature = page.getByRole("region", { name: "Round Signature preview" }).locator("path").first();
-  const originalSignature = await signature.getAttribute("d");
-  expect(originalSignature).toBeTruthy();
-  await instrument.getByRole("button", { name: "Increase strokes" }).click();
-  await expect(signature).not.toHaveAttribute("d", originalSignature!);
-  await instrument.getByRole("button", { name: "Next hole" }).click();
-  await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
-  const beforeEdit = await signature.getAttribute("d");
-  await page.getByRole("button", { name: "Add one stroke" }).click();
-  await expect(signature).not.toHaveAttribute("d", beforeEdit!);
-  const focus = page.getByRole("region", { name: "Interactive Focus preview" });
-  await focus.getByRole("button", { name: "Generate practice session" }).click();
-  await expect(focus.getByRole("heading", { name: "Up & down challenge" })).toBeFocused();
-  await focus.getByRole("button", { name: "Saved par" }).click();
-  await expect(focus.getByRole("status")).toContainText("Attempt 2 of 10 · 1 save");
-  await focus.getByRole("button", { name: "Reset demo" }).click();
-  await expect(focus.getByRole("button", { name: "Generate practice session" })).toBeVisible();
-  await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(page.getByText(new RegExp(`^Avg\\. (to par|strokes) per 18 · ${DEMO_ROUNDS.length} rounds$`))).toBeVisible();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(DEMO_ROUNDS.length);
   await button(page, "Raw rounds").click();
@@ -265,17 +240,17 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
 test("the landing keeps Open app reachable after the mobile hero", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const dock = page.locator(".yardage-dock").getByRole("link", { name: "Open app" });
-  await expect(dock).toHaveCount(0);
-  await page.locator("#chapter-trends").evaluate((scene) => {
-    const frame = scene.firstElementChild!;
-    window.scrollTo({
-      top: window.scrollY + scene.getBoundingClientRect().top + (scene.clientHeight - frame.clientHeight) / 2,
-      behavior: "instant"
-    });
+  const open = page.locator(".yardage-nav").getByRole("link", { name: "Open app" });
+  await expect(open).toBeInViewport();
+  await expect(page.getByRole("navigation", { name: "Landing chapters" })).toHaveCount(0);
+  const stage = page.locator(".yardage-stage");
+  await stage.evaluate((element) => {
+    const story = element.parentElement!.getBoundingClientRect();
+    window.scrollTo({ top: scrollY + story.top + (story.height - element.clientHeight) * .67, behavior: "instant" });
   });
-  await expect(dock).toBeInViewport();
-  await dock.click();
+  await expect(page.getByRole("img", { name: "Pin’s Game screen showing scores over time." })).toBeInViewport();
+  await expect(open).toBeInViewport();
+  await open.click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 });
 
@@ -637,7 +612,7 @@ test("main screens have no WCAG A/AA axe violations or page overflow", async ({ 
   await startRound(page, "Accessibility Course");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
   await finishEarly(page);
-  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Home"], ["", "Track less. Understand more. Play better."]]) {
+  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Home"], ["", "Your golf. In focus."]]) {
     await page.goto(route ? "/#" + route : "/");
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.locator("main select, main details, main textarea")).toHaveCount(0);
