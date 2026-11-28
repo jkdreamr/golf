@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { read, utils, write } from "xlsx";
 import { readFile } from "node:fs/promises";
@@ -130,6 +130,23 @@ test("spreadsheet keeps distraction-free tournament controls hidden after switch
 
 test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile, browserName, colorScheme }) => {
   await page.goto("/");
+  async function pressPreview(control: Locator) {
+    if (browserName !== "chromium") {
+      await control.click();
+      return;
+    }
+    let point: { x: number; y: number } | null = null;
+    await expect.poll(async () => {
+      point = await control.evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        const center = { x: x + width / 2, y: y + height / 2 };
+        return element.contains(document.elementFromPoint(center.x, center.y)) ? center : null;
+      });
+      return point;
+    }).not.toBeNull();
+    if (isMobile) await page.touchscreen.tap(point!.x, point!.y);
+    else await page.mouse.click(point!.x, point!.y);
+  }
   const positive = colorScheme === "dark" ? "rgb(48, 209, 88)" : "rgb(28, 114, 52)";
   const negative = colorScheme === "dark" ? "rgb(255, 147, 140)" : "rgb(191, 39, 36)";
   const neutral = colorScheme === "dark" ? "rgb(199, 199, 204)" : "rgb(86, 86, 92)";
@@ -145,29 +162,29 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(preview.locator(".chart-line")).toHaveCSS("stroke", strokeForChange(average.at(-1)! - average[0]));
   await page.locator(".yardage-nav").getByRole("link", { name: "Pin." }).click();
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });
-  await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
+  await pressPreview(instrument.getByRole("button", { name: /^Go to hole 3,/ }));
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 3");
   const signature = page.locator(".yardage-signature path").first();
   const originalSignature = await signature.getAttribute("d");
   expect(originalSignature).toBeTruthy();
-  await instrument.getByRole("button", { name: "Increase strokes" }).click();
+  await pressPreview(instrument.getByRole("button", { name: "Increase strokes" }));
   await expect(signature).not.toHaveAttribute("d", originalSignature!);
-  await instrument.getByRole("button", { name: "Next hole" }).click();
+  await pressPreview(instrument.getByRole("button", { name: "Next hole" }));
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
   const beforeEdit = await signature.getAttribute("d");
   await chapters.getByRole("link", { name: "Scorecard" }).click();
-  await page.getByRole("button", { name: "Add one stroke" }).click();
+  await pressPreview(page.getByRole("button", { name: "Add one stroke" }));
   await expect(signature).not.toHaveAttribute("d", beforeEdit!);
   await chapters.getByRole("link", { name: "Practice" }).click();
   const focus = page.getByRole("region", { name: "Interactive Focus preview" });
-  await focus.getByRole("button", { name: "Generate practice session" }).click();
+  await pressPreview(focus.getByRole("button", { name: "Generate practice session" }));
   await expect(focus.getByRole("heading", { name: "Up & down challenge" })).toBeFocused();
-  await focus.getByRole("button", { name: "Saved par" }).click();
+  await pressPreview(focus.getByRole("button", { name: "Saved par" }));
   await expect(focus.getByRole("status")).toContainText("Attempt 2 of 10 · 1 save");
-  await focus.getByRole("button", { name: "Reset demo" }).click();
+  await pressPreview(focus.getByRole("button", { name: "Reset demo" }));
   await expect(focus.getByRole("button", { name: "Generate practice session" })).toBeVisible();
   await page.locator(".yardage-nav").getByRole("link", { name: "Pin." }).click();
-  await page.getByRole("link", { name: "Try the demo" }).click();
+  await pressPreview(page.getByRole("link", { name: "Try the demo" }));
   await expect(page.getByText(new RegExp(`^Avg\\. (to par|strokes) per 18 · ${DEMO_ROUNDS.length} rounds$`))).toBeVisible();
   await expect(page.locator(".chart-raw-points circle")).toHaveCount(DEMO_ROUNDS.length);
   await button(page, "Raw rounds").click();
