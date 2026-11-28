@@ -95,4 +95,18 @@ describe("spreadsheet import", () => {
       expect(preview.rounds[0].holes.slice(0, 2).map((hole) => hole.score)).toEqual([4, 5]);
     }
   });
+
+  it("round-trips saved putts above strokes and warns without changing the values", async () => {
+    const [round] = previewImport({ headers, rows: [row] }, mapping).rounds;
+    round.holes[0].putts = 5;
+    await exportSheet([round], "xlsx");
+    const workbook = vi.mocked(writeFile).mock.calls.at(-1)![0];
+    const [head, ...rows] = utils.sheet_to_json<(string | number | boolean | null)[]>(workbook.Sheets.Rounds, { header: 1, defval: null });
+    const sheet = { headers: head.map(String), rows };
+    const preview = previewImport(sheet, defaultMapping(sheet.headers));
+    expect(preview.errors).toEqual([]);
+    expect(preview.warnings).toEqual(["Row 2: Putts exceed strokes. Both values will be kept."]);
+    await expect(importRounds(preview.rounds)).resolves.toEqual({ added: 1, skipped: 0 });
+    expect((await db.rounds.get(round.id))?.holes[0]).toMatchObject({ score: 4, putts: 5 });
+  });
 });

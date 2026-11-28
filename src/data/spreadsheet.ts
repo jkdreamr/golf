@@ -51,17 +51,18 @@ function importDate(raw: string): Date {
   return new Date(calendar === raw ? `${raw}T12:00:00` : raw);
 }
 
-export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: ImportedRound[]; errors: string[] } {
+export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: ImportedRound[]; errors: string[]; warnings: string[] } {
   const used = new Set(Object.values(mapping));
   const fields = sheet.headers.flatMap((label, index): Array<{ index: number; field: StatField }> => used.has(index) ? [] : [{
     index, field: { id: `import:${index}:${label}`, label, kind: "text", unit: "", choices: [], min: null, max: null }
   }]);
   const errors = new Map<number, string>();
+  const warnings: string[] = [];
   const parsedRows: Array<{ index: number; metadata: RoundMetadata; id: string; hole: HoleRecord }> = [];
   const idsByKey = new Map<string, Set<string>>();
   const groups = new Map<string, ImportedRound>();
   const now = new Date().toISOString();
-  if (["Course", "Date", "Hole", "Score"].some((col) => mapping[col as Column] < 0)) return { rounds: [], errors: ["Map Course, Date, Hole and Score. Score cells may be blank when unknown."] };
+  if (["Course", "Date", "Hole", "Score"].some((col) => mapping[col as Column] < 0)) return { rounds: [], errors: ["Map Course, Date, Hole and Score. Score cells may be blank when unknown."], warnings };
   sheet.rows.forEach((row, index) => {
     function cell(column: Column): Cell { return row[mapping[column]] ?? null; }
     try {
@@ -91,7 +92,6 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Importe
         customValues: Object.fromEntries(fields.map(({ index: column, field }) => [field.id, row[column] ?? null])),
         note: String(cell("Note") ?? "")
       };
-      if (hole.score !== null && hole.putts !== null && hole.putts > hole.score) throw new Error("Putts cannot exceed strokes.");
       parsedRows.push({ index, metadata, id, hole });
       if (id) {
         const key = roundKey(metadata);
@@ -130,9 +130,13 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Importe
     };
     round.holes[hole.number - 1] = hole;
     groups.set(key, round);
+    if (hole.score !== null && hole.putts !== null && hole.putts > hole.score) {
+      warnings.push(`Row ${index + 2}: Putts exceed strokes. Both values will be kept.`);
+    }
   }
   return {
     rounds: [...groups.values()],
+    warnings,
     errors: [...errors.entries()].sort(([a], [b]) => a - b).map(([index, error]) => `Row ${index + 2}: ${error}`)
   };
 }
