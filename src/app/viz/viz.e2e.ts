@@ -1,0 +1,101 @@
+import { expect, test } from "@playwright/test";
+
+test("the gallery links measured rounds, signature holes, and course visits", async ({ page, context, hasTouch }, info) => {
+  if (info.project.metadata.standalone) {
+    await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  }
+  await page.goto("/viz");
+  await expect(page.getByRole("heading", { name: "Yardage book" })).toBeVisible();
+  const capture = async (name: string) => {
+    if (info.project.metadata.screenshots) {
+      await page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled", scale: "css" });
+    }
+  };
+  const chart = page.getByRole("slider", { name: "Select round on chart" });
+  await expect(chart).toHaveAttribute("aria-valuemax", "39");
+  await chart.press("Home");
+  await expect(chart).toHaveAttribute("aria-valuenow", "0");
+  await chart.press("ArrowRight");
+  await expect(chart).toHaveAttribute("aria-valuenow", "1");
+  const plot = chart.locator("svg");
+  if (hasTouch) await plot.tap({ position: { x: 24, y: 85 } });
+  else await plot.click({ position: { x: 24, y: 85 } });
+  await expect(chart).toHaveAttribute("aria-valuenow", "39");
+  await chart.press("End");
+  await capture("season-terrain");
+  const roundData = page.getByRole("button", { name: "Round data" });
+  await roundData.click();
+  await expect(roundData).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(41);
+  await roundData.click();
+  await page.getByRole("button", { name: "See round signature" }).click();
+  const signature = page.getByRole("slider", { name: "Select signature hole" });
+  await signature.press("Home");
+  await expect(signature).toHaveAttribute("aria-valuenow", "1");
+  await signature.press("ArrowRight");
+  await expect(signature).toHaveAttribute("aria-valuenow", "2");
+  await expect(signature).toHaveAttribute("aria-valuetext", /^Hole 2:/);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await capture("round-signature");
+  await page.getByRole("button", { name: "Signature data" }).click();
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(19);
+  await page.getByRole("button", { name: "Course memory", exact: true }).click();
+  await capture("course-memory");
+  const hole = page.getByRole("slider", { name: "Select course hole" });
+  await hole.press("Home");
+  await hole.press("ArrowRight");
+  await hole.press("ArrowRight");
+  await expect(hole).toHaveAttribute("aria-valuenow", "3");
+  await expect(page.getByText(/Hole 3 · Average to par/)).toBeVisible();
+  await page.getByRole("button", { name: "Hole data" }).click();
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(19);
+  await page.getByLabel("Course layout").selectOption("1");
+  await expect(page.getByRole("table")).toHaveCount(0);
+});
+
+test("compares distances, reads putting intervals, scrubs practice and saves a year", async ({ page, context }, info) => {
+  if (info.project.metadata.standalone) await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.goto("/viz");
+  const choose = page.getByLabel("More instruments");
+  await choose.selectOption("Putting profile");
+  const profile = page.getByRole("region", { name: "Putting profile" });
+  await profile.getByRole("combobox", { name: "Distance", exact: true }).selectOption("12");
+  await expect(profile).toContainText("70/70 outcomes recorded");
+  await profile.getByRole("button", { name: "On course" }).click();
+  await expect(profile).toContainText("holed in one");
+  await profile.getByRole("button", { name: "Putting data" }).click();
+  await expect(profile.getByRole("table")).toBeVisible();
+  await choose.selectOption("Distance atlas");
+  await page.getByLabel("Compare with").selectOption("6i");
+  await expect(page.getByRole("region", { name: "Distance atlas" })).toContainText("between medians");
+  if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath("distance-atlas.png"), animations: "disabled", scale: "css" });
+  await choose.selectOption("Wedge matrix");
+  await page.getByRole("button", { name: /^SW, Half/ }).click();
+  await expect(page.getByRole("region", { name: "Wedge matrix" })).toContainText("4/4 carry measurements");
+  await choose.selectOption("Practice pulse");
+  await page.getByRole("slider", { name: "Select attempt" }).press("Home");
+  await expect(page.getByRole("slider", { name: "Select attempt" })).toHaveAttribute("aria-valuetext", /^Attempt 1 of 20:/);
+  await choose.selectOption("Golf year");
+  await page.getByRole("combobox", { name: "Year", exact: true }).selectOption("2025");
+  await page.getByRole("combobox", { name: "Month", exact: true }).selectOption("4");
+  await expect(page.getByRole("region", { name: "Golf year" })).toContainText("scored holes");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save year PNG" }).click()]);
+  expect(file.suggestedFilename()).toBe("pin-golf-year-2025.png");
+});
+
+test("practice completion shows the outcomes that were actually logged", async ({ page }, info) => {
+  await page.goto("/#practice");
+  await page.getByRole("region", { name: "Routines" }).getByRole("button", { name: /^Putting ladder/ }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("button", { name: "Made", exact: true }).click();
+  await page.getByRole("button", { name: "Missed", exact: true }).click();
+  await page.getByRole("button", { name: "Made", exact: true }).click();
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  const pulse = page.getByRole("dialog", { name: "Practice complete" }).getByRole("region", { name: "Practice pulse" });
+  await expect(pulse).toContainText("2 of 3 recorded outcomes were successes");
+  if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath("practice-pulse.png"), animations: "disabled", scale: "css" });
+  await pulse.getByRole("button", { name: "Attempt data" }).click();
+  await expect(pulse.getByRole("table").getByRole("row")).toHaveCount(4);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("dialog", { name: "Practice complete" })).not.toBeVisible();
+});

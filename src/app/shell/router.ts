@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-export type Page = "landing" | "home" | "game" | "journal" | "practice" | "focus" | "data" | "courses" | "demo" | "record";
+export type Page = "landing" | "home" | "game" | "journal" | "practice" | "focus" | "data" | "courses" | "demo" | "record" | "viz";
 export type Route = { page: Page; recordId?: string; sessionId?: string };
-const pages: readonly Page[] = ["home", "game", "journal", "practice", "focus", "data", "courses", "demo", "record"];
+const pages: readonly Page[] = ["home", "game", "journal", "practice", "focus", "data", "courses", "demo", "record", "viz"];
 type StandaloneNavigator = Navigator & { standalone?: boolean };
 
 export function isStandalone() {
@@ -31,6 +31,6 @@ function subscribe(callback: () => void) {
 }
 
 export function useRoute() {
-  const hash = useSyncExternalStore(subscribe, () => location.hash);
+  const hash = useSyncExternalStore(subscribe, () => location.hash || (/^\/viz\/?$/.test(location.pathname) ? "#viz" : ""));
   return parseRoute(hash, isStandalone());
 }

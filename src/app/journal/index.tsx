@@ -7,8 +7,8 @@ import { getScoreToPar, summarizePerformance } from "../../stats/engine";
 import { layoutKey, teeKey } from "../../stats/explorer";
 import { Dialog, EmptyState, Icon, SignedScore, formatDate } from "../common";
 import { hidesUnfinishedTournamentStats } from "../../domain/round-privacy";
-import { SignatureArtwork } from "../play/signature";
-import { Skeleton } from "../ui/primitives";
+import { GolfYear, PerformanceTimeline, RoundSignature } from "../viz";
+import { Segmented, Skeleton } from "../ui/primitives";
 import { routeHref, useRoute } from "../shell/router";
 import "./journal.css";
 
@@ -26,6 +26,7 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
   const session = sessions?.find((item) => item.id === route.sessionId);
   const linkedEntry = entries?.find((entry) => entry.id === params.get("entry"));
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<"entries" | "timeline" | "year">("entries");
   const [kind, setKind] = useState("all");
   const [selected, setSelected] = useState<Item | null>(null);
   const [localComposer, setLocalComposer] = useState(false);
@@ -92,7 +93,13 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
 
   return <div className="page-content journal-workspace">
     <div className="page-heading journal-heading"><h1>Journal</h1><button className="button button--secondary" onClick={() => setLocalComposer(true)}><Icon name="plus" size={17} /> New entry</button></div>
-    <div className="pin-journal-filters">
+    <Segmented label="Journal view" value={view} onChange={setView} options={[{ id: "entries", label: "Entries" }, { id: "timeline", label: "Timeline" }, { id: "year", label: "Year" }]} />
+    {view === "timeline" && <PerformanceTimeline events={timeline.map((item) => ({
+      key: `${item.kind}:${item.id}`, kind: item.kind, title: item.title, date: item.date,
+      open: () => item.round ? onRound(item.round) : setSelected(item)
+    }))} />}
+    {view === "year" && <GolfYear rounds={rounds} sessions={sessions ?? []} />}
+    {view === "entries" && <><div className="pin-journal-filters">
       <label className="pin-search"><Icon name="search" size={17} /><input name="journal-search" autoComplete="off" type="search" aria-label="Search History" placeholder="Search history…" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(40); }} /></label>
       <button className="button button--secondary journal-kind" aria-label={`Entry type: ${kind === "all" ? "All entries" : kinds[kind as JournalKind]}`} onClick={() => setFilterMenu(true)}>{kind === "all" ? "All entries" : kinds[kind as JournalKind]}</button>
     </div>
@@ -102,7 +109,7 @@ export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Ro
     </section>)}{limit < items.length && <button className="button button--secondary" onClick={() => setLimit((previous) => previous + 40)}>Show older entries</button>}</div> :
       !entries || !sessions ? <Skeleton label="Loading journal" /> :
       <EmptyState title={query || kind !== "all" ? "No matching entries" : "No entries yet"} />}
-    {kind === "all" && !query && <RoundBests rounds={rounds} onRound={onRound} />}
+    {kind === "all" && !query && <RoundBests rounds={rounds} onRound={onRound} />}</>}
     {filterMenu && <Dialog title="Entry type" className="pin-sheet" onClose={() => setFilterMenu(false)}><div className="pin-group">
       {[["all", "All entries"], ...Object.entries(kinds)].map(([value, label]) => <button type="button" key={value} className="pin-row" aria-pressed={kind === value} onClick={() => { setKind(value); setLimit(40); setFilterMenu(false); }}>{label}</button>)}
     </div></Dialog>}
@@ -133,7 +140,7 @@ function TimelineRow({ item, onOpen }: { item: Item; onOpen: () => void }) {
     <time dateTime={item.date}><strong>{formatDate(item.date, { day: "numeric" })}</strong><span>{formatDate(item.date, { weekday: "short" })}</span></time>
     <span className="journal-activity-text"><strong>{item.title}</strong><small>{item.detail}</small></span>
     {score !== null && <span className="journal-activity-score"><strong>{score}</strong><small>{toPar === null ? "strokes" : <><SignedScore score={toPar} /> to par</>}</small></span>}
-    {publicStats && item.round?.status === "complete" && <SignatureArtwork round={item.round} size={48} decorative />}
+    {publicStats && item.round?.status === "complete" && <RoundSignature round={item.round} size={48} decorative />}
     <Icon name="chevron" size={16} />
   </button>;
 }

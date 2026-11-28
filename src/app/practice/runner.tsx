@@ -7,6 +7,7 @@ import { comparableResults, type ComparableResult } from "../../practice/results
 import { sessionMinutes } from "../../practice/session";
 import { Fullscreen, Icon } from "../common";
 import { Sheet } from "../ui/sheet";
+import { PracticePulse } from "../viz/practice-charts";
 import { DrillPanel, type AttemptDraft } from "./drills";
 import { DrillResult, ProtocolNote } from "./results";
 
@@ -200,6 +201,7 @@ function Completion({ session, drills, previous, busy, onDone, onRepeat, onUndo,
     </div>
     <div className="ps-complete__results">
       {drills.map((item) => <DrillResult key={item.drill.id} progress={item} previous={previous.get(item.drill.id) ?? []} />)}
+      {recorded > 0 && <PracticePulse session={session} />}
     </div>
     <div className="ps-complete__actions">
       <div className="ps-complete__buttons">

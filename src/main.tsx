@@ -26,6 +26,7 @@ const FocusPage = lazy(() => import("./app/focus").then(({ FocusPage }) => ({ de
 const DataPage = lazy(() => import("./app/home/settings").then(({ DataPage }) => ({ default: DataPage })));
 const PrintableSheet = lazy(() => import("./app/home/settings").then(({ PrintableSheet }) => ({ default: PrintableSheet })));
 const InstallGuide = lazy(() => import("./app/home/settings").then(({ InstallGuide }) => ({ default: InstallGuide })));
+const VizGallery = lazy(() => import("./app/viz/gallery").then(({ VizGallery }) => ({ default: VizGallery })));
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -44,7 +45,7 @@ function DemoScorecard({ round = DEMO_ROUNDS.at(-1)! }: { round?: Round }) {
 function App() {
   const route = useRoute();
   const { page } = route;
-  const isPersonal = page !== "landing" && page !== "demo";
+  const isPersonal = page !== "landing" && page !== "demo" && page !== "viz";
   const [theme, setTheme] = useState<"light" | "dark" | null>(() => localStorage.getItem("pin-theme") === "dark" ? "dark" : localStorage.getItem("pin-theme") === "light" ? "light" : null);
   const [dialog, setDialog] = useState<"record" | "round" | "print" | "install" | "note" | "search" | null>(null);
   const [query, setQuery] = useState("");
@@ -139,6 +140,7 @@ function App() {
       {page === "practice" && <PracticePage key={route.sessionId ?? "practice"} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />}
       {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
       {page === "courses" && <Courses onRecord={onStartRound} />}
+      {page === "viz" && <VizGallery onInspect={setInspected} />}
       {page === "demo" && <><div className="page-content demo-workspace">
         <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#home" className="button button--secondary">Start with Your Own Data</a></div>
         <DemoScorecard key={round?.id ?? "default"} round={round} />
@@ -153,7 +155,7 @@ function App() {
     {needsRefresh && !round && <aside className="pwa-notice"><span>Update available.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
     {offlineReady && <div className="sr-only" role="status">Ready offline.</div>}
     {page === "landing" ? <Landing onPrint={onPrint} onInstall={() => void install()} />
-      : <Workspace page={page} standalone={standalone} rounds={active} sessions={isPersonal ? practiceSessions : undefined} inspector={round?.status === "complete" ? round : page === "game" || page === "demo" ? inspected : undefined} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
+      : <Workspace page={page} standalone={standalone} rounds={active} sessions={isPersonal ? practiceSessions : undefined} inspector={round?.status === "complete" ? round : page === "game" || page === "demo" || page === "viz" ? inspected : undefined} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <div className="pin-group">{["Home", "Game", "Practice", "Focus", "Journal", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}
       {query.trim() && rounds.filter((item) => item.courseName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8).map((item) => <ListRow key={item.id} title={item.courseName} onClick={() => { setDialog(null); location.hash = routeHref("journal", { round: item.id }); }} />)}</div></Dialog>}

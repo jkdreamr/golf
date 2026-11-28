@@ -9,7 +9,7 @@ import { ContourMark, Icon } from "../ui/icons";
 import { routeHref } from "../shell/router";
 import { getActiveSessions } from "../shell/workspace";
 import { SampleChart } from "../game";
-import { SignatureArtwork } from "../play/signature";
+import { RoundSignature } from "../viz/round-signature";
 import "./home.css";
 
 const shortDate = { month: "short", day: "numeric" } as const;
@@ -50,7 +50,7 @@ function RecentRound({ round, onRound }: { round: Round; onRound: (round: Round)
   const { scoring, holesPlayed } = summarizePerformance([round]);
   return <section className="home-reading" aria-labelledby="home-reading-label">
     <h2 id="home-reading-label">Last round</h2>
-    <div className="home-reading__signature"><SignatureArtwork round={round} size={48} decorative /></div>
+    <div className="home-reading__signature"><RoundSignature round={round} size={48} decorative /></div>
     <div className="home-reading__body">
       <div>
         <h3>{round.courseName}</h3>

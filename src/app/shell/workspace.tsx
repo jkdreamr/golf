@@ -65,7 +65,7 @@ export function Workspace({ page, standalone, rounds = [], sessions = [], onReco
       <h2>Source record</h2>
         <p><strong>{inspector.courseName}</strong></p>
         <p>{formatDate(inspector.startedAt)} · {inspector.holeCount} holes{inspector.teeName ? " · " + inspector.teeName : ""}</p>
-        <a href={routeHref(page, { round: inspector.id })} className="button button--secondary">Open scorecard</a>
+        <a href={routeHref(page === "viz" ? "demo" : page, { round: inspector.id })} className="button button--secondary">Open scorecard</a>
     </aside>}
   </div>;
 }

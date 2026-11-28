@@ -1,3 +1,15 @@
+.game-sections { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.game-sections button, .game-chart-option { min-height: 44px; }
+.game-sections button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-secondary);
+  font-size: var(--text-label);
+  padding-inline: clamp(4px, 2vw, 16px);
+}
+.game-sections button[aria-pressed="true"] { color: var(--accent-strong); border-color: var(--accent); font-weight: 650; }
+.pin-game > .viz-instrument:first-of-type { border-block-start: 0; }
 .game-filters { border-block: 1px solid var(--line); }
 .game-disclosure { min-height: 44px; font-weight: 600; border: 0; background: none; color: inherit; padding: 0; text-align: start; }
 .game-disclosure::before { content: ""; display: inline-block; width: .42em; height: .42em; border-inline-end: 1.5px solid currentColor; border-block-end: 1.5px solid currentColor; transform: rotate(-45deg); margin-inline: .1em .66em; vertical-align: .13em; }
@@ -14,10 +26,6 @@
 .game-trend-mode .segment { min-height: 44px; font-size: var(--text-label); }
 .game-range-overlay { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .game-comparison { border-block-start: 1px solid var(--line); }
-.game-comparison dl { display: grid; gap: var(--space-2); margin-block: 0; }
-.game-comparison dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
-.game-comparison dd { text-align: end; font-variant-numeric: tabular-nums; }
-.game-comparison small { display: block; color: var(--ink-secondary); }
 .game-evidence { display: grid; gap: var(--space-5); margin-block-start: var(--space-5); }
 .game-section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }
 .game-section-heading h2 { font-size: 1.5rem; letter-spacing: -.035em; margin: 0; }

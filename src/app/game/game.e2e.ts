@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { AggregateRound, JournalEntry, PracticeSession, Round } from "../../domain/types";
+import { chartSamples } from "../viz/instrument-fixtures";
+import { DEFAULT_ROUTINES } from "../../data/templates";
 
-async function seed(page: Page) {
+async function seed(page: Page, includeDistances = false) {
   await page.clock.setFixedTime(new Date("2025-06-21T17:00:00.000Z"));
   const date = (day: number) => `2025-06-${String(day).padStart(2, "0")}T17:00:00.000Z`;
   const rounds: Round[] = Array.from({ length: 18 }, (_, index) => {
@@ -19,9 +21,10 @@ async function seed(page: Page) {
   const totals: AggregateRound = { ...rounds[0], id: "totals", startedAt: date(20), status: "complete", holes: [],
     aggregate: { holesPlayed: 9, strokes: 37, par: null, putts: 15, penalties: 0, greens: { hits: 6, recorded: 9 } } };
   const entries: JournalEntry[] = [{ id: "lesson", kind: "lesson", title: "Commit to the landing spot", body: "Choose the carry before looking at the pin.", roundId: null, practiceSessionId: null, tags: ["approach"], createdAt: date(20), updatedAt: date(20), date: date(20) }];
-  const sessions: PracticeSession[] = [{ id: "practice-fixture", routineId: null, routineName: "Putting ladder", startedAt: date(19), completedAt: date(19), createdAt: date(19), updatedAt: date(19), notes: "Quiet hands on the longer putts.", attempts: [
+  const sessions: PracticeSession[] = [{ id: "practice-fixture", routineId: null, routineName: "Putting ladder", startedAt: date(19), completedAt: date(19), createdAt: date(19), updatedAt: date(19), notes: "Quiet hands on the longer putts.", routineSnapshot: DEFAULT_ROUTINES.find(({ id }) => id === "routine-putting-ladder"), routineSnapshotSource: "recorded", attempts: [
     { id: "one", drillId: "drill-putting-ladder", made: true, score: null, unit: "ft", value: 6, target: "6 ft", measurements: {}, note: "", createdAt: date(19) }
   ] }];
+  if (includeDistances) sessions.push(...chartSamples.filter(({ id }) => id === "carry" || id === "wedges"));
   await page.goto("/#game");
   await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
   await page.evaluate(async ({ rounds, totals, entries, sessions }) => {
@@ -65,6 +68,12 @@ test("filters rounds, scrubs to a source, and connects an annotation to the char
   await chart.press("Home");
   await expect(chart).toHaveAttribute("aria-valuenow", "0");
   await expect(page.getByRole("link", { name: "Open source round", exact: true })).toHaveAttribute("href", "#game?round=fixture-0");
+  if (isMobile) {
+    const svg = chart.locator("svg");
+    const plot = (await svg.boundingBox())!;
+    await svg.dispatchEvent("click", { clientX: plot.x + plot.width * .75, clientY: plot.y + 48 });
+    await expect(page.getByRole("link", { name: "Annotate round" })).toHaveAttribute("href", "#journal?annotate=fixture-0");
+  }
   if ((page.viewportSize()?.width ?? 0) >= 1120) {
     await expect(page.getByRole("complementary", { name: "Source record inspector" })).toContainText("Laurel Ridge");
     if (screenshotProject) await page.screenshot({ path: info.outputPath(`source-${imageName}.png`), animations: "disabled", scale: "css" });
@@ -90,6 +99,7 @@ test("filters rounds, scrubs to a source, and connects an annotation to the char
 
 test("exposes measured breakdowns and opens a practice result from its source", async ({ page }) => {
   await seed(page);
+  await page.getByText("Detailed breakdowns", { exact: true }).click();
   await expect(page.getByRole("heading", { name: /recorded approach misses finished short/ })).toBeVisible();
   await page.getByRole("button", { name: "Set as practice focus" }).click();
   await expect(page.getByRole("button", { name: "Practice focus set" })).toBeDisabled();
@@ -102,6 +112,60 @@ test("exposes measured breakdowns and opens a practice result from its source", 
   await expect(source).toContainText("Success · 6 ft");
   await source.getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("link", { name: "Game", exact: true }).click();
+  await page.getByText("Detailed breakdowns", { exact: true }).click();
   await page.getByRole("button", { name: "Train this focus" }).click();
   await expect(page).toHaveURL(/#practice\?session=.+/);
+});
+
+test("opens dedicated analysis sections and jumps from the timeline to a lesson", async ({ page, context }, info) => {
+  if (info.project.metadata.standalone) await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.goto("/#game");
+  const sections = page.getByRole("navigation", { name: "Game sections" });
+  await sections.getByRole("button", { name: "Putting" }).click();
+  await expect(page.getByRole("region", { name: "Putting profile" })).toContainText("Finish a putting ladder");
+  await seed(page, true);
+  const capture = async (name: string) => {
+    if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled", scale: "css" });
+  };
+  const terrain = page.getByRole("button", { name: "Season terrain" });
+  await expect(terrain).toHaveAttribute("aria-expanded", "false");
+  await terrain.click();
+  await expect(terrain).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveCount(2);
+  await terrain.click();
+  await page.getByRole("button", { name: "Compared periods" }).click();
+  await page.getByRole("button", { name: "Period data" }).click();
+  await expect(page.getByRole("table", { name: "Period data" })).toBeVisible();
+  await sections.getByRole("button", { name: "Putting" }).click();
+  await expect(page.getByRole("region", { name: "Putting profile" })).toContainText("1 of 1");
+  await page.getByRole("button", { name: "On course" }).click();
+  await capture("game-putting");
+  await sections.getByRole("button", { name: "Approach" }).click();
+  await page.getByRole("group", { name: "Approach miss direction" }).getByRole("button", { name: /^Left/ }).click();
+  await expect(page.getByRole("region", { name: "Miss compass" })).toContainText("Left ·");
+  await capture("game-approach");
+  await sections.getByRole("button", { name: "Distances" }).click();
+  await page.getByRole("combobox", { name: "Compare with" }).selectOption("6i");
+  await expect(page.getByRole("region", { name: "Wedge matrix" })).toContainText("8 of 9");
+  await capture("game-distances");
+  await sections.getByRole("button", { name: "Practice" }).click();
+  await expect(page.getByRole("region", { name: "Practice to course" })).toContainText("No causal comparison");
+  await capture("game-practice");
+  await page.goto("/#courses");
+  await expect(page.getByLabel("Course layout")).toContainText("Laurel Ridge");
+  await capture("courses-memory");
+  await page.goto("/#journal");
+  const views = page.getByRole("group", { name: "Journal view" });
+  await views.getByRole("button", { name: "Timeline" }).click();
+  const scrubber = page.getByRole("slider", { name: "Select activity" });
+  await scrubber.press("Home");
+  await expect(scrubber).toHaveValue("0");
+  await capture("journal-timeline");
+  await page.getByLabel("Activity type").selectOption("lesson");
+  await page.getByRole("button", { name: "Open source record" }).click();
+  await expect(page.getByRole("dialog", { name: "Commit to the landing spot" })).toBeVisible();
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await views.getByRole("button", { name: "Year" }).click();
+  await expect(page.getByRole("region", { name: "Golf year" })).toContainText("19 rounds and 3 practice sessions");
+  await capture("journal-year");
 });

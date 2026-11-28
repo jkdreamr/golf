@@ -698,6 +698,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     border: 1px solid var(--glass-edge);
   }
   .workspace :is(.home-book, .pin-game, .journal-workspace, .ps-library) > .page-heading { border-width: 0 0 1px; }
+  .workspace :is(.workspace-nav, .workspace-resume, .pin-game > .page-heading) {
+    box-shadow: none;
+    transform: translateZ(0);
+  }
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root { --glass-fill: var(--glass-tint); --glass-filter: var(--glass-blur); }

@@ -1,9 +1,20 @@
 import { useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { formatNumber, formatPercent } from "../common";
 import { datePositions, monotoneCurve, trendDirection } from "./chart-curve";
 
 export type ChartUnit = "number" | "percent";
 export interface ChartDatum { id: string; timestamp: number; label: string; detail: string; value: number; recorded: number }
+export interface ChartLandscape {
+  path: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  low: number;
+  high: number;
+  y: (value: number) => number;
+}
 
 export function weightedAverage(points: Pick<ChartDatum, "value" | "recorded">[]) {
   const count = points.reduce((sum, item) => sum + item.recorded, 0);
@@ -33,7 +44,8 @@ export function Chart({
   activeIndex,
   onActiveIndexChange,
   onInspectPoint,
-  onOpenPoint
+  onOpenPoint,
+  landscape
 }: {
   points: ChartDatum[];
   unit: ChartUnit;
@@ -53,6 +65,7 @@ export function Chart({
   onActiveIndexChange: (index: number) => void;
   onInspectPoint?: (id: string) => void;
   onOpenPoint?: (id: string) => void;
+  landscape?: (plot: ChartLandscape) => ReactNode;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const maskId = useId();
@@ -198,6 +211,7 @@ export function Chart({
         onLostPointerCapture={(event) => { if (pointer.current === event.pointerId) release(); }}
         onPointerLeave={() => { if (pointer.current === null && tick.current !== null) release(); }}
       >
+        {landscape?.({ path, left: padding.left, right: width - padding.right, top: padding.top, bottom: height - padding.bottom, low, high, y })}
         {points.length > 0 && <line x1={padding.left} x2={width - padding.right} y1={y(values[0])} y2={y(values[0])} className="chart-baseline" />}
         {target !== null && <line x1={padding.left} x2={width - padding.right} y1={y(target)} y2={y(target)} className="chart-target" />}
         {averagePath && <path d={averagePath} className="chart-average" />}
