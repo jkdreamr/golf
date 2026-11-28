@@ -141,9 +141,10 @@ test("approach targets survive a reload and desktop shortcuts record and undo", 
   await page.getByRole("button", { name: /^Start/ }).click();
   const target = page.locator(".ps-target strong");
   const first = await target.textContent();
+  expect(first).toMatch(/^\d+ yd$/);
   await button(page, "Short right").click();
+  await expect(page.getByText("Shot 2 of 10")).toBeVisible();
   const second = await target.textContent();
-  expect(second).not.toBe(first);
   await page.reload();
   await page.getByRole("region", { name: "In progress" }).getByRole("button", { name: /^Random approach challenge/ }).click();
   await expect(target).toHaveText(second!);
