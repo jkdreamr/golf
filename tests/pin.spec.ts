@@ -127,7 +127,7 @@ test("spreadsheet keeps distraction-free tournament controls hidden after switch
 test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile, browserName, colorScheme }) => {
   await page.goto("/");
   const positive = colorScheme === "dark" ? "rgb(48, 209, 88)" : "rgb(28, 114, 52)";
-  const negative = colorScheme === "dark" ? "rgb(255, 129, 120)" : "rgb(191, 39, 36)";
+  const negative = colorScheme === "dark" ? "rgb(255, 147, 140)" : "rgb(191, 39, 36)";
   const preview = page.getByRole("region", { name: "Interactive Game preview" });
   await expect(preview.locator(".chart-line")).toHaveCSS("stroke", positive);
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });

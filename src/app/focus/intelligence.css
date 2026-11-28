@@ -1,0 +1,41 @@
+.intelligence-sheet { color: var(--ink); }
+.intelligence-settings, .intelligence-section, .intelligence-note { display: grid; gap: 14px; }
+.intelligence-secondary, .intelligence-usage { color: var(--ink-secondary); font-size: .875rem; line-height: 1.45; }
+.intelligence-usage { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+.intelligence-section { border-block-start: 1px solid var(--line); padding-block-start: 14px; }
+.intelligence-connection { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: .875rem; }
+.intelligence-actions, .intelligence-dictation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.intelligence-key-form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px; }
+.intelligence-terms { grid-column: 1 / -1; }
+.intelligence-terms a { color: var(--accent-strong); text-underline-offset: .18em; }
+.intelligence-field { display: grid; grid-template-columns: 1fr auto; align-items: center; min-width: 0; }
+.intelligence-field label { font-size: .875rem; font-weight: 620; }
+.intelligence-field input { grid-column: 1 / -1; min-height: 44px; min-width: 0; width: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); padding: 9px 10px; }
+.intelligence-link { display: inline-flex; min-height: 44px; align-items: center; color: var(--accent-strong); text-decoration: underline; text-underline-offset: .18em; font-size: .875rem; }
+.intelligence-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .875rem; }
+.intelligence-check input { width: 18px; height: 18px; accent-color: var(--accent-strong); }
+.intelligence-switch { appearance: none; width: 48px; height: 28px; min-height: 0; flex: none; border: 1px solid var(--line-strong); background: var(--surface-muted); border-radius: 100px; display: grid; align-items: center; padding-inline: 3px; }
+.intelligence-switch::before { content: ""; display: block; width: 20px; height: 20px; background: var(--ink-secondary); border-radius: 50%; }
+.intelligence-switch:checked { background: var(--action-background); border-color: var(--action-background); justify-items: end; }
+.intelligence-switch:checked::before { background: var(--action-ink); }
+.intelligence-sheet :is(textarea, input:not([type="checkbox"]), select) { font-size: max(16px, 1rem); }
+.intelligence-sheet :is(textarea, input:not([type="checkbox"]), select) { scroll-margin-block: 12px; }
+.intelligence-note h3 { font-size: 1.0625rem; }
+.intelligence-note textarea { line-height: 1.5; }
+.intelligence-note-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; padding-block-start: 4px; }
+.intelligence-hole { display: grid; min-width: 0; gap: 10px; border: 0; border-block-start: 1px solid var(--line-strong); padding: 10px 0 0; }
+.intelligence-hole-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.intelligence-extra-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block-start: 4px; }
+.intelligence-hole-details > summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--ink); font-size: .875rem; }
+.intelligence-hole-details > summary span { margin-inline-start: 10px; color: var(--ink-secondary); }
+.intelligence-remove-hole.button, .intelligence-add-hole.button { justify-self: start; background: transparent; padding-inline: 0; color: var(--accent-strong); }
+.intelligence-remove-hole.button { color: var(--ink-secondary); }
+.intelligence-journal-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .6fr); gap: 10px; }
+.intelligence-reading { display: grid; gap: 16px; }
+.intelligence-reading p { max-width: 52ch; line-height: 1.55; }
+.intelligence-recap-text { border-inline-start: 2px solid var(--accent-strong); padding-inline-start: 14px; }
+@media (max-width: 599px) {
+  .intelligence-sheet .intelligence-note-actions { position: sticky; bottom: 0; padding-block: 10px max(6px, env(safe-area-inset-bottom)); background: var(--surface-raised); }
+  .intelligence-note-actions > .button { flex: 1 1 auto; }
+  .intelligence-hole-details > summary span { display: inline; overflow-wrap: anywhere; }
+}

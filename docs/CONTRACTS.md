@@ -16,6 +16,7 @@ Use the glass material only on controls and floating chrome. Keep chart and scor
 | --- | --- |
 | `/` | Public landing. Standalone display mode opens Home instead. Manifest start URL is `/#home`; manifest ID remains `/`. |
 | `/#home`, `/#game`, `/#practice`, `/#journal` | Main canvases. |
+| `/#focus` | Local goals, evidence and targeted practice. Open from Home or Search. |
 | `/#record`, `/#record?round=<id>`, `/#record/<id>` | Start round, or open an existing round directly. Completed rounds never reopen as live entry. |
 | `/#round/<id>`, `/#journal?round=<id>`, `/#game?round=<id>` | Open a round from its source context. Aggregate rounds show totals only. |
 | `/#journal?annotate=<round-id>`, `/#journal?entry=<id>`, `/#journal?session=<id>` | Compose an annotation on a completed round, or inspect a saved note or practice result. |
@@ -44,6 +45,21 @@ Desktop: sidebar, canvas, persistent source inspector. Tablet: compact navigatio
 - `src/data/preferences.ts`: `getPreferences()`, `updatePreferences(patch)` cover recent courses, favorite routine IDs and scalar filter values. `src/data/journal.ts` creates typed lessons, equipment entries, swing thoughts, goals, and notes; legacy links remain valid.
 - `src/stats/engine.ts`: `summarizePerformance(rounds)` returns totals, recorded and eligible denominators, plus nullable averages/rates. `getScoreToPar(round)` returns null when no recorded score/par pairing is available. Aggregate rates consume their supplied opportunities; no calculations invent hole facts. Preserve the original distinctions among unknown, zero and false.
 - `src/data/backup.ts`: write v2 JSON; read v1 and v2 JSON; validate before atomic replace; never reconcile across the demo/personal DB boundary. Take a JSON backup before schema upgrade if rollback is needed: an older bundle is not a supported reader for a newer schema.
+
+### Pin Intelligence
+
+`useIntelligence()` from `src/intelligence/ai` supplies `{ ai, enabled, paused, settings }`. Call the async methods from deliberate user actions. Each returns `AiResult<T>` with `value`, `source` and `state`; a null value means no available data or tournament pause. A `local` source is the deterministic fallback.
+
+| Method | Input → value |
+| --- | --- |
+| `ai.roundStory(roundId)` | Personal completed-round ID → evidence-based text. |
+| `ai.parseNote(text, options?)` | Up to 2,000 characters → editable `NoteDraft`. The original stays local unless the caller collects per-action consent and passes `{ allowCloudText: true }`. |
+| `ai.recap(range)` | `{ from, through, period: "week" \| "season" }` with inclusive local ISO dates → shareable text. |
+| `ai.focusRationale(focus)` | A local `GoalEvaluation` → evidence-based text. |
+| `ai.practiceRationale(plan)` | A local `PracticeRoutine` → rationale based on drill kinds. |
+| `ai.searchToFilters(query, options?)` | Up to 300 characters → `{ kind, text, from, through }`. Dates are inclusive local ISO dates or null. The caller applies and may expose edits to filters; send query text to cloud only with explicit per-action consent. |
+
+`applyNoteDraft({ id, roundId, draft })` is the separate confirmation path. Use a stable caller-generated ID per submitted draft. It checks tournament state, validates all edited fields and writes atomically; it rejects conflicts with already-entered hole stats. Provider keys, response caching and usage are private to the Intelligence IndexedDB database.
 
 ## Parallel ownership
 

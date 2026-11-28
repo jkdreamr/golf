@@ -1,0 +1,260 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import type { PracticeSession, Round } from "../../domain/types";
+import {
+  approveScorecardRequest, declineScorecardRequest, readScorecardRequests, retireScorecardRequest,
+  saveScorecardRequest, shouldRetire, suggestScorecardField, type TemplateChangeRequest
+} from "../../intelligence/adaptive";
+import { isTournamentRecording } from "../../intelligence/ask-pin";
+import { completeFocus, customizeFocus, dismissFocus, selectFocus } from "../../intelligence/focus-store";
+import { evaluateGoal, suggestGoals, type GoalEvaluation, type GoalId } from "../../intelligence/goals";
+import { startFocusPractice } from "../../intelligence/practice-bridge";
+import { routeHref } from "../shell/router";
+import { Button, InsetGroup, Skeleton } from "../ui/primitives";
+import { Sheet } from "../ui/sheet";
+import { IntelligenceReading } from "./intelligence-reading";
+import { QuickNote } from "./quick-note";
+import { AskSheet } from "./ask-sheet";
+import { AskEntry, EvidenceList, evidencePoints, FocusTrend, GoalList, GoalReading, reading, readingUnit, Scenario, SourceInspector } from "./readings";
+import { useFocusState } from "./use-focus-state";
+import "./focus.css";
+
+type Panel = { kind: "start"; id: GoalId } | { kind: "more" | "choose" | "target" | "complete" | "dismiss" | "ask" | "note" | "rationale" | "recap" };
+
+function TargetForm({ goal, target, start, busy, onSubmit }: {
+  goal: GoalEvaluation; target: number | null; start: boolean; busy: boolean; onSubmit: (target: number | null) => void;
+}) {
+  const percent = goal.recent.unit === "proportion";
+  const [text, setText] = useState(target === null ? "" : String(percent ? Number((target * 100).toFixed(10)) : target));
+  const unit = percent ? "%" : readingUnit(goal.recent.unit);
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSubmit(text === "" ? null : Number(text) / (percent ? 100 : 1));
+  }
+  return <form className="focus-target-form" onSubmit={submit}>
+    {start && <div className="focus-sheet-reading">
+      <span className="focus-reading-label">Baseline</span>
+      <strong>{goal.baseline.value === null ? "No baseline yet" : reading(goal.baseline.value, goal.baseline.unit)}</strong>
+    </div>}
+    <label className="focus-target-label"><span>Target <small className="focus-secondary">(optional)</small></span>
+      <span className="focus-target-input">
+        <input aria-label="Target" type="number" min={0} max={percent ? 100 : goal.id === "three-putts" ? 18 : undefined}
+          step="any" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} />
+        <span className="focus-secondary">{unit}</span>
+      </span>
+    </label>
+    <Button type="submit" disabled={busy}>{start ? "Start focus" : "Save target"}</Button>
+  </form>;
+}
+
+function ScorecardControls({ proposal, activeRequests, rounds, busy, onDecide, onRetire }: {
+  proposal: TemplateChangeRequest | null; activeRequests: TemplateChangeRequest[]; rounds: readonly Round[]; busy: boolean;
+  onDecide: (request: TemplateChangeRequest, approve: boolean) => void; onRetire: (request: TemplateChangeRequest) => void;
+}) {
+  if (!proposal && !activeRequests.length) return null;
+  return <section className="focus-section focus-scorecard">
+    <div className="focus-section-head"><h2>Scorecard</h2></div>
+    <InsetGroup label="Temporary scorecard tracking">
+      {proposal && <div className="focus-scorecard-row">
+        <div>
+          <strong>Track {proposal.field.label.toLowerCase()} for {proposal.retireAfterRounds} rounds</strong>
+          <p className="focus-secondary">{proposal.reason}</p>
+        </div>
+        <div className="focus-actions">
+          <Button tone="secondary" disabled={busy} onClick={() => onDecide(proposal, true)}>Add to scorecard</Button>
+          <Button tone="quiet" disabled={busy} onClick={() => onDecide(proposal, false)}>Not now</Button>
+        </div>
+      </div>}
+      {activeRequests.map((request) => <div className="focus-scorecard-row focus-scorecard-row--approved" key={request.id}>
+        <div><strong>{request.field.label}</strong>
+          <p className="focus-secondary">{shouldRetire(request, rounds) ? "Active · ready to retire" : "Active on the scorecard"}</p>
+        </div>
+        <Button tone="quiet" disabled={busy} onClick={() => onRetire(request)}>Retire</Button>
+      </div>)}
+    </InsetGroup>
+  </section>;
+}
+
+export function FocusPage({ rounds, sessions }: { rounds?: readonly Round[]; sessions?: readonly PracticeSession[] }) {
+  const state = useFocusState();
+  const requests = useLiveQuery(readScorecardRequests, []);
+  const now = useMemo(() => new Date(), [rounds, sessions]);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [selectedId, setSelectedId] = useState<string>();
+  const [animate, setAnimate] = useState(false);
+  const [noteSaved, setNoteSaved] = useState(false);
+  const active = state?.active;
+  const tournament = isTournamentRecording(rounds ?? []);
+  const catalogue = useMemo(() => !tournament && rounds && sessions ? suggestGoals(rounds, sessions, now) : null, [rounds, sessions, tournament, now]);
+  const activeGoal = catalogue && active && (catalogue.suggested.find(({ goal }) => goal.id === active.goalId)?.goal
+    ?? catalogue.selectable.find(({ id }) => id === active.goalId));
+  const points = useMemo(() => activeGoal ? evidencePoints(activeGoal) : [], [activeGoal]);
+  const selected = points.find((point) => point.id === selectedId) ?? points.at(-1);
+  const canPractice = Boolean(activeGoal?.practiceRequest.drillKinds.length);
+  const ask = () => { setError(""); setPanel({ kind: "ask" }); };
+  const more = () => { setError(""); setPanel({ kind: "more" }); };
+  const quickNote = () => { setNoteSaved(false); setPanel({ kind: "note" }); };
+  const recap = () => setPanel({ kind: "recap" });
+  const close = () => { setError(""); setPanel(null); };
+
+  async function run(action: () => Promise<void>) {
+    if (pending) return;
+    setPending(true);
+    setError("");
+    try { await action(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Pin could not save this change."); }
+    finally { setPending(false); }
+  }
+
+  function practice() {
+    if (!activeGoal || !canPractice) return;
+    void run(async () => {
+      const id = await startFocusPractice({ ...activeGoal.practiceRequest, focusTitle: activeGoal.title });
+      location.hash = routeHref("practice", { session: id });
+    });
+  }
+
+  useEffect(() => {
+    if (tournament) setPanel(null);
+  }, [tournament]);
+
+  useEffect(() => {
+    if (!activeGoal || tournament || panel) return;
+    function shortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.repeat
+        || document.querySelector("dialog[open]") || !matchMedia("(min-width: 1200px)").matches
+        || (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]"))) return;
+      switch (event.key.toLowerCase()) {
+        case "s": if (canPractice) { event.preventDefault(); practice(); } break;
+        case "a": event.preventDefault(); ask(); break;
+        case "m": event.preventDefault(); more(); break;
+        case "arrowleft":
+        case "arrowright": {
+          if (!points.length) break;
+          event.preventDefault();
+          const index = points.findIndex((point) => point.id === selected?.id);
+          const step = event.key === "ArrowLeft" ? -1 : 1;
+          setSelectedId(points[Math.max(0, Math.min(points.length - 1, index + step))].id);
+          break;
+        }
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  });
+
+  if (tournament) {
+    const round = rounds?.find((record) => isTournamentRecording([record]));
+    return <div className="page-content focus-page focus-paused">
+      <p>Focus pauses while a tournament round is being recorded.</p>
+      {round && <a className="focus-link" href={routeHref("record", { round: round.id })}>Back to the round</a>}
+    </div>;
+  }
+  if (!rounds || !sessions || !state || !requests || !catalogue) {
+    return <div className="page-content focus-page"><div className="page-heading"><h1>Focus</h1></div><Skeleton label="Loading focus" /></div>;
+  }
+
+  const suggested = catalogue.suggested.filter(({ goal }) => !state.dismissedSuggestions.includes(goal.id) && goal.id !== active?.goalId);
+  const selectable = [...catalogue.selectable, ...catalogue.suggested.filter(({ goal }) => state.dismissedSuggestions.includes(goal.id)).map(({ goal }) => goal)]
+    .filter((goal) => goal.id !== active?.goalId);
+  const choose = (goal: GoalEvaluation) => { setError(""); setPanel({ kind: "start", id: goal.id }); };
+  const startGoal = panel?.kind === "start" ? evaluateGoal(panel.id, rounds, sessions, now) : null;
+  const proposal = activeGoal ? requests.find((request) => request.status === "proposed" && request.goalId === activeGoal.id)
+    ?? suggestScorecardField(activeGoal, rounds, requests, now) : null;
+
+  function decide(request: TemplateChangeRequest, approve: boolean) {
+    void run(async () => {
+      if (!requests?.some(({ id }) => id === request.id)) await saveScorecardRequest(request);
+      const result = await (approve ? approveScorecardRequest(request.id) : declineScorecardRequest(request.id));
+      if (!result) throw new Error("This scorecard suggestion has already changed.");
+    });
+  }
+
+  const sheetTitle = panel?.kind === "start" ? startGoal?.title : panel?.kind === "choose" ? "Change goal"
+    : panel?.kind === "target" ? "Customize target" : "Focus actions";
+  const savedNote = noteSaved && <div className="focus-note-saved" role="status">
+    Quick note saved. <a href={routeHref("journal")}>View Journal</a>
+  </div>;
+
+  return <div className={`page-content focus-page${activeGoal && active ? " focus-page--active" : ""}${canPractice ? " focus-page--practice" : ""}`}>
+    {activeGoal && active ? <>
+      <div className="focus-main">
+        <header className="page-heading focus-heading">
+          <div className="focus-heading-line">
+            <p className="focus-reading-label">Focus</p>
+            <div className="focus-top-tools">
+              <Button tone="quiet" onClick={quickNote}>Quick note</Button>
+              <Button tone="quiet" className="focus-more" title="More (M)" aria-keyshortcuts="M" onClick={more}>More</Button>
+            </div>
+          </div>
+          <h1>{activeGoal.title}</h1>
+        </header>
+        {savedNote}
+        {!panel && error && <p role="alert" className="focus-error">{error}</p>}
+        <GoalReading goal={activeGoal} animate={animate} onAnimationEnd={() => setAnimate(false)} />
+        <FocusTrend key={`trend-${activeGoal.id}`} points={points} goal={activeGoal} target={active.target} selected={selected} onSelect={setSelectedId} />
+        <section className="focus-section focus-next">
+          <div className="focus-section-head"><h2>Next</h2></div>
+          <div className="focus-next-row">
+            <div><strong>{activeGoal.nextAction.title}</strong><p className="focus-secondary">{activeGoal.nextAction.detail}</p></div>
+            {canPractice && <div className="focus-practice-action"><Button title="Start practice (S)" aria-keyshortcuts="S" onClick={practice} disabled={pending}>Start practice</Button></div>}
+          </div>
+          <div className="focus-top-tools">
+            <Button tone="quiet" onClick={() => setPanel({ kind: "rationale" })}>Why this focus</Button>
+            <Button tone="quiet" onClick={recap}>Recap</Button>
+          </div>
+        </section>
+        <ScorecardControls proposal={proposal} activeRequests={requests.filter((request) => request.status === "approved")} rounds={rounds}
+          busy={pending} onDecide={decide} onRetire={(request) => void run(async () => { await retireScorecardRequest(request.id); })} />
+        <Scenario goal={activeGoal} active={active} />
+        <EvidenceList key={`evidence-${activeGoal.id}`} points={points} selected={selected} />
+        <div className="focus-inline-ask"><AskEntry onAsk={ask} /></div>
+      </div>
+      <SourceInspector point={selected} onAsk={ask} />
+    </> : <div className="focus-picker">
+      <header className="page-heading focus-picker-heading"><h1>Focus</h1>
+        <div className="focus-top-tools">
+          <Button tone="quiet" onClick={quickNote}>Quick note</Button>
+          <Button tone="quiet" onClick={recap}>Recap</Button>
+        </div>
+      </header>
+      {savedNote}
+      <GoalList suggested={suggested} selectable={selectable} onSelect={choose} />
+    </div>}
+    {panel?.kind === "note" && <QuickNote rounds={rounds} onClose={close} onSaved={() => { close(); setNoteSaved(true); }} />}
+    {panel?.kind === "recap" && <IntelligenceReading kind="recap" onClose={close} />}
+    {panel?.kind === "rationale" && activeGoal && <IntelligenceReading kind="rationale" focus={activeGoal} onClose={close} />}
+    {panel?.kind === "ask" && active && <AskSheet rounds={rounds} sessions={sessions} focus={state} onClose={close} />}
+    {panel && !["ask", "note", "recap", "rationale"].includes(panel.kind) && <Sheet title={sheetTitle ?? "Start focus"} className="focus-sheet" onClose={close}>
+      {panel.kind === "start" && startGoal && <TargetForm key={startGoal.id} goal={startGoal} target={null} start busy={pending}
+        onSubmit={(target) => void run(async () => {
+          await selectFocus(startGoal.id, target);
+          setSelectedId(undefined);
+          setAnimate(true);
+          setPanel(null);
+        })} />}
+      {panel.kind === "more" && <div className="focus-menu">
+        <button type="button" className="focus-row" onClick={() => setPanel({ kind: "choose" })}>Change goal</button>
+        <button type="button" className="focus-row" onClick={() => setPanel({ kind: "target" })}>Customize target</button>
+        <button type="button" className="focus-row" onClick={() => setPanel({ kind: "complete" })}>Mark complete</button>
+        <button type="button" className="focus-row" onClick={() => setPanel({ kind: "dismiss" })}>Dismiss focus</button>
+      </div>}
+      {panel.kind === "choose" && <GoalList suggested={suggested} selectable={selectable} onSelect={choose} />}
+      {panel.kind === "target" && activeGoal && active && <TargetForm goal={activeGoal} target={active.target} start={false} busy={pending}
+        onSubmit={(target) => void run(async () => { await customizeFocus({ target }); setPanel(null); })} />}
+      {(panel.kind === "complete" || panel.kind === "dismiss") && <>
+        <p className="focus-confirm">{panel.kind === "complete" ? "Mark this focus complete?" : "Dismiss this focus?"}</p>
+        <div className="focus-actions">
+          <Button tone="quiet" onClick={more}>Cancel</Button>
+          <Button disabled={pending} onClick={() => void run(async () => {
+            await (panel.kind === "complete" ? completeFocus() : dismissFocus());
+            setPanel(null);
+          })}>{panel.kind === "complete" ? "Mark complete" : "Dismiss focus"}</Button>
+        </div>
+      </>}
+      {error && <p role="alert" className="focus-error">{error}</p>}
+    </Sheet>}
+  </div>;
+}

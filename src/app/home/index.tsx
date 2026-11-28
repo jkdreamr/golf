@@ -36,6 +36,9 @@ function StartHome({ standalone, onStart, onInstall }: { standalone: boolean; on
       <a className="home-row" href="#demo">
         <Icon name="game" size={20} /><span><strong>Explore the demo</strong><small>Try a scorecard and see how Game works</small></span><Icon name="chevron" size={17} />
       </a>
+      <a className="home-row" href="#focus">
+        <Icon name="practice" size={20} /><span><strong>Choose a focus</strong><small>Pick one thing to work on</small></span><Icon name="chevron" size={17} />
+      </a>
       {!standalone && <button type="button" className="home-row home-install-link" onClick={onInstall}>
         <ContourMark size={20} /><span><strong>Install Pin</strong><small>Open it from your home screen</small></span><Icon name="chevron" size={17} />
       </button>}
@@ -169,7 +172,8 @@ export function Home({ rounds, sessions, standalone, unavailable, onStart, onRou
           <section className={`home-section home-focus${focus ? "" : " home-focus--empty"}`}>
             <h2>Current focus</h2>
             {focus ? <a className="home-row" href={focus.href}><span><strong>{focus.title}</strong>{focus.body && <small>{focus.body}</small>}</span><Icon name="chevron" size={17} /></a>
-              : <a className="home-row" href="#journal"><span><strong>What are you working on?</strong><small>Add a goal or swing thought in Journal.</small></span><Icon name="chevron" size={17} /></a>}
+              : <a className="home-row" href="#focus"><span><strong>Choose a focus</strong><small>Pick one thing to work on.</small></span><Icon name="chevron" size={17} /></a>}
+            {focus && <a className="text-button" href="#focus">Open Focus</a>}
           </section>
           {favorites.length > 0 && <section className="home-section">
             <h2>Favorite routines</h2>

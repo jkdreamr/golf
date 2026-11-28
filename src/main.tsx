@@ -7,6 +7,7 @@ import type { Round } from "./domain/types";
 import { usePracticeSessions, useRounds } from "./data/hooks";
 import { DEMO_ROUNDS, seedDemo } from "./data/demo";
 import { seedDefaults } from "./data/templates";
+import { FocusPage } from "./app/focus";
 import { defaultGameFilters, PerformanceExplorer } from "./app/game";
 import { Dialog, EmptyState, Icon, ListRow } from "./app/common";
 import { DataPage, InstallGuide, PrintableSheet } from "./app/home/settings";
@@ -82,9 +83,9 @@ function App() {
         return;
       }
       if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]"))) return;
-      const pages = { h: "home", g: "game", p: "practice", j: "journal" } as const;
+      const pages = { h: "home", g: "game", p: "practice", j: "journal", f: "focus" } as const;
       if (key === "r") setDialog("record");
-      if (key === "h" || key === "g" || key === "p" || key === "j") location.hash = routeHref(pages[key]);
+      if (key === "h" || key === "g" || key === "p" || key === "j" || key === "f") location.hash = routeHref(pages[key]);
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
@@ -127,6 +128,7 @@ function App() {
       {!route.recordId && page === "record" && <div className="page-content"><div className="page-heading"><h1>Record</h1></div><button className="button button--primary" onClick={onStartRound}>Record a Round</button></div>}
       {page === "home" && !route.recordId && <Home rounds={loadedRounds} sessions={loadedPracticeSessions} standalone={standalone} unavailable={storageError} onStart={onStartRound} onRound={openRound} onInstall={() => void install()} />}
       {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} loading={!loadedRounds && !storageError} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />}
+      {page === "focus" && <FocusPage rounds={rounds} sessions={practiceSessions} />}
       {page === "journal" && <Journal rounds={rounds} onRound={openRound} showNote={dialog === "note"} onNoteClose={() => setDialog(null)} />}
       {page === "practice" && <PracticePage key={route.sessionId ?? "practice"} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />}
       {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
@@ -146,7 +148,7 @@ function App() {
     {page === "landing" ? <Landing onPrint={onPrint} onInstall={() => void install()} />
       : <Workspace page={page} standalone={standalone} rounds={active} sessions={isPersonal ? practiceSessions : undefined} inspector={round?.status === "complete" ? round : page === "game" || page === "demo" ? inspected : undefined} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-      <div className="pin-group">{["Home", "Game", "Practice", "Journal", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}
+      <div className="pin-group">{["Home", "Game", "Practice", "Focus", "Journal", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}
       {query.trim() && rounds.filter((item) => item.courseName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8).map((item) => <ListRow key={item.id} title={item.courseName} onClick={() => { setDialog(null); location.hash = routeHref("journal", { round: item.id }); }} />)}</div></Dialog>}
     {dialog === "record" && <Dialog title="What are you recording?" onClose={() => setDialog(null)}><div className="form-stack"><button className="button button--primary" onClick={onStartRound}>Record a Round</button><a className="button button--secondary" href="#practice" onClick={() => setDialog(null)}>Practice Session</a><a href="#journal" className="button button--secondary" onClick={() => setDialog("note")}>Journal entry</a></div></Dialog>}
     {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item) => { setDialog(null); location.hash = routeHref("game", { round: item.id }); }} />}

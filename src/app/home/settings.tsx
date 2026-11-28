@@ -6,6 +6,7 @@ import { getPreferences, updatePreferences } from "../../data/preferences";
 import { seedDefaults } from "../../data/templates";
 import { columnNames, defaultMapping, exportSheet, importRounds, previewImport, readSheet, type Mapping, type Sheet } from "../../data/spreadsheet";
 import { Dialog, Icon, ListRow } from "../common";
+import { IntelligenceSettings } from "../focus/intelligence-settings";
 import { InsetGroup, Segmented } from "../ui/primitives";
 import { TemplateManager } from "./templates";
 import "./settings.css";
@@ -152,6 +153,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
           <InsetGroup>
             <ListRow title="Appearance" detail={theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System"} onClick={() => openPanel("Appearance")} />
             <ListRow title="Favorite routines" detail="Quick access from Home" onClick={() => openPanel("Favorite routines")} />
+            <IntelligenceSettings />
           </InsetGroup>
         </section>
         <section className="settings-section">

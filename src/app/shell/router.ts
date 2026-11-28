@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-export type Page = "landing" | "home" | "game" | "journal" | "practice" | "data" | "courses" | "demo" | "record";
+export type Page = "landing" | "home" | "game" | "journal" | "practice" | "focus" | "data" | "courses" | "demo" | "record";
 export type Route = { page: Page; recordId?: string; sessionId?: string };
-const pages: readonly Page[] = ["home", "game", "journal", "practice", "data", "courses", "demo", "record"];
+const pages: readonly Page[] = ["home", "game", "journal", "practice", "focus", "data", "courses", "demo", "record"];
 type StandaloneNavigator = Navigator & { standalone?: boolean };
 
 export function isStandalone() {
