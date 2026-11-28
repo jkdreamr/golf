@@ -60,7 +60,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await context.setOffline(true);
   const response = await page.reload();
   expect(response?.fromServiceWorker()).toBe(true);
-  await expect(page.getByRole("heading", { name: "Track less. Understand more. Play better." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your golf. In focus." })).toBeVisible();
   await page.goto("/#demo");
   await expect(page.getByRole("heading", { name: "Game Trends" })).toBeVisible();
   await page.getByRole("button", { name: /^Fairways / }).click();
@@ -156,7 +156,23 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
     return strokeForChange(toPar(rounds.at(-1)!) - toPar(rounds[0]));
   };
   const chapters = page.getByRole("navigation", { name: "Landing chapters" });
-  await chapters.getByRole("link", { name: "Trends" }).click();
+  const stage = page.locator(".yardage-stage");
+  await expect(stage).toHaveAttribute("data-motion", /static|scrub/);
+  async function jump(label: string, target: string, progress: number) {
+    if (await chapters.isVisible()) {
+      await chapters.getByRole("link", { name: label }).click();
+    } else {
+      if (await stage.getAttribute("data-motion") === "static") {
+        await page.locator(target).scrollIntoViewIfNeeded();
+      } else {
+        await stage.evaluate((element, progress) => {
+          const track = element.parentElement!.getBoundingClientRect();
+          window.scrollTo({ top: scrollY + track.top + (track.height - element.clientHeight) * progress, behavior: "instant" });
+        }, progress);
+      }
+    }
+  }
+  await jump("Trends", "#chapter-trends", .54);
   const preview = page.getByRole("region", { name: "Interactive Game preview" });
   const { average } = scoringTrend;
   await expect(preview.locator(".chart-line")).toHaveCSS("stroke", strokeForChange(average.at(-1)! - average[0]));
@@ -172,10 +188,10 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await pressPreview(instrument.getByRole("button", { name: "Next hole" }));
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
   const beforeEdit = await signature.getAttribute("d");
-  await chapters.getByRole("link", { name: "Scorecard" }).click();
+  await jump("Scorecard", "#chapter-scorecard", .18);
   await pressPreview(page.getByRole("button", { name: "Add one stroke" }));
   await expect(signature).not.toHaveAttribute("d", beforeEdit!);
-  await chapters.getByRole("link", { name: "Practice" }).click();
+  await jump("Practice", "#chapter-practice", .73);
   const focus = page.getByRole("region", { name: "Interactive Focus preview" });
   await pressPreview(focus.getByRole("button", { name: "Generate practice session" }));
   await expect(focus.getByRole("heading", { name: "Up & down challenge" })).toBeFocused();
@@ -289,8 +305,14 @@ test("the landing keeps Open app reachable after the mobile hero", async ({ page
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const open = page.locator(".yardage-nav").getByRole("link", { name: "Open app" });
-  await expect(open).toHaveCount(0);
-  await page.getByRole("navigation", { name: "Landing chapters" }).getByRole("link", { name: "Trends" }).click();
+  await expect(open).toBeInViewport();
+  await expect(page.getByRole("navigation", { name: "Landing chapters" })).toHaveCount(0);
+  const stage = page.locator(".yardage-stage");
+  await stage.evaluate((element) => {
+    const story = element.parentElement!.getBoundingClientRect();
+    window.scrollTo({ top: scrollY + story.top + (story.height - element.clientHeight) * .54, behavior: "instant" });
+  });
+  await expect(page.getByRole("region", { name: "Interactive Game preview" })).toBeInViewport();
   await expect(open).toBeInViewport();
   await open.click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
@@ -654,7 +676,7 @@ test("main screens have no WCAG A/AA axe violations or page overflow", async ({ 
   await startRound(page, "Accessibility Course");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
   await finishEarly(page);
-  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Home"], ["", "Track less. Understand more. Play better."]]) {
+  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Home"], ["", "Your golf. In focus."]]) {
     await page.goto(route ? "/#" + route : "/");
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.locator("main select, main details, main textarea")).toHaveCount(0);
