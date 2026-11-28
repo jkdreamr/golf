@@ -1,11 +1,12 @@
 import type { HoleRecord, Round, StatField } from "../domain/types";
 import { db } from "./database";
 
-export const columnNames = ["Course", "Date", "Tee", "Holes", "Hole", "Par", "Score", "Putts", "GIR", "Fairway", "Penalties", "Note"] as const;
+export const columnNames = ["Course", "Date", "Tee", "Holes", "Hole", "Par", "Score", "Putts", "GIR", "Fairway", "Penalties", "Note", "Pin Round ID"] as const;
 export type Column = typeof columnNames[number];
 export type Cell = string | number | boolean | null;
 export type Mapping = Record<Column, number>;
 export type Sheet = { headers: string[]; rows: Cell[][] };
+type ImportedRound = Round & { hasSpreadsheetId: boolean };
 
 export function defaultMapping(headers: string[]): Mapping {
   return Object.fromEntries(columnNames.map((name) => [name, headers.findIndex((header) => header.trim().toLowerCase() === name.toLowerCase())])) as Mapping;
@@ -35,13 +36,13 @@ export function roundKey(round: Pick<Round, "courseName" | "startedAt" | "teeNam
   return JSON.stringify([round.courseName.trim().toLowerCase(), round.startedAt, round.teeName.trim().toLowerCase(), round.holeCount]);
 }
 
-export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Round[]; errors: string[] } {
+export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: ImportedRound[]; errors: string[] } {
   const used = new Set(Object.values(mapping));
   const fields = sheet.headers.flatMap((label, index): Array<{ index: number; field: StatField }> => used.has(index) ? [] : [{
     index, field: { id: `import:${index}:${label}`, label, kind: "text", unit: "", choices: [], min: null, max: null }
   }]);
   const errors: string[] = [];
-  const groups = new Map<string, Round>();
+  const groups = new Map<string, ImportedRound>();
   const now = new Date().toISOString();
   if (["Course", "Date", "Hole", "Score"].some((col) => mapping[col as Column] < 0)) return { rounds: [], errors: ["Map Course, Date, Hole and Score. Score cells may be blank when unknown."] };
   sheet.rows.forEach((row, index) => {
@@ -63,8 +64,12 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Round[]
       const fairway = String(cell("Fairway") ?? "").trim().toLowerCase() as HoleRecord["fairway"];
       if (fairway && !["hit", "left", "right", "short", "long", "other"].includes(fairway)) throw new Error("Fairway must be hit, left, right, short, long, other, or blank.");
       const startedAt = date.toISOString();
-      const key = roundKey({ courseName, startedAt, teeName, holeCount });
+      const metadata = { courseName, startedAt, teeName, holeCount } as const;
+      const rawId = String(cell("Pin Round ID") ?? "").trim();
+      const id = rawId.startsWith("pin:") ? rawId.slice(4) : rawId;
+      const key = id ? `pin:${id}` : roundKey(metadata);
       const existing = groups.get(key);
+      if (existing && roundKey(existing) !== roundKey(metadata)) throw new Error("Conflicting round details for this Pin Round ID.");
       if (existing?.holes[number - 1].played) throw new Error("Duplicate hole in this round.");
       const hole: HoleRecord = {
         number, played: true, par: optionalInteger(cell("Par"), 3, 6), yardage: null, score: optionalInteger(cell("Score"), 1, 99),
@@ -73,8 +78,9 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Round[]
         customValues: Object.fromEntries(fields.map(({ index: column, field }) => [field.id, row[column] ?? null])),
         note: String(cell("Note") ?? "")
       };
-      const round: Round = existing ?? {
-        id: crypto.randomUUID(), courseId: null, courseName, teeId: null, teeName, holeCount, startedAt, completedAt: startedAt,
+      const round: ImportedRound = existing ?? {
+        id: id || crypto.randomUUID(), hasSpreadsheetId: Boolean(id),
+        courseId: null, courseName, teeId: null, teeName, holeCount, startedAt, completedAt: startedAt,
         status: "complete", classification: "casual", tournamentMode: false, templateId: "imported", templateName: "Imported",
         templateFields: fields.map(({ field }) => field),
         holes: Array.from({ length: holeCount }, (_, i) => ({
@@ -92,15 +98,19 @@ export function previewImport(sheet: Sheet, mapping: Mapping): { rounds: Round[]
   return { rounds: [...groups.values()], errors };
 }
 
-export async function importRounds(rounds: Round[]): Promise<{ added: number; skipped: number }> {
+export async function importRounds(rounds: ImportedRound[]): Promise<{ added: number; skipped: number }> {
   return db.transaction("rw", db.rounds, async () => {
-    const keys = new Set((await db.rounds.toArray()).map(roundKey));
-    const additions = rounds.filter((round) => {
+    const stored = await db.rounds.toArray();
+    const keys = new Set(stored.map(roundKey));
+    const ids = new Set(stored.map((round) => round.id));
+    const additions: Round[] = [];
+    for (const { hasSpreadsheetId, ...round } of rounds) {
       const key = roundKey(round);
-      if (keys.has(key)) return false;
+      if (ids.has(round.id) || (!hasSpreadsheetId && keys.has(key))) continue;
       keys.add(key);
-      return true;
-    });
+      ids.add(round.id);
+      additions.push(round);
+    }
     await db.rounds.bulkAdd(additions);
     return { added: additions.length, skipped: rounds.length - additions.length };
   });
@@ -110,7 +120,7 @@ export async function exportSheet(rounds: Round[], format: "csv" | "xlsx") {
   const XLSX = await import("xlsx");
   const fields = new Map(rounds.flatMap((round) => round.templateFields.map((field) => [field.id, field.label] as const)));
   const rows = rounds.flatMap((round) => round.holes.filter((hole) => hole.played).map((hole) => [
-    round.courseName, round.startedAt, round.teeName, round.holeCount, hole.number, hole.par, hole.score, hole.putts, hole.greenInRegulation, hole.fairway, hole.penalties, hole.note,
+    round.courseName, round.startedAt, round.teeName, round.holeCount, hole.number, hole.par, hole.score, hole.putts, hole.greenInRegulation, hole.fairway, hole.penalties, hole.note, `pin:${round.id}`,
     ...[...fields.keys()].map((id) => hole.customValues[id] ?? null)
   ]));
   const cells = [[...columnNames, ...fields.values()], ...rows];

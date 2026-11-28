@@ -41,4 +41,18 @@ describe("spreadsheet import", () => {
     expect(head.at(-1)).toBe("' =1+1");
     expect(cells.at(-1)).toBe("'=2+2");
   });
+
+  it("round-trips distinct rounds with identical dates, courses, tees and lengths", async () => {
+    const [first] = previewImport({ headers, rows: [row] }, mapping).rounds;
+    const second = { ...first, id: crypto.randomUUID(), holes: first.holes.map((hole, index) => index === 0 ? { ...hole, score: 5 } : hole) };
+    await exportSheet([first, second], "xlsx");
+    const workbook = vi.mocked(writeFile).mock.calls.at(-1)![0];
+    const [head, ...rows] = utils.sheet_to_json<(string | number | boolean | null)[]>(workbook.Sheets.Rounds, { header: 1, defval: null });
+    const sheet = { headers: head.map(String), rows };
+    const preview = previewImport(sheet, defaultMapping(sheet.headers));
+    expect(preview.errors).toEqual([]);
+    expect(preview.rounds.map((round) => round.holes[0].score)).toEqual([4, 5]);
+    await expect(importRounds(preview.rounds)).resolves.toEqual({ added: 2, skipped: 0 });
+    await expect(importRounds(previewImport(sheet, defaultMapping(sheet.headers)).rounds)).resolves.toEqual({ added: 0, skipped: 2 });
+  });
 });
