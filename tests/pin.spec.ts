@@ -133,7 +133,11 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });
   await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 3");
+  const signature = page.getByRole("region", { name: "Round Signature preview" }).locator("path").first();
+  const originalSignature = await signature.getAttribute("d");
+  expect(originalSignature).toBeTruthy();
   await instrument.getByRole("button", { name: "Increase strokes" }).click();
+  await expect(signature).not.toHaveAttribute("d", originalSignature!);
   await instrument.getByRole("button", { name: "Next hole" }).click();
   await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
   await page.getByRole("link", { name: "Try the demo" }).click();
@@ -561,7 +565,7 @@ test("main screens have no WCAG A/AA axe violations or page overflow", async ({ 
   await startRound(page, "Accessibility Course");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
   await finishEarly(page);
-  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Home"], ["", "Your golf journal."]]) {
+  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Settings"], ["demo", "Demo Scorecard"], ["home", "Home"], ["", "Track less. Understand more. Play better."]]) {
     await page.goto(route ? "/#" + route : "/");
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(page.locator("main select, main details, main textarea")).toHaveCount(0);
