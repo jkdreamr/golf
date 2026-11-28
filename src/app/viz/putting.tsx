@@ -116,15 +116,11 @@ export function PuttingProfile({ rounds, sessions }: { rounds: Round[]; sessions
   const current = rows[active];
   const currentRate = current ? rate(current) : null;
   const select = (index: number) => { if (rows[index]) setSelection(rows[index].key); };
-  const lead = rows[anchor];
-  const takeaway = halfway >= 0 ? `About half from ${rows[halfway].shortLabel}`
-    : lead && !onCourse && lead.recorded >= 12 && lead.hits / lead.recorded >= .9 ? `Reliable at ${lead.label}`
-    : lead ? `${formatPercent(rate(lead))} ${onCourse ? lead.label.toLowerCase() : `at ${lead.label}`}`
-    : rows.length ? "No outcomes recorded" : onCourse ? "Record first-putt distances" : "Finish a putting ladder";
   const location = (row: PuttingBucket) => row.open && row.feet !== null ? ` · mean ${Math.round(row.feet)} ft` : "";
-  return <Instrument title="Putting profile" takeaway={takeaway}>
+  return <Instrument title="Putting profile">
     <div className="viz-compact-segments"><Segmented label="Putting source" value={source} onChange={(value) => { setSource(value); setSelection(""); }}
       options={[{ id: "practice", label: "Practice" }, { id: "course", label: "On course" }]} /></div>
+    {!current && <p>{onCourse ? "No first-putt distances" : "No putting ladders"}</p>}
     {current && <>
       <div className="viz-instrument-split viz-putting-layout">
         <PuttingSurface rows={rows} active={active} select={select} />

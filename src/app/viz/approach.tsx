@@ -9,13 +9,6 @@ import { RollingNumber } from "./motion";
 const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1);
 type Direction = NonNullable<MissDirection>;
 const directions = ["long", "right", "short", "left", "other"] as const;
-const takeaways: Record<Direction, string> = {
-  long: "Most often long",
-  right: "Most often right",
-  short: "Most often short",
-  left: "Most often left",
-  other: "Other misses lead"
-};
 const center = 204;
 const outer = 166;
 const pinRadius = 10;
@@ -65,8 +58,7 @@ export function MissCompass({ rounds, demo }: { rounds: Round[]; demo?: boolean 
   const wedgeBase = ringRadius + innerGap;
   const countLabel = (count: number) => `${count} ${count === 1 ? "miss" : "misses"}`;
   const sourceLink = (round: Round) => routeHref(demo ? "demo" : "game", { round: round.id });
-  return <Instrument title="Miss compass" takeaway={!total ? "No directions recorded"
-    : ranked[0].matches.length === ranked[1].matches.length ? "Top directions tied" : takeaways[ranked[0].direction]}>
+  return <Instrument title="Miss compass">
     <div className="viz-instrument-split viz-compass-layout">
       <div className="viz-compass-plot" role="group" aria-label="Approach miss direction">
         <svg viewBox="0 12 408 384" aria-hidden={total ? undefined : true}>
@@ -112,6 +104,7 @@ export function MissCompass({ rounds, demo }: { rounds: Round[]; demo?: boolean 
         </svg>
       </div>
       <div className="viz-compass-panel">
+        {!total && <p>No directions recorded</p>}
         {total > 0 && <div className="viz-compass-reading" aria-live="polite">
           <strong><RollingNumber value={share(current.matches.length)} format={formatPercent} /></strong>
           <p>{capitalize(current.direction)} · {current.matches.length} of {total} misses</p>

@@ -7,9 +7,8 @@
   border-block-start: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
-.viz-instrument > header { display: grid; gap: var(--space-1); }
 .viz-instrument > header h2 { margin: 0; }
-.viz-instrument > header p, .viz-readout { margin: 0; font-weight: 550; }
+.viz-readout { margin: 0; font-weight: 550; }
 .viz-instrument > .segmented-control { justify-self: start; }
 .viz-instrument > .segmented-control .segment { min-height: 44px; }
 .viz-instrument-select { width: fit-content; max-width: 100%; }

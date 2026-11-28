@@ -37,7 +37,8 @@ export function DistanceAtlas({ sessions }: { sessions: PracticeSession[] }) {
   const comparison = current && peer ? carryGap(current.band, peer.band) : null;
   const scale = yardScale(measured.flatMap(({ values, density }) => wide && density.length ? [density[0].carry, density.at(-1)!.carry] : values), 5, !wide);
   const { x } = scale;
-  return <Instrument title="Distance atlas" takeaway={current ? `${measured.length} clubs with recorded carry` : "No recorded club carries"}>
+  return <Instrument title="Distance atlas">
+    {!current && <p>No carry data</p>}
     {current && <div className="viz-instrument-split viz-atlas">
       <div className="viz-atlas-canvas" ref={ref}>
         <div className="viz-atlas-head" aria-hidden="true"><span>Club</span><span>Carry distribution</span><span>Gap</span></div>
@@ -124,8 +125,8 @@ export function WedgeMatrix({ sessions }: { sessions: PracticeSession[] }) {
   const active = byKey.get(selection) ?? cells.find(([, cell]) => cell.band)?.[1] ?? cells[0]?.[1];
   const measured = cells.filter(([, { band }]) => band).length;
   const scale = yardScale(cells.flatMap(([, { band }]) => band ? [band.p25, band.p75] : []), 5);
-  return <Instrument title="Wedge matrix" takeaway={clubs.length
-    ? `${measured} of ${clubs.length * swings.length} club and swing combinations measured` : "No recorded wedge combinations"}>
+  return <Instrument title="Wedge matrix">
+    {!clubs.length && <p>No wedge combinations</p>}
     {swings.length > 0 && <div className="viz-wedge-layout">
       <div className="viz-wedge-key" aria-label="Swing shapes">{swings.map((swing, index) => <span key={swing}>
         <svg viewBox="-6 -6 12 12" aria-hidden="true"><SwingMark index={index} /></svg>{swing}
@@ -176,7 +177,7 @@ export function WedgeMatrix({ sessions }: { sessions: PracticeSession[] }) {
         {swings.filter((swing) => !byKey.get(JSON.stringify([active.club, swing]))?.band).map((swing) => <p key={swing}>{swing} not recorded</p>)}
       </div>}
     </div>}
-    {unlabelledWedges > 0 && <p className="viz-legend">{unlabelledWedges} older measurements have no club.</p>}
+    {unlabelledWedges > 0 && <p className="viz-legend">Unlabelled measurements · {unlabelledWedges}</p>}
     <DataTable title="Wedge data" columns={["Club", "Swing", "Median (yd)", "Recorded", "Eligible"]}
       rows={cells.map(([key, { club, swing, band, values, eligible }]) => ({ key, cells: [club, swing, band ? yd(band.median) : "—", values.length, eligible] }))} />
   </Instrument>;

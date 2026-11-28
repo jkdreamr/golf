@@ -12,9 +12,8 @@ export function PeriodComparison({ earlier, later, difference, unit }: { earlier
   const same = earlier.value === later.value;
   const left = same ? 49 : earlier.value < later.value ? 25 : 73;
   const right = same ? 49 : earlier.value < later.value ? 73 : 25;
-  return <Instrument title="Before and after" takeaway={difference === 0 ? `No change in ${unit}`
-    : `${delta} ${unit} ${difference < 0 ? "lower" : "higher"} in the later period`}>
-    <div className="viz-plot viz-plot--comparison"><svg viewBox="0 0 300 99" aria-hidden="true">
+  return <Instrument title="Before and after">
+    <div className="viz-plot viz-plot--comparison"><svg viewBox="0 0 300 99" role="img" aria-label="Direction only">
       <path className="viz-band-rail" d="M40 16v65M260 16v65" />
       <path className="viz-trace" d={`M40 ${99 - left} L260 ${99 - right}`} />
       <circle className="viz-dot" data-current={index === 0} cx="40" cy={99 - left} r="5" />
@@ -25,7 +24,8 @@ export function PeriodComparison({ earlier, later, difference, unit }: { earlier
         <span>{i === 0 ? "Earlier" : "Later"}</span><strong>{reading}</strong>
       </button>)}
     </div>
-    <p className="viz-legend">{selected.date} · {selected.rounds} rounds · {selected.recorded} outcomes. Slope shows direction only.</p>
+    <p className="viz-legend">Change · {difference !== 0 && (difference < 0 ? "−" : "+")}{delta} {unit}</p>
+    <p className="viz-legend">{selected.date} · {selected.rounds} rounds · {selected.recorded} outcomes</p>
     <DataTable title="Period data" columns={["Period", "Dates", "Average", "Rounds", "Outcomes"]}
       rows={rows.map(({ date, reading, rounds, recorded }, i) => ({ key: String(i), cells: [i === 0 ? "Earlier" : "Later", date, reading, rounds, recorded] }))} />
   </Instrument>;

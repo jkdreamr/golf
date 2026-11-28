@@ -130,7 +130,7 @@ test("opens dedicated analysis sections and jumps from the timeline to a lesson"
   await page.goto("/#game");
   const sections = page.getByRole("navigation", { name: "Game sections" });
   await sections.getByRole("button", { name: "Putting" }).click();
-  await expect(page.getByRole("region", { name: "Putting profile" })).toContainText("Finish a putting ladder");
+  await expect(page.getByRole("region", { name: "Putting profile" })).toContainText("No putting ladders");
   await seed(page, true);
   const capture = async (name: string) => {
     if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled", scale: "css" });

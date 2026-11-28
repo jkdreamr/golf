@@ -2,10 +2,10 @@ import { useId, type PropsWithChildren, type ReactNode } from "react";
 import { VizData } from "./viz-data";
 import "./instruments.css";
 
-export function Instrument({ title, takeaway, children }: PropsWithChildren<{ title: string; takeaway: ReactNode }>) {
+export function Instrument({ title, children }: PropsWithChildren<{ title: string }>) {
   const id = useId();
   return <section className="viz-instrument" aria-labelledby={id}>
-    <header><h2 id={id}>{title}</h2><p>{takeaway}</p></header>
+    <header><h2 id={id}>{title}</h2></header>
     {children}
   </section>;
 }
