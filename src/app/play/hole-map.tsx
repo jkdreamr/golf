@@ -5,7 +5,7 @@ import type { HoleMap } from "../../data/course-catalog";
 type Point = { x: number; y: number };
 type Camera = Point & { zoom: number };
 const home: Camera = { x: 0, y: 0, zoom: 1 };
-const kinds = ["course", "wood", "water", "cartpath", "tree_row", "fairway", "tee", "bunker", "green"];
+const kinds = ["water", "cartpath", "fairway", "tee", "bunker", "green"];
 const clamp = (value: number, minimum: number, maximum: number) => Math.min(maximum, Math.max(minimum, value));
 
 export function fitHole(hole: HoleMap, width: number, height: number) {
@@ -48,7 +48,9 @@ export function HoleDiagram({ hole, actions, transition, onSwipe }: { hole: Hole
   const swipe = useRef<{ id: number; start: Point } | null>(null);
   const [size, setSize] = useState({ width: 480, height: 530 });
   const [camera, setCamera] = useState(home);
-  const fairway = useId();
+  const id = useId();
+  const fairway = `${id}-fairway`, stripes = `${id}-stripes`, courseBounds = `${id}-bounds`;
+  const canopy = `${id}-canopy`, canopyTexture = `${id}-canopy-texture`;
   const { width, height } = size;
   const { fit, x, y, screenX, screenY } = fitHole(hole, width, height);
   const mobile = width < 600 && height > width;
@@ -112,25 +114,64 @@ export function HoleDiagram({ hole, actions, transition, onSwipe }: { hole: Hole
   function zoom(factor: number) { setCamera((current) => moveCamera(current, factor, home, home, width, height)); }
   const scaleYards = camera.zoom > 2.5 ? 10 : camera.zoom > 1.5 ? 25 : 50;
   const scaleWidth = hole.scale * fit * camera.zoom * scaleYards / 50;
+  const boundaries = hole.surfaces.filter(({ type }) => type === "course");
+  const plants = hole.surfaces.filter(({ type }) => type === "wood" || type === "tree_row" || type === "tree");
+  const targetDistance = hole.distances[1];
 
   return <div className="hole-diagram" ref={frame}>
     <svg ref={svg} data-hole-swipe={transition} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Mapped route for hole ${hole.number}`}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-      <defs><linearGradient id={fairway} x2="100%" y2="20%">
-        <stop className="fairway-light" /><stop className="fairway-shade" offset="100%" />
-      </linearGradient></defs>
+      <defs>
+        <linearGradient id={fairway} x2="100%" y2="20%">
+          <stop className="fairway-light" /><stop className="fairway-shade" offset="100%" />
+        </linearGradient>
+        <pattern id={stripes} patternUnits="userSpaceOnUse" width="32" height="32" patternTransform="rotate(-16)">
+          <rect className="hole-mow-stripe" width="32" height="16" />
+        </pattern>
+        <clipPath id={courseBounds}>
+          {boundaries.map(({ d }, index) => <path key={index} d={d} clipRule="evenodd" />)}
+        </clipPath>
+        <filter id={canopyTexture} x="0" y="0" width="96" height="96" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency=".052" numOctaves="3" seed="9" stitchTiles="stitch" />
+          <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" />
+          <feComponentTransfer result="canopyMask"><feFuncA type="table" tableValues="0 0 .05 .42 .9 1 1" /></feComponentTransfer>
+          <feFlood className="hole-canopy-light" />
+          <feComposite in2="canopyMask" operator="in" result="woodLight" />
+          <feBlend in="woodLight" in2="SourceGraphic" />
+        </filter>
+        <pattern id={canopy} patternUnits="userSpaceOnUse" width="96" height="96">
+          <rect className="hole-canopy-base" width="96" height="96" />
+          <rect className="hole-canopy-base" width="96" height="96" filter={`url(#${canopyTexture})`} />
+        </pattern>
+      </defs>
       <g className="hole-field"><g transform={`translate(${screenX} ${screenY})`}>
         <g className="hole-camera" transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}>
           <g transform={`scale(${fit}) translate(${-x} ${-y})`}>
+            {boundaries.map(({ d }, index) => <path key={index} className="hole-map-course" d={d} fillRule="evenodd" />)}
+            <g clipPath={`url(#${courseBounds})`}>
+              {plants.map(({ type, d }, index) => type === "wood"
+                ? <path key={index} className="hole-map-wood" d={d} fillRule="evenodd" fill={`url(#${canopy})`} />
+                : <g key={index} className={`hole-map-${type}`}>
+                  <path className="hole-tree-shadow" d={d} />
+                  <path className="hole-tree-top" d={d} />
+                </g>)}
+            </g>
             {kinds.flatMap((kind) => hole.surfaces.filter(({ type }) => type === kind).map(({ d }, index) =>
-              <path key={`${kind}-${index}`} className={`hole-surface hole-map-${kind}`} d={d} fillRule="evenodd"
-                fill={kind === "fairway" ? `url(#${fairway})` : undefined} />))}
+              <g key={`${kind}-${index}`}>
+                <path className={`hole-surface hole-map-${kind}`} d={d} fillRule="evenodd"
+                  fill={kind === "fairway" ? `url(#${fairway})` : undefined} />
+                {kind === "fairway" && <path d={d} fillRule="evenodd" fill={`url(#${stripes})`} />}
+              </g>))}
             {hole.neighbors.map((d, index) => <path key={index} className="hole-map-route hole-neighbor" d={d} />)}
             <path className="hole-map-route hole-route-halo" d={hole.route} />
             <path className="hole-map-route" d={hole.route} />
             <g className="hole-tee" transform={`translate(${hole.tee.join(" ")})`}><circle r="9" /><circle r="2.5" /><text x="0" y="25">Tee</text></g>
-            <g className="hole-pin" transform={`translate(${hole.target.join(" ")})`}><circle r="11.5" /><path d="M-3 5V-6L5-3-3 0" /></g>
             {hole.carries.map(({ xy, number }) => <g key={number} className="hole-hazard" transform={`translate(${xy.join(" ")})`}><circle r="8" /><text y=".5" dominantBaseline="middle">{number}</text></g>)}
+            <g className="hole-pin" aria-hidden="true" transform={`translate(${hole.target.join(" ")}) scale(${1 / (fit * camera.zoom)})`}>
+              <circle r="13" />
+              <circle r="2.5" />
+              {targetDistance !== null && <text className="hole-target-yards" y="40">{targetDistance}</text>}
+            </g>
           </g>
         </g>
       </g></g>

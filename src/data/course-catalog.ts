@@ -15,7 +15,7 @@ export type HoleMap = {
   scale: number;
   length: number;
 };
-const packVersion = 3;
+const packVersion = 4;
 export type CoursePack = { id: string; version: typeof packVersion; source: string; timestamp: string; contextSource: string; license: "ODbL-1.0"; holes: HoleMap[] };
 export type SavedCoursePack = { id: string; pack: CoursePack; bytes: number };
 type CourseShard = { license: "ODbL-1.0"; timestamp: string; courses: CatalogCourse[] };

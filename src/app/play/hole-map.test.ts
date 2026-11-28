@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { DEMO_ROUNDS } from "../../data/demo";
-import stanford from "../../../public/course-data/v3/relation-3570691.json";
-import baylands from "../../../public/course-data/v3/way-23631855.json";
-import sharpPark from "../../../public/course-data/v3/way-309007558.json";
+import stanford from "../../../public/course-data/v4/relation-3570691.json";
+import baylands from "../../../public/course-data/v4/way-23631855.json";
+import sharpPark from "../../../public/course-data/v4/way-309007558.json";
 import type { HoleMap } from "../../data/course-catalog";
 import { fitHole, moveCamera } from "./hole-map";
 import { holeScores } from "./yardage-book";

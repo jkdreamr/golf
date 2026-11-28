@@ -34,12 +34,15 @@ for (const [index, [id, bbox]] of courses.entries()) {
   const nodes = new Map(raw.elements.filter(({ type }) => type === "node").map(({ id, lon, lat }) => [id, [lon, lat]]));
   const ways = new Map(raw.elements.filter(({ type }) => type === "way").map((way) => [way.id, way]));
   const features = [];
+  const trees = raw.elements.filter(({ type, tags }) => type === "node" && tags?.natural === "tree");
+  if (trees.length) features.push(["tree", trees.map(({ lon, lat }) => [[lon, lat]])]);
   for (const item of raw.elements) {
     if (!["way", "relation"].includes(item.type)) continue;
     const tags = item.tags ?? {};
     const type = item.id === id && tags.leisure === "golf_course" ? "course"
       : tags.golf === "cartpath" ? "cartpath"
-        : ["wood", "tree_row", "water"].includes(tags.natural) ? tags.natural : null;
+        : ["wood", "tree_row", "water"].includes(tags.natural) ? tags.natural
+          : tags.landuse === "forest" ? "wood" : null;
     if (!type) continue;
     const closed = !["cartpath", "tree_row"].includes(type);
     const parts = item.type === "way" ? [item.nodes]

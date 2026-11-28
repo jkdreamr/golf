@@ -82,6 +82,9 @@ test("opens a saved pack offline, prints a hole, and keeps private prep notes", 
   await expect(map).toBeVisible();
   await expect(map.locator(".hole-map-course")).toHaveCount(1);
   await expect(map.locator(".hole-map-wood").first()).toBeAttached();
+  await expect(map.locator(".hole-map-tree .hole-tree-top")).toHaveAttribute("d", /^M-?[\d.]+ -?[\d.]+h0/);
+  await expect(map.locator(".hole-pin circle").first()).toBeVisible();
+  await expect(map.locator(".hole-target-yards")).toHaveText("465");
   await expect(page.getByRole("heading", { name: "Hazard carries" })).toBeVisible();
   await expect(page.getByText("No scores on this hole")).toBeVisible();
   const notesButton = page.getByRole("button", { name: "Private note", exact: true });
@@ -91,6 +94,7 @@ test("opens a saved pack offline, prints a hole, and keeps private prep notes", 
   const camera = map.locator(".hole-camera");
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(camera).toHaveAttribute("transform", "translate(0 0) scale(1.4)");
+  await expect(map.locator(".hole-target-yards")).toHaveText("465");
   if (info.project.name.startsWith("Desktop")) {
     const box = (await map.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

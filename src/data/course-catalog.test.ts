@@ -5,7 +5,7 @@ import { getCourseNote, saveCourseNote } from "./course-notes";
 import { db } from "./database";
 import { createRound } from "./rounds";
 import { ai } from "../intelligence/ai";
-import pilot from "../../public/course-data/v3/relation-3570691.json";
+import pilot from "../../public/course-data/v4/relation-3570691.json";
 
 const courseId = pilot.id;
 beforeEach(async () => { await Promise.all([db.open(), courseData.open()]); });
@@ -31,7 +31,7 @@ describe("Bay Area course catalog", () => {
     const first = saved.pack.holes[0]!;
     expect(first.route).toMatch(/^M[\d.]+ [\d.]+L/);
     expect(first.surfaces.some(({ type }) => type === "green")).toBe(true);
-    expect(first.surfaces.map(({ type }) => type)).toEqual(expect.arrayContaining(["course", "wood", "cartpath"]));
+    expect(first.surfaces.map(({ type }) => type)).toEqual(expect.arrayContaining(["course", "wood", "tree", "cartpath"]));
     expect(first.distances).toEqual([...first.distances].sort((a, b) => (a ?? 0) - (b ?? 0)));
     expect(first.distances[1]).toBeGreaterThan(100);
     await saveCoursePack(saved);
@@ -48,12 +48,12 @@ describe("Bay Area course catalog", () => {
     await expect(getCatalog()).rejects.toThrow("Course data unavailable");
   });
 
-  it.each([1, 2])("refreshes a v%i pinned pack in place", async (version) => {
+  it.each([1, 2, 3])("refreshes a v%i pinned pack in place", async (version) => {
     const bytes = new TextEncoder().encode(JSON.stringify(pilot)).length;
     await courseData.table("packs").put({ id: courseId, pack: { ...pilot, version }, bytes: 100 });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(pilot))));
-    await expect(getCoursePack(courseId)).resolves.toMatchObject({ bytes, pack: { version: 3 } });
-    await expect(courseData.packs.get(courseId)).resolves.toMatchObject({ bytes, pack: { version: 3 } });
+    await expect(getCoursePack(courseId)).resolves.toMatchObject({ bytes, pack: { version: 4 } });
+    await expect(courseData.packs.get(courseId)).resolves.toMatchObject({ bytes, pack: { version: 4 } });
   });
 
   it("freezes selected pars without inferring a tee or yardages from a player's saved card", async () => {

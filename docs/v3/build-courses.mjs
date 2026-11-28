@@ -6,7 +6,8 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const revision = process.argv[2] ?? "origin/devin/pin-v3-study";
 const read = (path) => execFileSync("git", ["show", revision + ":research/v3/" + path], { cwd: root, maxBuffer: 16_000_000 });
 const json = (path) => JSON.parse(read(path));
-const output = new URL("../../public/course-data/v3/", import.meta.url);
+const version = 4;
+const output = new URL(`../../public/course-data/v${version}/`, import.meta.url);
 await mkdir(output, { recursive: true });
 const write = (name, data) => writeFile(new URL(name + ".json", output), JSON.stringify(data) + "\n");
 const modelSource = read("prototypes/hole/geometry.js").toString("base64");
@@ -58,6 +59,11 @@ function contextSurfaces(features, source, line, model) {
   };
   return features.flatMap(([type, geometry]) => {
     const parts = geometry.map((part) => part.map(position));
+    if (type === "tree") {
+      const d = parts.flat().filter(([x, y]) => x >= -30 && x <= 510 && y >= -70 && y <= 600)
+        .map(([x, y]) => `M${x} ${y}h0`).join("");
+      return d ? [{ type, d }] : [];
+    }
     const points = parts.flat();
     if (type !== "course" && (
       points.every(([x]) => x < -30) || points.every(([x]) => x > 510) ||
@@ -72,7 +78,7 @@ for (const [id, source] of pilot) {
   rows.get(id).mapped = true;
   const extra = context[id.split("-")[1]];
   await write(id, {
-    id, version: 3, source: source.source, timestamp: source.timestamp, contextSource: extra.source, license: "ODbL-1.0",
+    id, version, source: source.source, timestamp: source.timestamp, contextSource: extra.source, license: "ODbL-1.0",
     holes: source.holes.map(([number, , line]) => {
       const model = holeModel(source, number);
       return { ...model, number, par: model.par >= 3 && model.par <= 6 ? model.par : null,
