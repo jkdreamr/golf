@@ -85,6 +85,45 @@ test("keeps unfinished tournament results private outside the recorder", async (
   await expect(page.locator(".journal-score")).toHaveCount(0);
 });
 
+test("spreadsheet keeps distraction-free tournament controls hidden after switching and resuming", async ({ page }) => {
+  await page.goto("/#game");
+  await button(page, "Record a Round").click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Distraction-Free Links");
+  await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
+  await page.getByRole("checkbox", { name: /Distraction-free tournament mode/ }).check();
+  await button(page, "Start Round").click();
+  await button(page, "More").click();
+  await button(page, "Spreadsheet").click();
+
+  const spreadsheet = page.getByRole("dialog", { name: "Spreadsheet" });
+  const score = spreadsheet.getByRole("spinbutton", { name: "Hole 1 score" });
+  const putts = spreadsheet.getByRole("spinbutton", { name: "Hole 1 putts" });
+  const extraColumns = spreadsheet.getByRole("columnheader", { name: /^(GIR|Fairway|Penalties)$/ });
+  const extraControls = spreadsheet.getByLabel(/^Hole \d+ (GIR|fairway|penalties)$/);
+  for (const session of ["switched", "resumed"]) {
+    await expect(score).toBeVisible();
+    await expect(putts).toBeVisible();
+    await expect(extraColumns).toHaveCount(0, { timeout: 1000 });
+    await expect(extraControls).toHaveCount(0);
+    if (session === "switched") {
+      await score.fill("4");
+      await putts.fill("2");
+      await spreadsheet.getByRole("button", { name: "Close dialog" }).click();
+      await page.reload();
+      await button(page, "Resume Round: Distraction-Free Links").click();
+    }
+  }
+  await expect(score).toHaveValue("4");
+  await expect(putts).toHaveValue("2");
+  await spreadsheet.getByRole("button", { name: "Finish round" }).click();
+  await button(page, "Done").click();
+  await button(page, /Distraction-Free Links.*Last round/).click();
+  await button(page, "Edit holes").click();
+  await button(page, "Spreadsheet").click();
+  await expect(extraColumns).toHaveCount(3);
+  await expect(spreadsheet.getByRole("combobox", { name: "Hole 1 fairway", exact: true })).toBeEnabled();
+});
+
 test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile }) => {
   await page.goto("/");
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });
