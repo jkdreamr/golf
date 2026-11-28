@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const revision = process.argv[2] ?? "origin/devin/pin-v3-study";
 const read = (path) => execFileSync("git", ["show", revision + ":research/v3/" + path], { cwd: root, maxBuffer: 16_000_000 });
 const json = (path) => JSON.parse(read(path));
-const output = new URL("../../public/course-data/v1/", import.meta.url);
+const output = new URL("../../public/course-data/v2/", import.meta.url);
 await mkdir(output, { recursive: true });
 const write = (name, data) => writeFile(new URL(name + ".json", output), JSON.stringify(data) + "\n");
 const modelSource = read("prototypes/hole/geometry.js").toString("base64");
@@ -42,10 +42,10 @@ for (const [asset, id] of [["us-baylands", "way-23631855"], ["us-sharp-park", "w
 for (const [id, source] of pilot) {
   rows.get(id).mapped = true;
   await write(id, {
-    id, source: source.source, timestamp: source.timestamp, license: "ODbL-1.0",
+    id, version: 2, source: source.source, timestamp: source.timestamp, license: "ODbL-1.0",
     holes: source.holes.map(([number]) => {
-      const { par, distances, route, tee, target, surfaces } = holeModel(source, number);
-      return { number, par: par >= 3 && par <= 6 ? par : null, distances, route, tee, target, surfaces };
+      const { par, distances, route, tee, target, surfaces, carries, neighbors, north, scale, length } = holeModel(source, number);
+      return { number, par: par >= 3 && par <= 6 ? par : null, distances, route, tee, target, surfaces, carries, neighbors, north, scale, length };
     })
   });
 }

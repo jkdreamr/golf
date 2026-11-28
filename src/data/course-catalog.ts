@@ -9,8 +9,13 @@ export type HoleMap = {
   tee: [number, number];
   target: [number, number];
   surfaces: { type: string; d: string }[];
+  carries: { number: number; label: string; yards: number; xy: [number, number] }[];
+  neighbors: string[];
+  north: number;
+  scale: number;
+  length: number;
 };
-export type CoursePack = { id: string; source: string; timestamp: string; license: "ODbL-1.0"; holes: HoleMap[] };
+export type CoursePack = { id: string; version: 2; source: string; timestamp: string; license: "ODbL-1.0"; holes: HoleMap[] };
 export type SavedCoursePack = { id: string; pack: CoursePack; bytes: number };
 type CourseShard = { license: "ODbL-1.0"; timestamp: string; courses: CatalogCourse[] };
 
@@ -23,7 +28,7 @@ class CourseData extends Dexie {
 }
 
 export const courseData = new CourseData();
-const folder = "/course-data/v1/";
+const folder = "/course-data/v2/";
 export const osmCopyright = "https://www.openstreetmap.org/copyright";
 export const courseAsset = (id: string) => folder + encodeURIComponent(id) + ".json";
 
@@ -40,11 +45,13 @@ export async function getCatalog() {
 
 export async function getCoursePack(id: string): Promise<SavedCoursePack> {
   const saved = await courseData.packs.get(id).catch(() => undefined);
-  if (saved) return saved;
+  if (saved?.pack.version === 2) return saved;
   const { data, bytes } = await load<CoursePack>(id);
-  if (data.id !== id || data.license !== "ODbL-1.0" || ![9, 18].includes(data.holes?.length)
+  if (data.id !== id || data.version !== 2 || data.license !== "ODbL-1.0" || ![9, 18].includes(data.holes?.length)
     || data.holes.some((hole, i) => hole.number !== i + 1)) throw new Error("Course map unavailable");
-  return { id, pack: data, bytes };
+  const asset = { id, pack: data, bytes };
+  if (saved) await saveCoursePack(asset).catch(() => undefined);
+  return asset;
 }
 
 export const saveCoursePack = (data: SavedCoursePack) => courseData.packs.put(data);

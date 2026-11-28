@@ -57,22 +57,22 @@ function ConfirmCard({ course, onConfirm, onBack }: { course: CatalogCourse; onC
     return () => { active = false; };
   }, [course]);
   const ready = !loading && layout && (teeChoice === "unknown" || (teeChoice === "named" && tee.trim()));
-  return <div className="form-stack">
+  const layouts: [CatalogLayout, string][] = pack?.holes.length === 18
+    ? [["front", "Front nine"], ["back", "Back nine"], ["full", "18 holes"]]
+    : [["front", "9 holes"], ["full", "18 holes"]];
+  return <div className="form-stack course-confirm">
+    <button type="button" className="course-confirm-back" onClick={onBack}>‹ Back to search</button>
     <strong>{course.name}</strong>
-    <label className="field"><span>Confirm layout</span><select value={layout ?? ""} onChange={(event) => setLayout(event.target.value as ConfirmedCourse["layout"] || undefined)}>
-      <option value="">Choose layout</option><option value="front">{pack?.holes.length === 18 ? "Front nine" : "9 holes"}</option>
-      {pack?.holes.length === 18 && <option value="back">Back nine</option>}<option value="full">18 holes</option>
-    </select></label>
-    <label className="field"><span>Confirm tee</span><select value={teeChoice} onChange={(event) => setTeeChoice(event.target.value)}>
-      <option value="">Choose tee</option><option value="named">Enter tee name</option><option value="unknown">Unknown tee</option>
-    </select></label>
+    <fieldset className="course-segments" disabled={loading}><legend>Layout</legend><div>
+      {layouts.map(([value, label]) => <label key={value}><input type="radio" name="catalog-layout" checked={layout === value} onChange={() => setLayout(value)} /><span>{label}</span></label>)}
+    </div></fieldset>
+    <fieldset className="course-segments"><legend>Tee</legend><div>
+      {[["named", "Enter tee"], ["unknown", "Unknown tee"]].map(([value, label]) => <label key={value}><input type="radio" name="catalog-tee" checked={teeChoice === value} onChange={() => setTeeChoice(value)} /><span>{label}</span></label>)}
+    </div></fieldset>
     {teeChoice === "named" && <label className="field"><span>Tee name</span><input value={tee} maxLength={40} onChange={(event) => setTee(event.target.value)} /></label>}
     <small>{loading ? "Loading mapped pars…" : pack ? "Mapped pars. Check your card." : "No mapped card. Enter your own."}</small>
-    <div className="button-row">
-      <button type="button" className="button button--primary" disabled={!ready} onClick={() => {
+    <button type="button" className="button button--primary" disabled={!ready} onClick={() => {
         if (ready && layout) onConfirm({ course, layout, tee: teeChoice === "named" ? tee.trim() : "", pars: scorecardPars(pack, layout === "front" ? 9 : 18) });
-      }}>Use scorecard</button>
-      <button type="button" className="button button--quiet" onClick={onBack}>Back to search</button>
-    </div>
+    }}>Use scorecard</button>
   </div>;
 }

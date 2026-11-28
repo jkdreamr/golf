@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => ({
               clientsClaim: true,
               cleanupOutdatedCaches: true,
               navigateFallback: "/index.html",
-              globPatterns: ["**/*.{css,html,ico,js,png,svg,woff2}", "course-data/v1/*.json"]
+              globPatterns: ["**/*.{css,html,ico,js,png,svg,woff2}", "course-data/v2/*.json"]
             }
           })
         ])

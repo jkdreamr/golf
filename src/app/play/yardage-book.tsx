@@ -1,12 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "../../data/database";
 import { courseData, getCatalog, getCoursePack, removeCoursePack, saveCoursePack, type CatalogCourse, type HoleMap, type SavedCoursePack } from "../../data/course-catalog";
 import { getCourseNote, maxCourseNote, saveCourseNote } from "../../data/course-notes";
+import type { Round } from "../../domain/types";
 import { useIntelligence, type AiResult } from "../../intelligence/ai";
 import { CourseAttribution, CourseSearch } from "./catalog-picker";
+import { HoleDiagram } from "./hole-map";
 
 export function YardageBook({ courseId }: { courseId?: string }) {
-  return <div className="page-content">
+  return <div className={courseId ? "page-content yardage-page" : "page-content"}>
     {courseId ? <MappedBook key={courseId} courseId={courseId} /> : <>
       <div className="page-heading"><h1>Yardage books</h1></div>
       <CourseSearch />
@@ -19,6 +22,7 @@ function MappedBook({ courseId }: { courseId: string }) {
   const [error, setError] = useState("");
   const [number, setNumber] = useState(1);
   const [saving, setSaving] = useState(false);
+  const strip = useRef<HTMLDivElement>(null);
   const saved = useLiveQuery(() => courseData.packs.get(courseId).then(Boolean, () => false), [courseId]);
   useEffect(() => {
     let active = true;
@@ -30,6 +34,11 @@ function MappedBook({ courseId }: { courseId: string }) {
     }).catch(() => { if (active) setError("Yardage book unavailable"); });
     return () => { active = false; };
   }, [courseId]);
+  useEffect(() => {
+    const list = strip.current;
+    const current = list?.querySelector<HTMLElement>("[aria-current=true]");
+    if (list && current) list.scrollLeft = current.offsetLeft - (list.clientWidth - current.offsetWidth) / 2;
+  }, [number, data]);
   async function togglePack() {
     if (!data || saved === undefined || saving) return;
     setError("");
@@ -42,42 +51,77 @@ function MappedBook({ courseId }: { courseId: string }) {
   }
   const hole = data?.asset.pack.holes[number - 1];
   return <article className="yardage-book">
-    <a className="yardage-control" href="#yardage">All yardage books</a>
+    <div className="yardage-top yardage-control">
+      <a className="yardage-back" href="#yardage">‹ Yardage books</a>
+      {hole && <button className="button button--secondary" type="button" onClick={() => window.print()}>Print hole</button>}
+    </div>
     {!data || !hole ? <p role="status">{error || "Loading yardage book…"}</p> : <>
-      <header className="page-heading"><h1>{data.course.name}</h1><p>Yardage book</p></header>
-      <div className="yardage-actions yardage-control">
-        <label className="field"><span>Hole</span><select value={number} onChange={(event) => setNumber(Number(event.target.value))}>
-          {data.asset.pack.holes.map(({ number }) => <option key={number} value={number}>{number}</option>)}
-        </select></label>
-        <button className="button button--secondary" type="button" onClick={() => window.print()}>Print hole</button>
+      <header className="page-heading yardage-heading"><h1>{data.course.name}</h1></header>
+      <div className="hole-strip yardage-control" role="group" aria-label="Select hole">
+        <button type="button" aria-label="Previous hole" disabled={number === 1} onClick={() => setNumber(number - 1)}>‹</button>
+        <div className="hole-strip-list" ref={strip}>
+          {data.asset.pack.holes.map(({ number: item }) => <button type="button" key={item} aria-label={`Hole ${item}`} aria-current={number === item ? true : undefined} onClick={() => setNumber(item)}>{item}</button>)}
+        </div>
+        <button type="button" aria-label="Next hole" disabled={number === data.asset.pack.holes.length} onClick={() => setNumber(number + 1)}>›</button>
       </div>
-      <HoleSheet hole={hole} pack={data.asset.pack} />
-      <div className="yardage-actions yardage-control">
+      <div className="yardage-spread">
+        <figure className="hole-sheet">
+          <HoleDiagram key={number} hole={hole} />
+          <figcaption><CourseAttribution /> · <a href={data.asset.pack.source}>Source map</a> · <time>{data.asset.pack.timestamp.slice(0, 10)}</time></figcaption>
+        </figure>
+        <aside className="yardage-inspector" aria-label="Hole details">
+          <div className="yardage-inspector-head">
+            <h2>Hole {number}</h2>
+            <p>{hole.par !== null && <span>Par {hole.par} · </span>}≈ {hole.length} yd</p>
+          </div>
+          <HoleDistances hole={hole} />
+          <div className="yardage-control">
+            <NoteEditor key={number} courseId={courseId} hole={number} />
+            <HoleHistory course={data.course} hole={number} />
+            <CourseBrief courseId={courseId} />
+          </div>
+        </aside>
+      </div>
+      <footer className="yardage-actions yardage-control">
         <button className="button button--secondary" type="button" disabled={saved === undefined || saving} onClick={() => void togglePack()}>{saved ? "Remove offline pack" : "Save offline pack"}</button>
         <small>{Math.ceil(data.asset.bytes / 1024)} KB · {saved ? "Saved on device" : "Included with Pin"}</small>
-      </div>
-      {error && <p role="status" className="yardage-control">{error}</p>}
-      <div className="yardage-control">
-        <NoteEditor key={number} courseId={courseId} hole={number} />
-        <CourseBrief courseId={courseId} />
-      </div>
+        {error && <p role="status">{error}</p>}
+      </footer>
     </>}
   </article>;
 }
 
-export function HoleSheet({ hole, pack }: { hole: HoleMap; pack: SavedCoursePack["pack"] }) {
-  return <figure className="hole-sheet">
-    <figcaption><strong>Hole {hole.number}</strong>{hole.par !== null && <span>Par {hole.par}</span>}</figcaption>
-    <svg viewBox="0 0 480 530" role="img" aria-label={`Mapped route for hole ${hole.number}`}>
-      {hole.surfaces.map(({ type, d }, index) => <path key={index} className={`hole-map-${type}`} d={d} fillRule="evenodd" />)}
-      <path className="hole-map-route" d={hole.route} />
-      <circle className="hole-map-point" cx={hole.tee[0]} cy={hole.tee[1]} r="6" />
-      <circle className="hole-map-point" cx={hole.target[0]} cy={hole.target[1]} r="6" />
-    </svg>
-    <p>Tee to green · mapped estimates</p>
+function HoleDistances({ hole }: { hole: HoleMap }) {
+  return <>
+    <p className="yardage-caption">From tee · mapped estimates</p>
     <dl>{["Front", "Center", "Back"].map((label, index) => <div key={label}><dt>{label}</dt><dd>{hole.distances[index] == null ? "—" : `${hole.distances[index]} yd`}</dd></div>)}</dl>
-    <footer><CourseAttribution /> · <a href={pack.source}>Source map</a> · {pack.timestamp.slice(0, 10)}</footer>
-  </figure>;
+    <section className="yardage-panel">
+      <h3>Hazard carries</h3>
+      {hole.carries.length ? <ol className="hole-carries">{hole.carries.map(({ number, label, yards }) => <li key={number}>
+        <span className="carry-number">{number}</span><span>{label}</span><strong>≈ {yards} yd</strong>
+      </li>)}</ol> : <p>No mapped carries</p>}
+    </section>
+  </>;
+}
+
+export function holeScores(rounds: Round[], course: CatalogCourse, number: number) {
+  const name = course.name.trim().toLowerCase();
+  return rounds.flatMap((round) => {
+    if (round.status !== "complete" || (round.catalogCourseId ? round.catalogCourseId !== course.id : round.courseName.trim().toLowerCase() !== name)) return [];
+    const hole = round.holes.find((item) => item.number === number);
+    return hole?.played && hole.score !== null ? [hole.score] : [];
+  });
+}
+
+function HoleHistory({ course, hole }: { course: CatalogCourse; hole: number }) {
+  const scores = useLiveQuery(() => db.rounds.where("status").equals("complete").toArray()
+    .then((rounds) => holeScores(rounds, course, hole), () => null), [course, hole]);
+  return <section className="yardage-panel hole-history">
+    <h3>Your history</h3>
+    {scores?.length ? <><dl><div><dt>Avg strokes</dt><dd>{(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)}</dd></div>
+      <div><dt>Best</dt><dd>{Math.min(...scores)}</dd></div></dl><small>{scores.length} logged {scores.length === 1 ? "score" : "scores"}</small></>
+      : <p>{scores === undefined ? "Loading…" : scores === null ? "History unavailable" : "No scores on this hole"}</p>}
+  </section>;
 }
 
 function NoteEditor({ courseId, hole }: { courseId: string; hole: number }) {
