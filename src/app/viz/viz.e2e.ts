@@ -195,7 +195,7 @@ test("scrubs and pans the timeline, then opens a gallery journal entry", async (
   await expect(scrub).toHaveValue("0");
   await scrub.press("ArrowRight");
   await expect(scrub).toHaveValue("1");
-  await timeline.getByRole("group", { name: "Activity type" }).getByRole("button", { name: "Journal" }).click();
+  await timeline.getByLabel("Activity type").selectOption("journal");
   const latest = [...DEMO_JOURNAL].sort((a, b) => a.date.localeCompare(b.date)).at(-1)!;
   await expect(scrub).toHaveAttribute("aria-valuetext", new RegExp(latest.title));
   await scrub.press("Enter");

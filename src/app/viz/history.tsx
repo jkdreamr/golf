@@ -7,15 +7,11 @@ import { golfYears, months, yearHighlights, type YearRecord } from "./golf-year-
 import { DataTable, Instrument, Selector } from "./instrument";
 import { RollingNumber } from "./motion";
 import { activityNames, dateEvents, day, eventLane, eventScore, eventType, fitWindow, nearestEvent, recentRoundAverage, scoreText, windowSpan, type DatedEvent, type TimelineEvent } from "./timeline-data";
-import { TimelineOverview, TimelinePlot, useTimelineWidth } from "./timeline-plot";
+import { TimelineOverview, TimelinePlot, useInstrumentWidth } from "./timeline-plot";
 
 export type { TimelineEvent } from "./timeline-data";
 
 const readableDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
-const timelineFilters = [
-  { id: "all", label: "All" }, { id: "round", label: "Rounds" },
-  { id: "practice", label: "Practice" }, { id: "journal", label: "Journal" }
-] as const;
 const eventLabel = (event: DatedEvent) => {
   const type = eventType(event);
   if (type === "round") return "Round";
@@ -34,14 +30,16 @@ export function PerformanceTimeline({ events }: { events: readonly TimelineEvent
 
 function TimelineHistory({ all }: { all: DatedEvent[] }) {
   const [selection, setSelection] = useState("");
-  const [kind, setKind] = useState<(typeof timelineFilters)[number]["id"]>("all");
+  const [kind, setKind] = useState("all");
   const [pan, setPan] = useState<number | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
-  const { ref, width, wide } = useTimelineWidth();
+  const { ref, width, wide } = useInstrumentWidth();
   const scrubInput = useRef<HTMLInputElement>(null);
   const last = all[all.length - 1].time;
   const history = { start: all[0].time, end: Math.max(last, all[0].time + day) };
-  const rows = kind === "all" ? all : all.filter((event) => eventLane(event) === kind);
+  const rows = kind === "all" ? all : all.filter((event) => kind === "journal" ? eventLane(event) === kind : eventType(event) === kind);
+  const filters = Object.entries(activityNames).filter(([type]) =>
+    all.some((event) => type === "journal" ? eventLane(event) === "journal" : eventType(event) === type));
   const span = zoom ?? windowSpan(history.end, wide ? 12 : 6);
   const view = fitWindow(history, span, pan ?? ((rows.at(-1)?.time ?? last) - span));
   const visible = rows.filter(({ time }) => time >= view.start && time <= view.end);
@@ -69,7 +67,11 @@ function TimelineHistory({ all }: { all: DatedEvent[] }) {
             {selected && <span>{score === null ? selected.kind === "round" ? "Score to par not recorded" : eventLabel(selected) :
               <><b><RollingNumber value={score} format={(value) => scoreText(Math.round(value))} /></b> to par</>}</span>}
           </div>
-          <Segmented label="Activity type" value={kind} onChange={(value) => { setKind(value); setSelection(""); setPan(null); }} options={timelineFilters} />
+          <select className="viz-timeline-filter" aria-label="Activity type" value={kind}
+            onChange={(event) => { setKind(event.currentTarget.value); setSelection(""); setPan(null); }}>
+            <option value="all">All activity</option>
+            {filters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
         </div>
         <div className="viz-timeline-surface">
           {rows.length > 0 && <input ref={scrubInput} type="range" className="sr-only" min="0" max={Math.max(1, rows.length - 1)} value={Math.max(0, nearestIndex)}

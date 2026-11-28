@@ -6,6 +6,7 @@ import { carryDensity, carryGap, yardScale } from "./distance-data";
 import { DataTable, Instrument, Selector } from "./instrument";
 import { percentiles } from "./instrument-data";
 import { RollingNumber } from "./motion";
+import { useInstrumentWidth } from "./timeline-plot";
 
 const yd = (value: number) => formatNumber(value, Number.isInteger(value) ? 0 : 1);
 const iqr = (band: NonNullable<ReturnType<typeof percentiles>>) => `${yd(band.p25)}–${yd(band.p75)} yd`;
@@ -30,14 +31,15 @@ export function DistanceAtlas({ sessions }: { sessions: PracticeSession[] }) {
   const gaps = measured.slice(1).map((row, i) => ({ row, previous: measured[i], ...carryGap(measured[i].band, row.band) }));
   const selected = Math.max(0, measured.findIndex((row) => row.club === club));
   const current = measured[selected], next = gaps[selected];
+  const { ref, wide } = useInstrumentWidth(Boolean(current));
   const peers = measured.filter(({ club }) => club !== current?.club);
   const peer = peers.find(({ club }) => club === compare);
   const comparison = current && peer ? carryGap(current.band, peer.band) : null;
-  const scale = yardScale(measured.flatMap(({ values, density }) => density.length ? [density[0].carry, density.at(-1)!.carry] : values), 5);
+  const scale = yardScale(measured.flatMap(({ values, density }) => wide && density.length ? [density[0].carry, density.at(-1)!.carry] : values), 5, !wide);
   const { x } = scale;
   return <Instrument title="Distance atlas" takeaway={current ? `${measured.length} clubs with recorded carry` : "No recorded club carries"}>
     {current && <div className="viz-instrument-split viz-atlas">
-      <div className="viz-atlas-canvas">
+      <div className="viz-atlas-canvas" ref={ref}>
         <div className="viz-atlas-head" aria-hidden="true"><span>Club</span><span>Carry distribution</span><span>Gap</span></div>
         {measured.map(({ club, band, density, values }, i) => {
           const peak = Math.max(...density.map(({ density }) => density));
@@ -64,7 +66,7 @@ export function DistanceAtlas({ sessions }: { sessions: PracticeSession[] }) {
             {gap && <div className="viz-atlas-gap" aria-hidden="true">
               <svg viewBox="0 0 100 10" preserveAspectRatio="none">
                 {scale.ticks.map((tick) => <line className="viz-yard-grid" key={tick} x1={x(tick)} x2={x(tick)} y1="0" y2="10" />)}
-                {gap.overlap && <rect className="viz-gap-overlap" x={x(gap.overlap.low)} width={x(gap.overlap.high) - x(gap.overlap.low)} height="10" />}
+                {gap.overlap && <rect className="viz-gap-overlap" x={x(gap.overlap.low)} width={x(gap.overlap.high) - x(gap.overlap.low)} y={wide ? 0 : 3} height={wide ? 10 : 4} />}
                 <path className="viz-gap-line" d={`M${x(gap.row.band.median)},8V3H${x(band.median)}V0`} />
               </svg>
               <span>{yd(gap.yards)} yd</span>
@@ -119,39 +121,59 @@ export function WedgeMatrix({ sessions }: { sessions: PracticeSession[] }) {
   const byKey = new Map(cells);
   const clubs = [...new Set(cells.map(([, { club }]) => club))];
   const swings = [...new Set(cells.map(([, { swing }]) => swing))];
-  const active = byKey.get(selection) ?? cells.find(([, cell]) => cell.band)?.[1];
+  const active = byKey.get(selection) ?? cells.find(([, cell]) => cell.band)?.[1] ?? cells[0]?.[1];
   const measured = cells.filter(([, { band }]) => band).length;
   const scale = yardScale(cells.flatMap(([, { band }]) => band ? [band.p25, band.p75] : []), 5);
   return <Instrument title="Wedge matrix" takeaway={clubs.length
     ? `${measured} of ${clubs.length * swings.length} club and swing combinations measured` : "No recorded wedge combinations"}>
-    {swings.length > 0 && <div className="viz-instrument-split viz-wedge-layout">
-      <div className="viz-wedge-scroll">
-        <table className="viz-wedge-table">
-          <thead><tr><th scope="col">Club</th>{swings.map((swing, index) => <th scope="col" key={swing}>
-            <svg viewBox="-6 -6 12 12" aria-hidden="true"><SwingMark index={index} /></svg>{swing}
-          </th>)}</tr></thead>
-          <tbody>{clubs.map((club) => <tr key={club}><th scope="row">{club}</th>{swings.map((swing, index) => {
-            const key = JSON.stringify([club, swing]);
-            const cell = byKey.get(key);
-            const band = cell?.band;
-            return <td key={swing}>{band ? <button type="button" aria-pressed={active === cell}
-              aria-label={`${club}, ${swing}: ${yd(band.median)} yd median, ${cell!.values.length} shots`} onClick={() => setSelection(key)}>
-              <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
-                <path className="viz-yard-grid" d="M3,15H97" />
-                {scale.ticks.map((tick) => <line className="viz-yard-grid" key={tick} x1={scale.x(tick)} x2={scale.x(tick)} y1="9" y2="21" />)}
-                <line className="viz-wedge-iqr" x1={scale.x(band.p25)} x2={scale.x(band.p75)} y1="15" y2="15" />
+    {swings.length > 0 && <div className="viz-wedge-layout">
+      <div className="viz-wedge-key" aria-label="Swing shapes">{swings.map((swing, index) => <span key={swing}>
+        <svg viewBox="-6 -6 12 12" aria-hidden="true"><SwingMark index={index} /></svg>{swing}
+      </span>)}</div>
+      <div className="viz-wedge-plot">
+        {clubs.map((club) => {
+          let mark = 0;
+          return <div className="viz-wedge-row" key={club} data-current={active?.club === club} role="group" aria-label={club}>
+            <strong>{club}</strong>
+            <div className="viz-wedge-missing">{swings.map((swing, index) => {
+              const cell = byKey.get(JSON.stringify([club, swing]));
+              return !cell?.band && <svg key={swing} viewBox="-6 -6 12 12" role="img" aria-label={`${club}, ${swing} not recorded`}>
+                <SwingMark index={index} />
+              </svg>;
+            })}</div>
+            <div className="viz-wedge-track">
+              <svg className="viz-wedge-rail" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
+                <path className="viz-yard-grid" d="M3,24H97" />
+                {scale.ticks.map((tick) => <line className="viz-yard-grid" key={tick} x1={scale.x(tick)} x2={scale.x(tick)} y1="18" y2="30" />)}
+                {swings.map((swing) => {
+                  const band = byKey.get(JSON.stringify([club, swing]))?.band;
+                  return band && <line key={swing} className="viz-wedge-iqr" x1={scale.x(band.p25)} x2={scale.x(band.p75)} y1="24" y2="24" />;
+                })}
               </svg>
-              <svg className="viz-wedge-dot" style={{ left: `${scale.x(band.median)}%` }} viewBox="-6 -6 12 12" aria-hidden="true"><SwingMark index={index} /></svg>
-            </button> : <span className="viz-wedge-empty" aria-label="Not recorded" />}</td>;
-          })}</tr>)}</tbody>
-          {measured > 0 && <tfoot><tr><th scope="row">Yards</th>{swings.map((swing) => <td key={swing}><YardAxis scale={scale} unit={false} /></td>)}</tr></tfoot>}
-        </table>
+              {swings.map((swing, index) => {
+                const key = JSON.stringify([club, swing]);
+                const cell = byKey.get(key);
+                const band = cell?.band;
+                if (!band) return null;
+                const x = scale.x(band.median);
+                return <button key={swing} type="button" aria-pressed={active === cell}
+                  aria-label={`${club}, ${swing}: ${yd(band.median)} yd median, ${cell.values.length} shots`}
+                  className="viz-wedge-mark" data-below={mark++ % 2 === 1} style={{ left: `${x}%` }} onClick={() => setSelection(key)}>
+                  <svg viewBox="-6 -6 12 12" aria-hidden="true"><SwingMark index={index} /></svg>
+                  <span aria-hidden="true">{yd(band.median)}</span>
+                </button>;
+              })}
+            </div>
+          </div>;
+        })}
+        {measured > 0 && <div className="viz-wedge-axis"><YardAxis scale={scale} /></div>}
       </div>
-      {active?.band && <div className="viz-distance-panel">
+      {active && <div className="viz-wedge-reading viz-distance-panel">
         <h3>{active.club} · {active.swing}</h3>
-        <p className="viz-distance-value"><strong><RollingNumber value={active.band.median} format={yd} /></strong> yd median</p>
-        <dl><div><dt>Middle half</dt><dd>{iqr(active.band)}</dd></div></dl>
+        {active.band && <><p className="viz-distance-value"><strong><RollingNumber value={active.band.median} format={yd} /></strong> yd median</p>
+          <p>{iqr(active.band)} middle half</p></>}
         <p>{active.values.length}/{active.eligible} carry measurements recorded</p>
+        {swings.filter((swing) => !byKey.get(JSON.stringify([active.club, swing]))?.band).map((swing) => <p key={swing}>{swing} not recorded</p>)}
       </div>}
     </div>}
     {unlabelledWedges > 0 && <p className="viz-legend">{unlabelledWedges} older measurements have no club.</p>}

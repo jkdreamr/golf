@@ -26,17 +26,26 @@ export function carryGap(longer: Band, shorter: Band) {
   return { yards: longer.median - shorter.median, overlap: high > low ? { low, high } : null };
 }
 
-export function yardScale(values: readonly number[], targetTicks: number) {
+export function yardScale(values: readonly number[], targetTicks: number, tight = false) {
   let low = Math.max(0, Math.min(...values));
   let high = Math.max(...values);
-  if (!Number.isFinite(high)) return { x: () => 50, ticks: [] };
-  if (high - low < 10) { low = Math.max(0, low - 5); high += 5; }
+  if (!Number.isFinite(high)) return { x: (_value: number) => 50, ticks: [] };
+  if (tight) {
+    const pad = Math.max((high - low) * .05, 1);
+    low = Math.max(0, Math.floor((low - pad) / 10) * 10);
+    high = Math.ceil((high + pad) / 10) * 10;
+  } else if (high - low < 10) { low = Math.max(0, low - 5); high += 5; }
   const raw = (high - low) / targetTicks;
   const power = 10 ** Math.floor(Math.log10(raw));
   const step = ([1, 2, 2.5, 5, 10].find((factor) => factor * power >= raw) ?? 10) * power;
-  const start = Math.floor(low / step) * step, end = Math.ceil(high / step) * step;
+  const start = tight ? low : Math.floor(low / step) * step, end = tight ? high : Math.ceil(high / step) * step;
+  const ticks = Array.from({ length: Math.floor((end - start) / step) + 1 }, (_, i) => start + i * step);
+  if (ticks.at(-1) !== end) {
+    if (end - ticks.at(-1)! < step * .55 && ticks.length > 1) ticks.pop();
+    ticks.push(end);
+  }
   return {
-    x: (value: number) => 3 + 94 * Math.min(1, Math.max(0, (value - start) / (end - start))),
-    ticks: Array.from({ length: Math.round((end - start) / step) + 1 }, (_, i) => start + i * step)
+    x: (value: number) => 3 + 94 * (value - start) / (end - start),
+    ticks
   };
 }

@@ -6,12 +6,12 @@ const month = new Intl.DateTimeFormat(undefined, { month: "short" });
 const year = new Intl.DateTimeFormat(undefined, { year: "numeric" });
 const overviewDate = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" });
 
-export function useTimelineWidth() {
+export function useInstrumentWidth(enabled = true) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 360, wide: false });
   useLayoutEffect(() => {
     const node = ref.current;
-    if (!node) return;
+    if (!enabled || !node) return;
     const instrument = node.closest(".viz-instrument");
     const measure = () => setSize({ width: Math.max(250, node.clientWidth), wide: (instrument?.clientWidth ?? node.clientWidth) >= 720 });
     measure();
@@ -20,7 +20,7 @@ export function useTimelineWidth() {
     observer.observe(node);
     if (instrument) observer.observe(instrument);
     return () => observer.disconnect();
-  }, []);
+  }, [enabled]);
   return { ref, ...size };
 }
 
