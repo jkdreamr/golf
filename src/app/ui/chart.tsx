@@ -207,7 +207,7 @@ export function Chart({
           event.currentTarget.setPointerCapture(event.pointerId);
           scrub(event);
         }}
-        onPointerMove={(event) => { if (pointer.current === event.pointerId || (pointer.current === null && event.pointerType === "mouse")) scrub(event); }}
+        onPointerMove={(event) => { if (pointer.current === event.pointerId || (pointer.current === null && event.pointerType === "mouse" && matchMedia("(any-hover: hover)").matches)) scrub(event); }}
         onLostPointerCapture={(event) => { if (pointer.current === event.pointerId) release(); }}
         onPointerLeave={() => { if (pointer.current === null && tick.current !== null) release(); }}
       >

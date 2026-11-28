@@ -66,6 +66,12 @@ test("filters rounds, scrubs to a source, and connects an annotation to the char
     await expect(page.getByRole("link", { name: "Open source round", exact: true })).toBeVisible();
   }
   await chart.press("Home");
+  if (isMobile && await page.evaluate(() => !matchMedia("(any-hover: hover)").matches)) {
+    const svg = chart.locator("svg");
+    const plot = (await svg.boundingBox())!;
+    await svg.dispatchEvent("pointermove", { pointerType: "mouse", clientX: plot.x + plot.width * .5, clientY: plot.y + 48 });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
   await expect(chart).toHaveAttribute("aria-valuenow", "0");
   await expect(page.getByRole("link", { name: "Open source round", exact: true })).toHaveAttribute("href", "#history?round=fixture-0&view=trends");
   if (isMobile) {
