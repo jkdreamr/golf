@@ -120,7 +120,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
           const mode = event.target.value === "table" ? "table" : "hole";
           setEntryMode(mode);
           if (mode === "table") setTournamentMode(false);
-        }}><option value="hole">Live round · hole by hole</option><option value="table">Past round · spreadsheet</option></select></label>
+        }}><option value="hole">Live round (hole by hole)</option><option value="table">Past round (spreadsheet)</option></select></label>
         {entryMode === "table" && <label className="field"><span>Date Played</span><input type="date" required value={playedOn} onChange={(event) => setPlayedOn(event.target.value)} /></label>}
         {courses && courses.length > 0 && (
           <label className="field">
@@ -345,7 +345,6 @@ export function LivingScorecard({
     <section className="scorecard" aria-labelledby={compact ? undefined : titleId} aria-label={compact ? "Interactive Scorecard" : undefined}>
       <div className="section-heading section-heading--tight">
         <div>
-          <p className="eyebrow">Living scorecard</p>
           <h2 id={titleId}>{round.courseName || "Untitled course"}</h2>
         </div>
         <div className="scorecard-tabs" role="group" aria-label="Scorecard Statistic">
@@ -556,9 +555,10 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
   const playedHoles = round.holes.filter((item) => item.played).length;
   const scoreToPar = getScoreToPar(round);
   const scoring = summarizePerformance([round]).scoring;
+  const scorecard = <LivingScorecard round={round} selectedHole={selectedHole} onSelectHole={setSelectedHole} onMetricChange={setMetric} metric={metric} />;
 
   return (
-    <div className={`round-recorder ${isTournament ? "round-recorder--tournament" : ""}`}>
+    <div className={`round-recorder ${isTournament ? "round-recorder--tournament" : ""}${round.status === "complete" ? " round-recorder--review" : ""}`}>
       <div className="round-recorder__top">
         <div className="round-recorder__back-row">
           {onBack && <button type="button" className="text-button" onClick={onBack}>Back to Game</button>}
@@ -566,8 +566,8 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
         </div>
         <div className="round-recorder__heading">
           <div>
-            <p className="eyebrow">{isTournament ? "Tournament mode · recording only" : `${round.teeName || "Manual tee"} · ${startedLabel}`}</p>
             <h1>{round.courseName}</h1>
+            <p className="quiet-copy">{isTournament ? "Tournament mode" : [round.teeName, startedLabel].filter(Boolean).join(", ")}</p>
             {isTournament && <p className="round-recorder__mode-note">No analysis is shown while recording. Pin does not determine event approval.</p>}
           </div>
           {!isTournament && (
@@ -579,6 +579,7 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
         </div>
       </div>
 
+      {round.status === "complete" && scorecard}
       {!isTournament && <div className="segmented-control" aria-label="Round entry mode">
         <button className={`segment ${entryMode === "hole" ? "is-selected" : ""}`} aria-pressed={entryMode === "hole"} onClick={() => setEntryMode("hole")}>Hole by Hole</button>
         <button className={`segment ${entryMode === "table" ? "is-selected" : ""}`} aria-pressed={entryMode === "table"} onClick={() => setEntryMode("table")}>Spreadsheet</button>
@@ -589,8 +590,8 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
             <tbody>{round.holes.map((item, index) => <tr key={item.number}>
               <th scope="row">{item.number}</th><td>{item.par ?? "—"}</td>
               {(["score", "putts"] as const).map((field) => <td key={field}><input aria-label={`Hole ${item.number} ${field}`} aria-invalid={field === "putts" && tooManyPutts(item) ? true : undefined} aria-describedby={field === "putts" && tooManyPutts(item) ? `putts-warning-${item.number}` : undefined} type="number" inputMode="numeric" min={field === "score" ? 1 : 0} max={99} value={item[field] ?? ""} onChange={(event) => { const raw = event.target.value; if (!raw || event.target.validity.valid) record({ [field]: raw ? Number(raw) : null }, index); }} />{field === "putts" && tooManyPutts(item) && <small id={`putts-warning-${item.number}`} className="form-error">Putts exceed strokes.</small>}</td>)}
-              <td><select aria-label={`Hole ${item.number} GIR`} value={item.greenInRegulation === null ? "" : String(item.greenInRegulation)} onChange={(event) => record({ greenInRegulation: event.target.value === "" ? null : event.target.value === "true", approachMiss: null }, index)}><option value="">—</option><option value="true">Yes</option><option value="false">No</option></select></td>
-              <td><select aria-label={`Hole ${item.number} fairway`} disabled={item.par !== 4 && item.par !== 5} value={item.fairway ?? ""} onChange={(event) => record({ fairway: (event.target.value || null) as FairwayResult }, index)}><option value="">—</option><option value="hit">Hit</option><option value="other">Miss</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option></select></td>
+              <td><select aria-label={`Hole ${item.number} GIR`} value={item.greenInRegulation === null ? "" : String(item.greenInRegulation)} onChange={(event) => record({ greenInRegulation: event.target.value === "" ? null : event.target.value === "true", approachMiss: null }, index)}><option value="">Not entered</option><option value="true">Yes</option><option value="false">No</option></select></td>
+              <td><select aria-label={`Hole ${item.number} fairway`} disabled={item.par !== 4 && item.par !== 5} value={item.fairway ?? ""} onChange={(event) => record({ fairway: (event.target.value || null) as FairwayResult }, index)}><option value="">Not entered</option><option value="hit">Hit</option><option value="other">Miss</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option></select></td>
               <td><input aria-label={`Hole ${item.number} penalties`} type="number" inputMode="numeric" min={0} max={99} value={item.penalties ?? ""} onChange={(event) => { const raw = event.target.value; if (!raw || event.target.validity.valid) record({ penalties: raw ? Number(raw) : null }, index); }} /></td>
             </tr>)}</tbody>
           </table>
@@ -598,17 +599,17 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
         <button type="button" className="button button--quiet" onClick={undo} disabled={!undoState}>Undo Last Change</button>
       </section> : <section className="hole-entry" aria-labelledby="hole-entry-title">
         <div className="hole-entry__nav">
-          <button type="button" className="icon-button hole-nav-button" aria-label="Previous Hole" disabled={selectedHole === 0} onClick={() => setSelectedHole((current) => Math.max(0, current - 1))}>‹</button>
+          <button type="button" className="icon-button hole-nav-button" aria-label="Previous Hole" disabled={selectedHole === 0} onClick={() => setSelectedHole((current) => Math.max(0, current - 1))}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m12 5-5 5 5 5" /></svg></button>
           <div className="hole-entry__number">
             <span>Hole {hole.number}</span>
-            <strong id="hole-entry-title">{hole.par === null ? "Par —" : `Par ${hole.par}`}</strong>
+            <strong id="hole-entry-title">{hole.par === null ? "Par not set" : `Par ${hole.par}`}</strong>
             {hole.yardage !== null && <small>{hole.yardage} yd</small>}
           </div>
-          <button type="button" className="icon-button hole-nav-button" aria-label="Next Hole" disabled={selectedHole === round.holes.length - 1} onClick={() => setSelectedHole((current) => Math.min(round.holes.length - 1, current + 1))}>›</button>
+          <button type="button" className="icon-button hole-nav-button" aria-label="Next Hole" disabled={selectedHole === round.holes.length - 1} onClick={() => setSelectedHole((current) => Math.min(round.holes.length - 1, current + 1))}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m8 5 5 5-5 5" /></svg></button>
         </div>
         <div className="hole-entry__progress" aria-label={`${playedHoles} of ${round.holeCount} holes recorded`}>
           {round.holes.map((item, index) => (
-            <button key={item.number} type="button" className={`${item.played ? "is-played" : ""} ${index === selectedHole ? "is-current" : ""}`} aria-label={`Go to hole ${item.number}${item.played ? ", recorded" : ", not entered"}`} onClick={() => setSelectedHole(index)} />
+            <button key={item.number} type="button" className={`${item.played ? "is-played" : ""} ${index === selectedHole ? "is-current" : ""}`} data-score={isTournament ? undefined : scoreRelation(item.score, item.par)} aria-current={index === selectedHole ? "step" : undefined} aria-label={`Go to hole ${item.number}${item.played ? ", recorded" : ", not entered"}`} onClick={() => setSelectedHole(index)} />
           ))}
         </div>
 
@@ -620,11 +621,18 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
               <input type="number" min="1" max="20" inputMode="numeric" aria-label="Strokes on this Hole" value={hole.score ?? ""} onChange={(event) => record({ score: event.target.value === "" ? null : Number(event.target.value) })} />
               <button type="button" className="stepper-button" aria-label="Increase strokes" disabled={hole.score === null || hole.score >= 20} onClick={() => record({ score: hole.score === null ? null : Math.min(20, hole.score + 1) })}>+</button>
             </div>
-            {par !== null && <button type="button" className="quick-set" onClick={() => record({ score: par })}>Set Par</button>}
+            {par !== null && <div className="stroke-shortcuts" role="group" aria-label="Set strokes relative to par">
+              {([[-2, "Eagle"], [-1, "Birdie"], [0, "Par"], [1, "Bogey"], [2, "Double"]] as const).map(([offset, label]) =>
+                <button key={label} type="button" className="segment" aria-pressed={hole.score === par + offset} onClick={() => record({ score: par + offset })}><strong>{par + offset}</strong><span>{label}</span></button>)}
+            </div>}
           </div>
           <div className="hole-entry__secondary">
-            <NumberEntry label="Putts" value={hole.putts} min={0} max={8} error={tooManyPutts(hole) ? "Putts exceed strokes." : undefined} onChange={(value) => record({ putts: value })} />
-            {!isTournament && <NumberEntry label="Penalties" value={hole.penalties} min={0} max={9} onChange={(value) => record({ penalties: value })} />}
+            <div className="putt-entry">
+              <NumberEntry label="Putts" value={hole.putts} min={0} max={8} error={tooManyPutts(hole) ? "Putts exceed strokes." : undefined} onChange={(value) => record({ putts: value })} />
+              <div className="putt-shortcuts" role="group" aria-label="Set putt count">
+                {[0, 1, 2, 3].map((count) => <button key={count} type="button" className="segment" aria-label={`Set ${count} putts`} aria-pressed={hole.putts === count} onClick={() => record({ putts: count })}>{count}</button>)}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -637,7 +645,7 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
                   <div className="segmented-control" role="group" aria-label="Fairway result">
                     <button type="button" aria-pressed={hole.fairway === "hit"} className={hole.fairway === "hit" ? "segment is-selected" : "segment"} onClick={() => record({ fairway: "hit" })}>Hit</button>
                     <button type="button" aria-pressed={hole.fairway !== null && hole.fairway !== "hit"} className={hole.fairway !== null && hole.fairway !== "hit" ? "segment is-selected" : "segment"} onClick={() => record({ fairway: "other" })}>Missed</button>
-                    <button type="button" aria-pressed={hole.fairway === null} className={hole.fairway === null ? "segment segment--quiet is-selected" : "segment segment--quiet"} onClick={() => record({ fairway: null })}>—</button>
+                    <button type="button" aria-pressed={hole.fairway === null} className={hole.fairway === null ? "segment segment--quiet is-selected" : "segment segment--quiet"} onClick={() => record({ fairway: null })}>Unset</button>
                   </div>
                   {hole.fairway !== null && hole.fairway !== "hit" && (
                     <select aria-label="Fairway miss direction" value={hole.fairway === "other" ? "other" : hole.fairway} onChange={(event) => record({ fairway: event.target.value as FairwayResult })}>
@@ -651,7 +659,7 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
                 <div className="segmented-control" role="group" aria-label="Green in Regulation">
                   <button type="button" aria-pressed={hole.greenInRegulation === true} className={hole.greenInRegulation === true ? "segment is-selected" : "segment"} onClick={() => record({ greenInRegulation: true })}>Yes</button>
                   <button type="button" aria-pressed={hole.greenInRegulation === false} className={hole.greenInRegulation === false ? "segment is-selected" : "segment"} onClick={() => record({ greenInRegulation: false })}>No</button>
-                  <button type="button" aria-pressed={hole.greenInRegulation === null} className={hole.greenInRegulation === null ? "segment segment--quiet is-selected" : "segment segment--quiet"} onClick={() => record({ greenInRegulation: null, approachMiss: null })}>—</button>
+                  <button type="button" aria-pressed={hole.greenInRegulation === null} className={hole.greenInRegulation === null ? "segment segment--quiet is-selected" : "segment segment--quiet"} onClick={() => record({ greenInRegulation: null, approachMiss: null })}>Unset</button>
                 </div>
               </div>
               {hole.greenInRegulation === false && (
@@ -673,10 +681,14 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
                 </div>
               </details>
             )}
-            <label className="field hole-note-field">
-              <span>Hole note <small>optional</small></span>
-              <input type="text" maxLength={180} value={hole.note} onChange={(event) => record({ note: event.target.value })} />
-            </label>
+            <details className="hole-more">
+              <summary>Penalties and Note</summary>
+              <NumberEntry label="Penalties" value={hole.penalties} min={0} max={9} onChange={(value) => record({ penalties: value })} />
+              <label className="field hole-note-field">
+                <span>Hole Note</span>
+                <input type="text" maxLength={180} value={hole.note} onChange={(event) => record({ note: event.target.value })} />
+              </label>
+            </details>
           </>
         )}
 
@@ -686,13 +698,12 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
         </div>
       </section>}
 
-      <LivingScorecard round={round} selectedHole={selectedHole} onSelectHole={setSelectedHole} onMetricChange={setMetric} metric={metric} />
+      {round.status !== "complete" && scorecard}
 
       <section className="round-review">
         <div className="round-review__meta">
           <div>
-            <p className="eyebrow">Round details</p>
-            <h2>{round.status === "in-progress" ? "Keep your place" : "Edit this round"}</h2>
+            <h2>Round Details</h2>
           </div>
           <label className="field round-review__classification">
             <span>Classification</span>
@@ -701,14 +712,13 @@ export function RoundRecorder({ initialRound, onDone, onBack, initialMode = "hol
             </select>
           </label>
         </div>
-        <p className="round-review__saved">{playedHoles} of {round.holeCount} holes recorded · {round.teeName || "No tee selected"}</p>
+        <p className="round-review__saved">{playedHoles} of {round.holeCount} holes recorded</p>
         {round.status === "in-progress" ? (
           <div className="round-review__actions">
             <button type="button" className="button button--primary" onClick={() => void finish()} disabled={playedHoles === 0}>Finish Round</button>
-            <span>Unplayed holes stay blank. You can stop at any time.</span>
           </div>
         ) : (
-          <p className="round-review__saved">Finished {round.completedAt ? formatDate(round.completedAt) : ""} · edits save automatically.</p>
+          <p className="round-review__saved">Finished {round.completedAt ? formatDate(round.completedAt) : ""}</p>
         )}
         <label className="field round-notes">
           <span>Round Notes</span>

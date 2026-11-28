@@ -56,9 +56,8 @@ function Landing({ onPrint, onInstall }: { onPrint: () => void; onInstall: () =>
   return <main id="main" className="landing" tabIndex={-1}>
     <section className="hero">
       <div className="hero-copy">
-        <p className="eyebrow hero-kicker">A Personal Golf Journal</p>
-        <h1>Know your game.</h1>
-        <p className="hero-description">Record your rounds. Practice with intent. See what the score alone won't tell you.</p>
+        <h1>Your golf journal.</h1>
+        <p className="hero-description">Record scores and stats offline. Review rounds and log practice in the same place.</p>
         <div className="button-row hero-actions"><a className="button button--primary" href="#game">Start Tracking</a><a className="button button--secondary" href="#demo">Try the Demo</a></div>
         <p className="hero-footnote">No account. Your game stays on this device.</p>
       </div>
@@ -70,15 +69,15 @@ function Landing({ onPrint, onInstall }: { onPrint: () => void; onInstall: () =>
       </div>
     </section>
     <section className="landing-story" aria-label="Review Your Game">
-      <div><h2>See how your game changes.</h2><p>Move across the chart to revisit any round and see it against your moving average.</p></div>
+      <div><h2>Round Trends</h2><p>Scrub the chart to see each round against the moving average.</p></div>
       <div className="story-instrument"><header><strong>Strokes per Hole</strong><span>Sample Rounds</span></header><SampleChart rounds={DEMO_ROUNDS} /></div>
     </section>
     <section className="landing-story" aria-label="Practice">
-      <div><h2>Make practice count.</h2><p>Log each rep, keep what you learn, and pick up where you left off.</p></div>
+      <div><h2>Practice Routines</h2><p>Try recording a rep in the putting ladder.</p></div>
       <SamplePractice />
     </section>
-    <section className="landing-tools"><div><h2>Paper or pocket.</h2><p>Take a printable sheet to the course or install Pin for offline recording.</p></div><div className="button-row"><button className="button button--secondary" onClick={onPrint}>Make a Stat Sheet</button><button className="button button--primary" onClick={onInstall}>Install Pin</button></div></section>
-    <footer className="landing-footer"><span><PinMark size={21} /> Pin</span><small>Private by design. Made for your next round.</small></footer>
+    <section className="landing-tools"><h2>Take Pin to the Course</h2><div className="button-row"><button className="button button--secondary" onClick={onPrint}>Make a Stat Sheet</button><button className="button button--primary" onClick={onInstall}>Install Pin</button></div></section>
+    <footer className="landing-footer"><span><PinMark size={21} /> Pin</span></footer>
   </main>;
 }
 
@@ -156,7 +155,11 @@ function App() {
         {page === "game" && <>
           {(active.length > 0 || newest) && <div className="page-content game-rounds">
             {active.map((item) => <button className="resume-practice__row" key={item.id} onClick={() => openRound(item)}><span><strong>{item.courseName}</strong><small>{item.holes.filter((hole) => hole.played).length} of {item.holeCount} holes entered</small></span><span>Resume Round</span></button>)}
-            {newest && <button className="resume-practice__row" onClick={() => openRound(newest)}><span><strong>{newest.courseName}</strong><small>Last completed round · {formatDate(newest.startedAt)}{scoreToPar !== null ? ` · ${scoreToPar === 0 ? "E" : scoreToPar > 0 ? `+${scoreToPar}` : scoreToPar} on holes with par and score` : ""}</small></span><span>Review Scorecard</span></button>}
+            {newest && <button className="resume-practice__row last-round" onClick={() => openRound(newest)}>
+              <span><strong>{newest.courseName}</strong><small>Last round, {formatDate(newest.startedAt)}</small></span>
+              {scoreToPar !== null && <strong className="last-round__score" aria-label={`${scoreToPar} to par on holes with par and score`}>{scoreToPar === 0 ? "E" : scoreToPar > 0 ? `+${scoreToPar}` : scoreToPar}</strong>}
+              <span>Review Scorecard</span>
+            </button>}
           </div>}
           <PerformanceExplorer rounds={complete} practiceSessions={practiceSessions} onStartRound={onStartRound} />
         </>}
@@ -164,7 +167,7 @@ function App() {
         {page === "practice" && <PracticePage />}
         {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} />}
         {page === "demo" && <><div className="page-content demo-workspace">
-          <div className="page-heading"><p className="eyebrow">Pin demo</p><h1>Play with the scorecard.</h1><p>Tap a hole or switch stats. These rounds are samples, separate from your journal.</p><a href="#game" className="button button--secondary">Start with Your Own Data</a></div>
+          <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#game" className="button button--secondary">Start with Your Own Data</a></div>
           <DemoScorecard />
         </div><PerformanceExplorer rounds={DEMO_ROUNDS} practiceSessions={DEMO_PRACTICE} isDemo onStartRound={onStartRound} /></>}
       </>}

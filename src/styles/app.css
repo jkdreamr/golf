@@ -1,3 +1,6 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand
+ * nav: desktop sidebar and mobile tabs · signature: live scorecard · states: empty, recording, completed
+ * axes: compact controls and dominant data · v2.0.0 */
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { letter-spacing: -.045em; }
 a { color: inherit; }
@@ -6,8 +9,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .button, .icon-button, .text-button { border: 0; background: none; text-decoration: none; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; min-height: 44px; padding: .65rem 1rem; border-radius: var(--radius-sm); font-size: .875rem; font-weight: 630; transition: background 140ms ease, transform 120ms ease; }
 .button:active:not(:disabled), .icon-button:active { transform: scale(.97); }
-.button--primary { background: #233fdf; color: #fff; transition-property: transform; }
-.button--primary:hover:not(:disabled) { background: #1d35c5; }
+.button--primary { background: var(--action-background); color: var(--action-ink); transition-property: transform; }
+.button--primary:hover:not(:disabled) { background: var(--action-hover); }
 .button--secondary { border: 1px solid var(--line-strong); background: var(--surface); }
 .button--quiet { background: var(--surface-muted); }
 .button--quiet:hover:not(:disabled), .button--secondary:hover:not(:disabled) { background: var(--accent-soft); }
@@ -143,7 +146,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .form-error, .notice--warning { color: var(--negative); }
 .notice { padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
 .dialog { width: min(620px, calc(100% - 28px)); max-height: min(88dvh, 850px); padding: clamp(15px, 3vw, 25px); border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sheet); }
-.dialog::backdrop { background: rgb(9 10 15 / 58%); }
+.dialog::backdrop { background: var(--scrim); }
 .dialog__header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .dialog__header .icon-button { font-size: 1.3rem; }
 .dialog__actions { justify-content: end; }
@@ -208,7 +211,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .hole-entry__main, .hole-entry__secondary { display: flex; flex-wrap: wrap; align-items: start; gap: 16px; }
 .number-entry { gap: 5px; }
 .number-entry input { width: 4rem; min-height: 44px; text-align: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 7px; }
-.quick-set { min-height: 36px; border: 0; color: var(--accent); background: none; }
 .round-notes, .custom-stats { margin-top: 15px; }
 .site-shell__content { min-width: 0; }
 .record-action { font-weight: 680; }
@@ -250,4 +252,58 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 400px) {
   .site-nav[aria-label="Explore Pin"] { gap: 8px; }
   .site-nav[aria-label="Explore Pin"] .text-button { display: none; }
+}
+
+.round-recorder { max-width: 68rem; margin-inline: auto; }
+.round-recorder--review .round-recorder__summary strong { font-size: clamp(2rem, 5vw, 4rem); line-height: 1; }
+.round-recorder--review > .scorecard { margin-bottom: 20px; }
+.round-recorder .hole-entry, .round-recorder .round-review { background: transparent; border-width: 1px 0 0; border-radius: 0; padding-inline: 0; }
+.hole-entry__nav, .hole-entry__progress { max-width: 40rem; margin-inline: auto; }
+.hole-entry__progress button { min-height: 44px; }
+.hole-entry__progress button.is-played:is([data-score="birdie"], [data-score="eagle"]) { background-image: linear-gradient(var(--positive), var(--positive)); }
+.hole-entry__progress button.is-played:is([data-score="bogey"], [data-score="double"]) { background-image: linear-gradient(var(--negative), var(--negative)); }
+.hole-entry__main { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: center; gap: 24px; }
+.score-input { display: grid; gap: 8px; }
+.number-entry--score { display: grid; grid-template-columns: minmax(56px, 1fr) minmax(56px, 1.2fr) minmax(56px, 1fr); width: 100%; }
+.number-entry--score :is(input, button) { width: 100%; min-height: 68px; }
+.number-entry--score input { font-size: 2.75rem; font-weight: 680; background: transparent; border-color: transparent; }
+.stroke-shortcuts, .putt-shortcuts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.stroke-shortcuts .segment { display: grid; gap: 2px; justify-items: center; min-height: 52px; padding-inline: 0; font-size: .75rem; }
+.stroke-shortcuts strong { font-size: 1.125rem; }
+.putt-entry { width: 100%; }
+.putt-shortcuts { margin-top: 8px; max-width: 16rem; }
+.segment[aria-pressed="true"] { color: var(--accent-strong); background: var(--accent-soft); }
+.hole-more { margin-top: 12px; padding-block: 8px; }
+.hole-more summary { cursor: pointer; padding-block: 8px; }
+.last-round__score { font-size: 1.625rem; font-variant-numeric: tabular-nums; }
+.explorer, .game-rounds, .data-page, .practice-runner { max-width: 68rem; margin-inline: auto; }
+.game-rounds { padding-bottom: 0; }
+.explorer .explorer-panel, .practice-runner :is(.practice-instrument, .practice-runner__log) { border-width: 1px 0 0; border-radius: 0; padding-inline: 0; background: transparent; }
+.explorer .trend-panel { border: 0; margin-top: 0; padding-top: 0; }
+.trend-panel .chart__reading { display: grid; gap: 4px; }
+.trend-panel .chart__reading strong { font-size: clamp(3.5rem, 9vw, 6rem); font-weight: 630; letter-spacing: -.06em; line-height: 1; }
+.trend-panel .performance-chart { max-height: 22rem; }
+.trend-panel .chart-wrap--single .performance-chart { max-height: 7rem; }
+.trend-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; margin-top: 8px; }
+.trend-controls .chart-metrics { margin-top: 0; }
+.trend-controls .range-select button, .hole-entry .segment { min-height: 44px; }
+.trend-panel .comparison-note, .period-label { font-size: .875rem; color: var(--ink-secondary); }
+.practice-runner__grid { grid-template-columns: 1fr; }
+.practice-runner .practice-focus > strong { font-size: clamp(3.75rem, 9vw, 6rem); font-weight: 630; line-height: 1; letter-spacing: -.06em; }
+.practice-runner .attempt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.practice-runner .attempt-button { min-height: 72px; }
+.journal-month { margin-bottom: 28px; }
+.journal-month > h2 { font-size: .875rem; letter-spacing: 0; color: var(--ink-secondary); padding-block: 8px; border-bottom: 1px solid var(--line); }
+.journal-row__body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.journal-row__body p { margin-top: 4px; }
+.journal-score { min-width: 2ch; font-size: 1.75rem; text-align: center; }
+.data-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.data-tools .explorer-panel { margin-block: 0; }
+.data-tools > :first-child { grid-row: span 2; }
+.data-page > .explorer-panel { margin-top: 24px; }
+@media (max-width: 720px) {
+  .hole-entry__main { grid-template-columns: 1fr; gap: 16px; }
+  .data-tools { grid-template-columns: 1fr; }
+  .data-tools > :first-child { grid-row: auto; }
+  .dialog { width: min(100%, 620px); margin-inline: auto; margin-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }

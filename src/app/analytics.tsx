@@ -111,10 +111,10 @@ function Graph({
   }
 
   return (
-    <div className="chart-wrap">
+    <div className={points.length === 1 ? "chart-wrap chart-wrap--single" : "chart-wrap"}>
       <div className="chart__reading" aria-live="polite">
         <strong>{displayMetric(active?.value ?? null, unit)}</strong>
-        <span>{active ? `Single Round: ${pointDate(active)} · ${active.round.courseName}` : "Select a round"}</span>
+        <span>{active ? `Single Round: ${pointDate(active)}, ${active.round.courseName}` : "Select a round"}</span>
       </div>
       <div className="chart-control" tabIndex={0} role="slider" aria-label="Select Round on Chart"
         aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={activeIndex}
@@ -139,7 +139,6 @@ function Graph({
         onPointerMove={(event) => { if (event.pointerType === "mouse" || event.buttons > 0 || event.pointerType === "touch") scrub(event); }}
         onPointerUp={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
       >
-        <line x1={padding.left} x2={width - padding.right} y1={padding.top + plotHeight / 2} y2={padding.top + plotHeight / 2} className="chart-gridline" />
         {target !== null && <line x1={padding.left} x2={width - padding.right} y1={y(target)} y2={y(target)} className="chart-target" />}
         <path d={averagePath} className="chart-average" />
         <path d={path} className="chart-line" />
@@ -241,8 +240,8 @@ export function PerformanceExplorer({
   if (rounds.length === 0) {
     return (
       <div className="page-content">
-        <div className="page-heading"><p className="eyebrow">Performance explorer</p><h1>Find the shape of your game.</h1><p>Every number comes from a round you recorded. No guesses, no borrowed benchmarks.</p></div>
-        <EmptyState title="Your first chart starts with a round." action={<button className="button button--primary" onClick={onStartRound}>Record a Round</button>}>Pin will show trends once you have real entries. Missing stats will stay missing—not be counted as misses.</EmptyState>
+        <div className="page-heading"><h1>Game</h1></div>
+        <EmptyState title="No rounds yet" action={<button className="button button--primary" onClick={onStartRound}>Record a Round</button>} />
       </div>
     );
   }
@@ -250,39 +249,34 @@ export function PerformanceExplorer({
   return (
     <div className={`page-content explorer ${isDemo ? "is-demo" : ""}`}>
       <div className="page-heading page-heading--row">
-        <div><p className="eyebrow">Performance Explorer</p><h1>See the work, not a guess.</h1><p>Weighted from entered outcomes. Missing holes remain visible.</p></div>
+        <h1>{isDemo ? "Game Trends" : "Game"}</h1>
         {isDemo && <span className="demo-badge">Sample Data</span>}
       </div>
-      <p className="eyebrow period-label">{range === "all" ? "All Rounds" : range === "6m" ? "Last 6 Months" : "Last 12 Months"}</p>
-      <section className="performance-summary" aria-label="Summary statistics">
-        <MetricSummary onClick={() => changeMetric("scoring")} active={metric === "scoring"} label="Scoring" value={formatNumber(summary.scoring.average, 2)} detail={`${summary.scoring.recorded} holes recorded`} />
-        <MetricSummary onClick={() => changeMetric("fir")} active={metric === "fir"} label="Fairways" value={formatPercent(summary.fairways.percentage)} detail={`${summary.fairways.recorded} / ${summary.fairways.eligible} opportunities recorded`} />
-        <MetricSummary onClick={() => changeMetric("gir")} active={metric === "gir"} label="GIR" value={formatPercent(summary.greens.percentage)} detail={`${summary.greens.recorded} / ${summary.greens.eligible} holes recorded`} />
-        <MetricSummary onClick={() => changeMetric("scrambling")} active={metric === "scrambling"} label="Scrambling" value={formatPercent(summary.scrambling.percentage)} detail={`${summary.scrambling.recorded} / ${summary.scrambling.eligible} missed greens recorded`} />
-      </section>
 
-      <section className="explorer-panel" aria-labelledby="explorer-chart-title">
+      <section className="explorer-panel trend-panel" aria-labelledby="explorer-chart-title">
         <div className="explorer-panel__header">
-          <div><p className="eyebrow">Round history</p><h2 id="explorer-chart-title">{options.find((option) => option.id === metric)?.label}</h2></div>
+          <h2 id="explorer-chart-title">{options.find((option) => option.id === metric)?.label}</h2>
+        </div>
+        {chartPoints.length > 0 ? (
+          <Graph points={chartPoints} unit={unit} target={goal} activeIndex={safeIndex} onActiveIndexChange={setActiveIndex} />
+        ) : (
+          <p className="chart-empty">No recorded outcomes for this metric in this range.</p>
+        )}
+        <div className="trend-controls">
           <div className="range-select" aria-label="Chart time range">
             {([{ id: "6m", label: "6M" }, { id: "1y", label: "1Y" }, { id: "all", label: "All" }] as const).map((item) => (
               <button key={item.id} type="button" className={range === item.id ? "is-active" : ""} aria-pressed={range === item.id} onClick={() => setRange(item.id)}>{item.label}</button>
             ))}
           </div>
-        </div>
         <details className="chart-metrics">
           <summary>More Metrics</summary>
           <div className="range-select" role="group" aria-label="More Chart Metrics">
             {additionalMetrics.map((option) => <button key={option.id} type="button" aria-pressed={metric === option.id} className={metric === option.id ? "is-active" : ""} onClick={() => changeMetric(option.id)}>{option.label}</button>)}
           </div>
         </details>
-        {chartPoints.length > 0 ? (
-          <Graph points={chartPoints} unit={unit} target={goal} activeIndex={safeIndex} onActiveIndexChange={setActiveIndex} />
-        ) : (
-          <p className="chart-empty">No recorded outcomes for this metric in this range.</p>
-        )}
+        </div>
         {recentAverage !== null && previousAverage !== null && (
-          <p className="comparison-note">Recent {recent.length} rounds: <strong>{displayMetric(recentAverage, unit)}</strong> · previous {previous.length}: <strong>{displayMetric(previousAverage, unit)}</strong>. A comparison, not a prediction.</p>
+          <p className="comparison-note">Latest {recent.length}: <strong>{displayMetric(recentAverage, unit)}</strong>. Previous {previous.length}: <strong>{displayMetric(previousAverage, unit)}</strong>.</p>
         )}
         {!isDemo && <div className="goal-row">
           <label className="field" htmlFor="goal-input"><span>Your Target <small>{unit === "percent" ? "%" : "per recorded hole"}</small></span><input id="goal-input" type="number" min={unit === "percent" ? 0 : undefined} max={unit === "percent" ? 100 : undefined} step={unit === "percent" ? 1 : "any"} value={goalInput || (goal === null ? "" : unit === "percent" ? String(Math.round(goal * 100)) : String(goal))} onChange={(event) => setGoalInput(event.target.value)} /></label>
@@ -291,9 +285,17 @@ export function PerformanceExplorer({
         </div>}
       </section>
 
+      <p className="period-label">{range === "all" ? "All Rounds" : range === "6m" ? "Last 6 Months" : "Last 12 Months"}</p>
+      <section className="performance-summary" aria-label="Summary statistics">
+        <MetricSummary onClick={() => changeMetric("scoring")} active={metric === "scoring"} label="Scoring" value={formatNumber(summary.scoring.average, 2)} detail={`${summary.scoring.recorded} holes recorded`} />
+        <MetricSummary onClick={() => changeMetric("fir")} active={metric === "fir"} label="Fairways" value={formatPercent(summary.fairways.percentage)} detail={`${summary.fairways.recorded} / ${summary.fairways.eligible} opportunities recorded`} />
+        <MetricSummary onClick={() => changeMetric("gir")} active={metric === "gir"} label="GIR" value={formatPercent(summary.greens.percentage)} detail={`${summary.greens.recorded} / ${summary.greens.eligible} holes recorded`} />
+        <MetricSummary onClick={() => changeMetric("scrambling")} active={metric === "scrambling"} label="Scrambling" value={formatPercent(summary.scrambling.percentage)} detail={`${summary.scrambling.recorded} / ${summary.scrambling.eligible} missed greens recorded`} />
+      </section>
+
       <div className="analysis-grid">
         <section className="explorer-panel">
-          <div className="explorer-panel__header"><div><p className="eyebrow">Same course</p><h2>Compare like with like.</h2></div></div>
+          <div className="explorer-panel__header"><h2>Course Comparisons</h2></div>
           {courseRows.length ? (
             <div className="course-comparison">
               {courseRows.map((row) => <div className="course-comparison__row" key={row.key}>
@@ -303,7 +305,7 @@ export function PerformanceExplorer({
           ) : <p className="quiet-copy">No same-course comparisons yet.</p>}
         </section>
         <section className="explorer-panel">
-          <div className="explorer-panel__header"><div><p className="eyebrow">Approach misses</p><h2>Where the miss lands.</h2></div></div>
+          <div className="explorer-panel__header"><h2>Approach Misses</h2></div>
           {missCounts.reduce((sum, item) => sum + item.count, 0) > 0 ? (
             <div className="miss-map" aria-label="Approach misses recorded by direction">
               <div className="miss-map__diagram">
@@ -312,14 +314,13 @@ export function PerformanceExplorer({
                   <span className={`miss-map__${direction}`} key={direction}><strong>{count}</strong> <small>{direction}</small></span>)}
               </div>
               <p className="field-note">Other: {missCounts.find((item) => item.direction === "other")?.count}</p>
-              <p className="field-note">Counts are entered approach misses only.</p>
             </div>
           ) : <p className="quiet-copy">Record a miss direction to see it here.</p>}
         </section>
       </div>
 
       <section className="explorer-panel distance-panel">
-        <div className="explorer-panel__header"><div><p className="eyebrow">Club distances</p><h2>Measured by you.</h2></div></div>
+        <div className="explorer-panel__header"><h2>Club Distances</h2></div>
         {practiceDistances.length ? (
           <div className="distance-list">{practiceDistances.slice(-10).reverse().map((distance, index) => <div key={`${distance.date}-${index}`}><span>{distance.target || "Distance"}</span><strong>{formatNumber(distance.value, 0)} yd</strong><small>{formatDate(distance.date)}</small></div>)}</div>
         ) : <p className="quiet-copy">Club gaps appear after you record distances in a Club gapping practice session. Pin never estimates carry.</p>}

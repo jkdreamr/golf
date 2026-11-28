@@ -33,7 +33,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   const response = await page.reload();
   expect(response?.fromServiceWorker()).toBe(true);
   await page.getByRole("link", { name: "Try the Demo" }).click();
-  await expect(page.getByRole("heading", { name: "See the work, not a guess." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Game Trends" })).toBeVisible();
   await page.getByRole("button", { name: /^Fairways / }).click();
   await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
   await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveAttribute("aria-valuenow", "4");
@@ -114,6 +114,8 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   for (let hole = 1; hole <= 9; hole += 1) {
     await score.fill(String(hole === 9 ? 5 : 4));
     if (hole === 1) {
+      await button(page, "Set 2 putts").click();
+      await expect(button(page, "Set 2 putts")).toHaveAttribute("aria-pressed", "true");
       await button(page, "Increase strokes").click();
       await expect(score).toHaveValue("5");
       await button(page, "Decrease strokes").click();
@@ -133,7 +135,7 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   await button(page, "Finish Round").click();
   await expect(button(page, /Juniper Live.*Review Scorecard/)).toBeVisible();
   await page.getByRole("link", { name: "Journal", exact: true }).click();
-  await expect(page.getByText("9 holes · casual")).toBeVisible();
+  await expect(page.getByText("round, 9 holes, casual")).toBeVisible();
   await button(page, "Open Round").click();
   await expect(page.getByRole("spinbutton", { name: "Strokes on this Hole" })).toHaveValue("4");
 });
@@ -164,7 +166,7 @@ test("adding a tee starts with a blank course card", async ({ page }) => {
   await par.clear();
   await yardage.clear();
   await button(page, "Start Round").click();
-  await expect(page.locator(".hole-entry__number")).toHaveText(/Hole 1\s*Par —/);
+  await expect(page.locator(".hole-entry__number")).toHaveText(/Hole 1\s*Par not set/);
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
   await button(page, "Finish Round").click();
   await button(page, "Record").click();
@@ -290,7 +292,7 @@ test("main screens have no WCAG A/AA axe violations or page overflow", async ({ 
   await startRound(page, "Accessibility Course");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
   await button(page, "Finish Round").click();
-  for (const [route, heading] of [["game", "See the work, not a guess."], ["journal", "Journal"], ["practice", "Practice with a purpose."], ["data", "Your data"], ["demo", "Play with the scorecard."], ["home", "Know your game."]]) {
+  for (const [route, heading] of [["game", "Game"], ["journal", "Journal"], ["practice", "Practice"], ["data", "Your data"], ["demo", "Demo Scorecard"], ["home", "Your golf journal."]]) {
     await page.goto("/#" + route);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

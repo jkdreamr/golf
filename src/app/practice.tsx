@@ -96,7 +96,7 @@ export function PracticePage() {
   return (
     <div className="page-content practice-page">
       <div className="page-heading page-heading--row">
-        <div><h1>Practice with a purpose.</h1><p>Reusable routines. Fast attempts. Your history, on this device.</p></div>
+        <h1>Practice</h1>
         <button className="button button--secondary" type="button" onClick={() => setEditing("new")}>Create Routine</button>
       </div>
       {unfinished.length > 0 && (
@@ -118,7 +118,7 @@ export function PracticePage() {
       <PersonalRecords sessions={completed} />
       {completed.length > 0 && (
         <section className="journal-list">
-          <div className="section-heading page-heading--row"><div><p className="eyebrow">Practice history</p><h2>Keep the thread.</h2></div><label className="field"><span>Routine</span><select value={historyId} onChange={(event) => setHistoryId(event.target.value)}><option value="">All routines</option>{routines.map((routine) => <option key={routine.id} value={routine.id}>{routine.name}</option>)}</select></label></div>
+          <div className="section-heading page-heading--row"><h2>Session History</h2><label className="field"><span>Routine</span><select value={historyId} onChange={(event) => setHistoryId(event.target.value)}><option value="">All routines</option>{routines.map((routine) => <option key={routine.id} value={routine.id}>{routine.name}</option>)}</select></label></div>
           {completed.filter((session) => !historyId || session.routineId === historyId).map((session) => <details className="practice-history" key={session.id}>
             <summary><strong>{session.routineName}</strong> · {formatDate(session.startedAt)} · {summarizeSession(session)}</summary>
             {session.notes && <p>{session.notes}</p>}
@@ -274,7 +274,7 @@ function PracticeRunner({
     }
     if (drill.kind === "club-gapping") {
       const clubs = String(drill.settings.clubs ?? "Driver,3W,5W,4i,5i,6i,7i,8i,9i,PW,GW,SW,LW").split(",");
-      return <div className="practice-focus practice-focus--measure"><p className="eyebrow">Club gapping · measured by you</p><div className="form-grid form-grid--two"><label className="field"><span>Club</span><select value={club} onChange={(event) => setClub(event.target.value)}>{clubs.map((item) => <option key={item}>{item}</option>)}</select></label><label className="field"><span>Carry · yd</span><input type="number" min="0" max="400" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label><label className="field"><span>Total · yd <small>optional</small></span><input type="number" min="0" max="450" inputMode="numeric" value={total} onChange={(event) => setTotal(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${club} · carry`, measurements: { club, carry: Number(carry), total: total ? Number(total) : null }, note: "" })}>Save Measurement</button></div>;
+      return <div className="practice-focus practice-focus--measure"><div className="form-grid form-grid--two"><label className="field"><span>Club</span><select value={club} onChange={(event) => setClub(event.target.value)}>{clubs.map((item) => <option key={item}>{item}</option>)}</select></label><label className="field"><span>Carry (yd)</span><input type="number" min="0" max="400" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label><label className="field"><span>Total (yd) <small>optional</small></span><input type="number" min="0" max="450" inputMode="numeric" value={total} onChange={(event) => setTotal(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${club} · carry`, measurements: { club, carry: Number(carry), total: total ? Number(total) : null }, note: "" })}>Save Measurement</button></div>;
     }
     return <div className="practice-focus"><p className="eyebrow">{drill.name}</p><label className="field"><span>Result Note</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label><div className="attempt-actions">{quickResult("Complete", true, null, "", `Attempt ${currentAttemptNumber}`)}{quickResult("Try again", false, null, "", `Attempt ${currentAttemptNumber}`)}</div></div>;
   }
@@ -282,18 +282,18 @@ function PracticeRunner({
   return (
     <div className="page-content practice-runner">
       <div className="practice-runner__top"><button type="button" className="text-button" onClick={onExit}>Back to Practice</button><span role="status">Saved on this device</span></div>
-      <div className="page-heading"><p className="eyebrow">{routine.category} · {formatDate(session.startedAt, { month: "short", day: "numeric" })}</p><h1>{routine.name}</h1><p>{routine.description}</p></div>
+      <div className="page-heading"><h1>{routine.name}</h1></div>
       <div className="practice-runner__grid">
         <section className="practice-instrument" aria-label={`${routine.name} controls`}>
           {renderDrill()}
           {saveError && <p className="form-error" role="alert">{saveError}</p>}
           <div className="practice-runner__controls">
             <button className="button button--quiet" type="button" disabled={attempts.length === 0} onClick={async () => onSessionChange(await undoPracticeAttempt(session.id))}>Undo Last</button>
-            <button className="button button--primary" type="button" onClick={onFinish}>Finish Session</button>
+            <button className="button button--secondary" type="button" onClick={onFinish}>Finish Session</button>
           </div>
         </section>
         <aside className="practice-runner__log">
-          {previous && <p className="quiet-copy">Last session · {formatDate(previous.startedAt)} · {summarizeSession(previous)}</p>}
+          {previous && <p className="quiet-copy">Last session: {summarizeSession(previous)}</p>}
           <div className="practice-runner__progress"><span>Attempts</span><strong>{attempts.length}</strong></div>
           {makeRate !== null && <div className="practice-runner__progress"><span>Make rate</span><strong>{formatNumber(makeRate * 100, 0)}%</strong></div>}
           <div className="attempt-log">

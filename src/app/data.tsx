@@ -65,11 +65,11 @@ export function DataPage({ rounds, onPrint }: { rounds: Round[]; onPrint: () => 
     catch (cause) { setError(cause instanceof Error ? cause.message : "Pin could not complete this action."); }
     finally { setBusy(false); }
   }
-  return <div className="page-content">
-    <div className="page-heading"><p className="eyebrow">Local by design</p><h1>Your data</h1><p>Records stay in this browser. Clearing site data, private browsing, or storage eviction can remove them. There is no automatic cross-device sync. Keep a JSON backup.</p></div>
+  return <div className="page-content data-page">
+    <div className="page-heading"><h1>Your data</h1><p>Records stay in this browser. Keep a JSON backup to move devices or recover after clearing site data.</p></div>
     {message && <p role="status" className="notice">{message}</p>}
     {error && <p role="alert" className="form-error">{error}</p>}
-    <TemplateManager />
+    <div className="data-tools">
     <section className="explorer-panel form-stack">
       <h2>Import Rounds</h2><p>Use one row per hole and the same date, course, and tee for each hole in a round. Extra columns are kept as custom stats.</p>
       <label className="field"><span>CSV or XLSX File</span><input disabled={busy} type="file" accept=".csv,.xlsx" onChange={(event) => {
@@ -109,5 +109,7 @@ export function DataPage({ rounds, onPrint }: { rounds: Round[]; onPrint: () => 
       }} /></label>
       {backup && <div className="button-row"><button className="button button--quiet" onClick={() => setBackup(null)}>Cancel</button><button className="button button--primary" disabled={busy} onClick={() => void run(async () => { await restoreBackup(backup); await seedDefaults(); setBackup(null); setMessage("Backup restored."); })}>Replace Local Data with Backup</button></div>}
     </section>
+    </div>
+    <TemplateManager />
   </div>;
 }
