@@ -44,6 +44,22 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
 
+test("keeps unfinished tournament results private outside the recorder", async ({ page }) => {
+  await page.goto("/#game");
+  await button(page, "Record a Round").click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Tournament Course");
+  await page.getByRole("combobox", { name: "Classification" }).selectOption("tournament");
+  await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
+  await button(page, "Start Round").click();
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("3");
+  await expect(page.getByText("Saved on this Device", { exact: true })).toBeAttached();
+  await button(page, "Back to Game").click();
+  await expect(page.getByText("In progress", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(page.getByText(/In progress/)).toBeVisible();
+  await expect(page.locator(".journal-score")).toHaveCount(0);
+});
+
 test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile }) => {
   await page.goto("/");
   await expect(button(page, /Hole 4, Score/)).toHaveClass(/scorecard__cell--eagle/);

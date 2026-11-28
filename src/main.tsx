@@ -15,6 +15,7 @@ import { DataPage, PrintableSheet } from "./app/data";
 import { Journal } from "./app/journal";
 import { PracticePage } from "./app/practice";
 import { LivingScorecard, RoundRecorder, RoundSetupDialog } from "./app/round";
+import { hidesUnfinishedTournamentStats } from "./app/round-privacy";
 import "./styles/global.css";
 import "./styles/app.css";
 
@@ -154,7 +155,7 @@ function App() {
       {round ? <RoundRecorder key={round.id} initialRound={round} initialMode={initialMode} onDone={() => setRound(null)} onBack={() => setRound(null)} /> : <>
         {page === "game" && <>
           {(active.length > 0 || newest) && <div className="page-content game-rounds">
-            {active.map((item) => <button className="resume-practice__row" key={item.id} onClick={() => openRound(item)}><span><strong>{item.courseName}</strong><small>{item.holes.filter((hole) => hole.played).length} of {item.holeCount} holes entered</small></span><span>Resume Round</span></button>)}
+            {active.map((item) => <button className="resume-practice__row" key={item.id} onClick={() => openRound(item)}><span><strong>{item.courseName}</strong><small>{hidesUnfinishedTournamentStats(item) ? "In progress" : `${item.holes.filter((hole) => hole.played).length} of ${item.holeCount} holes entered`}</small></span><span>Resume Round</span></button>)}
             {newest && <button className="resume-practice__row last-round" onClick={() => openRound(newest)}>
               <span><strong>{newest.courseName}</strong><small>Last round, {formatDate(newest.startedAt)}</small></span>
               {scoreToPar !== null && <strong className="last-round__score" aria-label={`${scoreToPar} to par on holes with par and score`}>{scoreToPar === 0 ? "E" : scoreToPar > 0 ? `+${scoreToPar}` : scoreToPar}</strong>}

@@ -5,6 +5,7 @@ import { db } from "../data/database";
 import { createJournalEntry } from "../data/journal";
 import { getScoreToPar } from "../stats/engine";
 import { Dialog, EmptyState, formatDate } from "./common";
+import { hidesUnfinishedTournamentStats } from "./round-privacy";
 
 export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round: Round) => void }) {
   const entries = useLiveQuery(() => db.journalEntries.toArray(), []) ?? [];
@@ -14,13 +15,16 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
   const [showNote, setShowNote] = useState(false);
   const [error, setError] = useState("");
   const items = [
-    ...rounds.map((round) => ({
-      id: round.id, kind: "round", title: round.courseName, date: round.startedAt,
-      body: [round.teeName, round.notes, ...round.holes.map((hole) => hole.note)].filter(Boolean).join(", "),
-      detail: `${round.holes.filter((hole) => hole.played).length} holes, ${round.classification}`,
-      score: getScoreToPar(round),
-      open: () => onRound(round)
-    })),
+    ...rounds.map((round) => {
+      const privateStats = hidesUnfinishedTournamentStats(round);
+      return {
+        id: round.id, kind: "round", title: round.courseName, date: round.startedAt,
+        body: privateStats ? "" : [round.teeName, round.notes, ...round.holes.map((hole) => hole.note)].filter(Boolean).join(", "),
+        detail: privateStats ? "In progress" : `${round.holes.filter((hole) => hole.played).length} holes, ${round.classification}`,
+        score: privateStats ? null : getScoreToPar(round),
+        open: () => onRound(round)
+      };
+    }),
     ...sessions.map((session) => ({
       id: session.id, kind: "practice", title: session.routineName, date: session.startedAt,
       body: session.notes, detail: `${session.attempts.length} attempts`, score: null, open: undefined
