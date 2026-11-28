@@ -1,8 +1,24 @@
 .yardage-page {
   --yardage-gutter: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
   --yardage-top: max(10px, env(safe-area-inset-top));
-  --yardage-photo-ink: var(--chart-mask-light);
+  --yardage-photo-ink: var(--product-surface);
   --yardage-tint: color-mix(in srgb, var(--ink) 7%, transparent);
+  --canvas: light-dark(var(--product-canvas), var(--product-dark-canvas));
+  --surface: var(--canvas);
+  --surface-muted: light-dark(var(--product-surface), var(--product-dark-surface));
+  --surface-raised: light-dark(var(--product-canvas), var(--product-dark-surface));
+  --ink: light-dark(var(--product-ink), var(--product-surface));
+  --ink-secondary: light-dark(var(--product-ink-secondary), var(--product-dark-ink-secondary));
+  --action-background: var(--product-action);
+  --action-hover: var(--product-action-hover);
+  --action-ink: var(--product-canvas);
+  --positive: var(--product-positive);
+  --negative: var(--product-negative);
+  --score-under: var(--positive);
+  --score-over: var(--negative);
+  --glass-tint: color-mix(in srgb, var(--surface-raised) 90%, transparent);
+  --glass-edge: color-mix(in srgb, var(--surface-raised) 60%, var(--line-strong));
+  font-family: var(--product-font);
   color: var(--ink);
   background: var(--canvas);
 }
@@ -92,7 +108,7 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   overflow: clip;
 }
-.yardage-stage[data-motion="scrub"]:is([data-chapter="0"], [data-chapter="2"], [data-chapter="5"]) { background: var(--device-bezel); }
+.yardage-stage[data-motion="scrub"]:is([data-chapter="0"], [data-chapter="2"], [data-chapter="5"]) { background: var(--product-dark-canvas); }
 .yardage-stage[data-motion="scrub"][data-chapter="4"] { background: var(--surface-muted); }
 .yardage-stage[data-motion="scrub"]:is([data-chapter="1"], [data-chapter="3"]) {
   background: radial-gradient(ellipse at 75% 70%, var(--surface-muted), var(--canvas) 68%);
@@ -138,23 +154,23 @@
   color: var(--yardage-photo-ink);
   text-shadow: 0 2px 18px var(--scrim);
 }
-.yardage-stage[data-motion="scrub"] .yardage-beat[data-beat="2"] .yardage-copy,
-.yardage-stage[data-motion="scrub"] .yardage-beat[data-beat="2"] .yardage-copy p {
+.yardage-beat[data-beat="2"] .yardage-copy,
+.yardage-beat[data-beat="2"] .yardage-copy p {
   color: var(--yardage-photo-ink);
 }
 .yardage-copy :is(h1, h2) {
   margin: 0 auto;
-  max-inline-size: 11ch;
-  font-size: clamp(2.45rem, 12.3vw, 3.65rem);
-  letter-spacing: -.064em;
-  line-height: .98;
-  font-weight: 690;
+  max-inline-size: 14ch;
+  font-size: clamp(2.5rem, 12.31vw, 3rem);
+  letter-spacing: -.012em;
+  line-height: 1.08;
+  font-weight: 600;
   text-wrap: balance;
 }
-.yardage-copy h1 { font-size: clamp(2.85rem, 13.8vw, 4.1rem); }
+.yardage-copy h1 { font-size: 3rem; }
 .yardage-copy :is(h1, h2):focus { outline: none; }
-.yardage-copy p { margin: 9px 0 0; font-size: clamp(1rem, 4.4vw, 1.25rem); font-weight: 520; line-height: 1.32; }
-.yardage-beat:not([data-beat="0"], [data-beat="5"]) .yardage-copy p { color: var(--ink-secondary); }
+.yardage-copy p { margin: 9px 0 0; font-size: 1.0625rem; font-weight: 400; line-height: 1.47; }
+.yardage-beat:is([data-beat="1"], [data-beat="3"], [data-beat="4"]) .yardage-copy p { color: var(--ink-secondary); }
 .yardage-copy .yardage-actions { margin-top: 13px; justify-content: center; text-shadow: none; }
 
 .yardage-product__face, .yardage-shell__glass {
@@ -189,7 +205,7 @@
 .yardage-beat[data-beat="1"] .yardage-product__face { height: calc(var(--device-height) * .82); }
 .yardage-beat[data-beat="2"] .yardage-product__face {
   height: var(--device-height);
-  background: var(--device-bezel) padding-box;
+  background: var(--product-dark-canvas) padding-box;
   color: var(--yardage-photo-ink);
 }
 .yardage-stage[data-motion="scrub"] .yardage-beat[data-beat="2"] .yardage-product__face {
@@ -209,8 +225,8 @@
   align-items: baseline;
   gap: 7px;
   min-width: 0;
-  font-size: 1rem;
-  font-weight: 660;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 .yardage-demo-label > :nth-child(2) { font-size: .8125rem; font-weight: 540; color: var(--ink-secondary); text-align: end; }
 .yardage-recorder { height: 100%; display: flex; flex-direction: column; min-height: 0; }
@@ -249,7 +265,9 @@
   letter-spacing: 0;
   text-transform: none;
 }
+.yardage-recorder .pin-score-tiles small { color: var(--ink); }
 .yardage-recorder .pin-instrument__footer > .button, .yardage-recorder .pin-instrument .segment { min-height: 44px; }
+.yardage-recorder .pin-instrument__footer > .button--primary { border-radius: 100px; }
 .yardage-recorder .pin-instrument .pin-score-control .segment { min-height: 48px; min-width: 48px; }
 
 .yardage-product__face > section { min-width: 0; }
@@ -257,6 +275,8 @@
 .yardage-score .scorecard { margin: 14px 0 0; padding: 11px 8px 8px; background: var(--surface-muted); border: 0; }
 .yardage-score .scorecard h2 { font-size: clamp(1.2rem, 4.8vw, 1.65rem); letter-spacing: -.045em; }
 .yardage-score .scorecard__cell { min-width: 44px; min-height: 44px; }
+.yardage-score :is(.scorecard__cell--birdie, .scorecard__cell--eagle) > span { color: var(--ink); border-color: var(--positive); }
+.yardage-score :is(.scorecard__cell--bogey, .scorecard__cell--double) > span { color: var(--ink); border-color: var(--negative); }
 .yardage-score .scorecard-tabs { margin-top: 3px; }
 .yardage-score .scorecard-tabs button { min-height: 44px; }
 .yardage-edit { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-weight: 600; }
@@ -321,8 +341,9 @@
 .yardage-stage:not([data-motion="scrub"]) .yardage-course { height: min(940px, 100%); }
 .yardage-stage:not([data-motion="scrub"]) .yardage-grid { scroll-margin-top: 72px; }
 .yardage-stage:not([data-motion="scrub"]) .yardage-beat:not([data-beat="0"]) { background: var(--canvas); }
-.yardage-stage:not([data-motion="scrub"]) .yardage-beat:is([data-beat="2"], [data-beat="4"]) { background: var(--surface-muted); }
-.yardage-stage:not([data-motion="scrub"]) .yardage-beat[data-beat="5"] { background: var(--device-bezel); min-height: 58svh; }
+.yardage-stage:not([data-motion="scrub"]) .yardage-beat[data-beat="4"] { background: var(--surface-muted); }
+.yardage-stage:not([data-motion="scrub"]) .yardage-beat:is([data-beat="2"], [data-beat="5"]) { background: var(--product-dark-canvas); }
+.yardage-stage:not([data-motion="scrub"]) .yardage-beat[data-beat="5"] { min-height: 58svh; }
 .yardage-stage:not([data-motion="scrub"]) .yardage-product__face { border-color: var(--device-bezel); height: auto; min-height: 320px; }
 .yardage-stage:not([data-motion="scrub"]) .yardage-recorder .pin-instrument { height: auto; }
 
@@ -347,9 +368,9 @@
       color-mix(in srgb, var(--device-bezel) 52%, transparent) 36%, transparent 78%);
   }
   .yardage-copy { text-align: start; }
-  .yardage-copy :is(h1, h2) { margin: 0; font-size: clamp(3.35rem, 6.15vw, 7.25rem); text-wrap: pretty; }
-  .yardage-copy h1 { font-size: clamp(4rem, 7.35vw, 8.5rem); }
-  .yardage-copy p { margin-top: 16px; font-size: clamp(1.125rem, 1.6vw, 1.5rem); }
+  .yardage-copy :is(h1, h2) { margin: 0; font-size: clamp(3rem, 5.55vw, 5rem); text-wrap: pretty; }
+  .yardage-copy h1 { font-size: clamp(3.5rem, 6.67vw, 6rem); }
+  .yardage-copy p { margin-top: 16px; }
   .yardage-copy .yardage-actions { margin-top: 23px; justify-content: start; }
   .yardage-product__face, .yardage-shell__glass { grid-area: 1 / 2; border-radius: 40px; }
   .yardage-beat[data-beat="1"] .yardage-product__face { width: min(100%, 575px); }

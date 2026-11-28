@@ -95,6 +95,24 @@ test.describe("Pin landing", () => {
     }
   });
 
+  test("uses the system product typography and palette at phone and desktop sizes", async ({ page }) => {
+    for (const [width, size] of [[390, "48px"], [1440, "96px"]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      const hero = page.getByRole("heading", { name: "Your golf. In focus." });
+      await expect(hero).toHaveCSS("font-family", /-apple-system, BlinkMacSystemFont, system-ui, Inter, sans-serif/);
+      await expect(hero).toHaveCSS("font-size", size);
+      await expect(hero).toHaveCSS("font-weight", "600");
+      await expect(hero).toHaveCSS("color", "rgb(245, 245, 247)");
+      await expect(page.getByText("A private golf journal.")).toHaveCSS("font-size", "17px");
+      await expect(page.locator(".yardage-nav").getByRole("link", { name: "Open app" })).toHaveCSS("background-color", "rgb(0, 113, 227)");
+    }
+    await scrollStory(page, .36);
+    await expect(page.getByRole("heading", { name: "Every round has a shape." })).toHaveCSS("color", "rgb(245, 245, 247)");
+    await expect(page.getByText("Your score becomes a Round Signature.")).toHaveCSS("color", "rgb(245, 245, 247)");
+    await expect(page.locator(".yardage-stage")).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  });
+
   test("shows the Round Signature and five-round trend and supports keyboard scrubbing", async ({ page }) => {
     const signature = page.locator(".yardage-signature path").first();
     await scrollStory(page, .31);
