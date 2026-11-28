@@ -244,7 +244,13 @@ test("the landing keeps Open app reachable after the mobile hero", async ({ page
   await page.goto("/");
   const dock = page.locator(".yardage-dock").getByRole("link", { name: "Open app" });
   await expect(dock).toHaveCount(0);
-  await page.getByRole("heading", { name: "Find the trend." }).scrollIntoViewIfNeeded();
+  await page.locator("#chapter-trends").evaluate((scene) => {
+    const frame = scene.firstElementChild!;
+    window.scrollTo({
+      top: window.scrollY + scene.getBoundingClientRect().top + (scene.clientHeight - frame.clientHeight) / 2,
+      behavior: "instant"
+    });
+  });
   await expect(dock).toBeInViewport();
   await dock.click();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
