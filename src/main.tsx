@@ -15,9 +15,7 @@ import { DataPage, PrintableSheet } from "./app/data";
 import { Journal } from "./app/journal";
 import { PracticePage } from "./app/practice";
 import { LivingScorecard, RoundInstrument, RoundRecorder, RoundSetupDialog } from "./app/round";
-import "./styles/global.css";
-import "./styles/app.css";
-import "./styles/v3.css";
+import "./styles/system.css";
 
 type Page = "home" | "game" | "journal" | "practice" | "data" | "demo";
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -43,17 +41,17 @@ function DemoScorecard() {
 function Landing({ onPrint }: { onPrint: () => void }) {
   const [round, setRound] = useState(() => ({ ...DEMO_ROUNDS.at(-1)!, holes: DEMO_ROUNDS.at(-1)!.holes.slice(0, 9) }));
   const [index, setIndex] = useState(0);
-  return <main id="main" className="landing v3-landing" tabIndex={-1}>
-    <section className="v3-landing__hero">
+  return <main id="main" className="landing pin-landing" tabIndex={-1}>
+    <section className="pin-landing__hero">
       <h1>Your golf journal.</h1>
       <p>Record rounds on the course, build a practice habit, and see how your game changes.</p>
       <div className="button-row"><a className="button button--primary" href="#game">Open Pin</a><a className="button button--secondary" href="#demo">Try the demo</a></div>
     </section>
-    <div className="v3-landing__previews">
-      <section className="v3-landing__phone" aria-label="Interactive Record preview">
+    <div className="pin-landing__previews">
+      <section className="pin-landing__phone" aria-label="Interactive Record preview">
         <RoundInstrument round={round} index={index} onSelect={setIndex} onNext={() => setIndex((index + 1) % round.holes.length)} onRecord={(change) => setRound((current) => ({ ...current, holes: current.holes.map((hole, i) => i === index ? applyHoleChanges(hole, change) : hole) }))} preview />
       </section>
-      <section className="v3-landing__chart" aria-label="Interactive Game preview"><h2>Game</h2><SampleChart rounds={DEMO_ROUNDS} /></section>
+      <section className="pin-landing__chart" aria-label="Interactive Game preview"><h2>Game</h2><SampleChart rounds={DEMO_ROUNDS} /></section>
     </div>
     <footer className="landing-footer"><span><PinMark size={21} /> Pin</span><button className="text-button" onClick={onPrint}>Print a stat sheet</button></footer>
   </main>;
@@ -107,12 +105,12 @@ function App() {
 
   return <>
     <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to Content</a>
-    <div className={page === "home" ? "site-shell" : "site-shell site-shell--app v3-app"}>
+    <div className={page === "home" ? "site-shell" : "site-shell site-shell--app pin-app"}>
     <header className="site-header"><div className="site-header__inner">
       <a href="#home" className="brand" aria-label="Pin home"><span className="brand-mark"><PinMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a>
       {page === "home" ? <a className="button button--primary header-cta" href="#game">Open Pin</a> : <>
         <nav className="site-nav app-navigation" aria-label="Main navigation">{(["game", "journal", "practice"] as const).map((name) => <a key={name} href={`#${name}`} aria-current={page === name ? "page" : undefined}><Icon name={name} /><span>{name[0].toUpperCase() + name.slice(1)}</span></a>)}<button className="button button--primary record-action" aria-label="Record" onClick={() => setDialog("record")}><Icon name="plus" /><span>Record</span></button></nav>
-        <a className="data-link v3-desktop-settings" href="#data" aria-current={page === "data" ? "page" : undefined}><Icon name="settings" size={18} /> Settings</a>
+        <a className="data-link pin-desktop-settings" href="#data" aria-current={page === "data" ? "page" : undefined}><Icon name="settings" size={18} /> Settings</a>
       </>}
     </div></header>
     <div className="site-shell__content">
@@ -120,7 +118,7 @@ function App() {
     {needsRefresh && !round && <aside className="pwa-notice"><span>A new version of Pin is ready.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
     {offlineReady && <div className="sr-only" role="status">Pin is ready to open offline.</div>}
     {page === "home" ? <Landing onPrint={onPrint} /> : <main className="app-main" id="main" tabIndex={-1}>
-      {(!round || round.status === "complete") && page !== "data" && <a className="icon-button v3-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
+      {(!round || round.status === "complete") && page !== "data" && <a className="icon-button pin-mobile-settings" href="#data" aria-label="Settings"><Icon name="settings" /></a>}
       {round ? <RoundRecorder key={round.id} initialRound={round} onDone={() => setRound(null)} onBack={() => setRound(null)} /> : <>
         {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} onStartRound={onStartRound} onRound={openRound} />}
         {page === "journal" && <Journal rounds={rounds} onRound={openRound} showNote={dialog === "note"} onNoteClose={() => setDialog(null)} />}

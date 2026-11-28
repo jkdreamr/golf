@@ -132,10 +132,10 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(preview.locator(".chart-line")).toHaveCSS("stroke", positive);
   const instrument = page.getByRole("region", { name: "Interactive Record preview" });
   await instrument.getByRole("button", { name: /^Go to hole 3,/ }).click();
-  await expect(instrument.locator(".v3-hole-label")).toContainText("Hole 3");
+  await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 3");
   await instrument.getByRole("button", { name: "Increase strokes" }).click();
   await instrument.getByRole("button", { name: "Next hole" }).click();
-  await expect(instrument.locator(".v3-hole-label")).toContainText("Hole 4");
+  await expect(instrument.locator(".pin-hole-label")).toContainText("Hole 4");
   await page.getByRole("link", { name: "Try the demo" }).click();
   await expect(page.getByText(/^(To par|Strokes) per 18 · 40 rounds$/)).toBeVisible();
   const chart = page.getByRole("slider", { name: "Select Round on Chart" });
@@ -236,7 +236,7 @@ test("Game compares equivalent scoring windows and keeps tile values on one line
     expect(await value.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   }
   await button(page, "20R").click();
-  await expect(page.locator(".v3-delta")).toHaveCount(0);
+  await expect(page.locator(".pin-delta")).toHaveCount(0);
 });
 
 async function finishEarly(page: Page) {
@@ -269,7 +269,7 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
     expect(bounds.height).toBeGreaterThanOrEqual(64);
   }
   await expect(button(page, "Set 2 putts")).toHaveCSS("min-height", "64px");
-  const holeBody = page.locator(".v3-fullscreen--record .v3-hole-body");
+  const holeBody = page.locator(".pin-fullscreen--record .pin-hole-body");
   await expect(holeBody).toHaveCSS("row-gap", "22px");
   const groups = await holeBody.locator(":scope > div").evaluateAll((children) => children.map((child) => {
     const { top, bottom } = child.getBoundingClientRect();
@@ -329,7 +329,7 @@ test("round completion distinguishes an albatross from an eagle", async ({ page 
 test("short landscape Record scrolls its controls without covering Next hole", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await startRound(page, "Landscape Links");
-  const main = page.locator(".v3-instrument__main");
+  const main = page.locator(".pin-instrument__main");
   const next = button(page, "Next hole");
   const footerTop = (await next.boundingBox())!.y;
   expect(await main.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
@@ -339,7 +339,7 @@ test("short landscape Record scrolls its controls without covering Next hole", a
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(footerTop);
   expect((await next.boundingBox())!.y).toBe(footerTop);
   await next.click();
-  await expect(page.locator(".v3-hole-label")).toContainText("Hole 2");
+  await expect(page.locator(".pin-hole-label")).toContainText("Hole 2");
 });
 
 test("adding a tee starts with a blank course card", async ({ page }) => {
@@ -368,7 +368,7 @@ test("adding a tee starts with a blank course card", async ({ page }) => {
   await par.clear();
   await yardage.clear();
   await button(page, "Start Round").click();
-  await expect(page.locator(".v3-hole-label")).toHaveText("Hole 1");
+  await expect(page.locator(".pin-hole-label")).toHaveText("Hole 1");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
   await finishEarly(page);
   await button(page, "Record").click();
@@ -402,9 +402,9 @@ test("all six practice drills record and undo a result", async ({ page }) => {
     }
     if (input) await page.getByRole("spinbutton", { name: input }).fill("70");
     await button(page, action).click();
-    await expect(page.locator(".v3-attempt-dots [data-result]")).toHaveCount(1);
+    await expect(page.locator(".pin-attempt-dots [data-result]")).toHaveCount(1);
     await button(page, "Undo").click();
-    await expect(page.locator(".v3-attempt-dots [data-result]")).toHaveCount(0);
+    await expect(page.locator(".pin-attempt-dots [data-result]")).toHaveCount(0);
     await expect(button(page, "Undo")).toBeDisabled();
     await button(page, "Finish Session").click();
     await button(page, "Done").click();

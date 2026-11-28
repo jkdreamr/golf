@@ -98,19 +98,19 @@ export function PracticePage() {
   return (
     <div className="page-content practice-page">
       <div className="page-heading"><h1>Practice</h1></div>
-      {unfinished.length > 0 && <div className="v3-group" aria-label="Unfinished practice sessions">{unfinished.map((session) => <ListRow key={session.id} title={session.routineName} detail="In progress" label={"Resume " + session.routineName} onClick={() => resume(session)} />)}</div>}
-      <div className="v3-group" aria-label="Practice routines">
+      {unfinished.length > 0 && <div className="pin-group" aria-label="Unfinished practice sessions">{unfinished.map((session) => <ListRow key={session.id} title={session.routineName} detail="In progress" label={"Resume " + session.routineName} onClick={() => resume(session)} />)}</div>}
+      <div className="pin-group" aria-label="Practice routines">
         {routines.map((routine) => <ListRow key={routine.id} title={routine.name} detail={routine.drills[0]?.kind === "putting-ladder" ? distancesFrom(routine, [3, 6, 9, 12]).join(", ") + " ft" : routine.drills[0]?.kind === "wedge-matrix" ? distancesFrom(routine, [40, 60, 80, 100]).join(", ") + " yd" : routine.drills[0]?.name} onClick={() => void begin(routine)} />)}
         <ListRow title="New routine" onClick={() => setEditing("new")} />
       </div>
-      <div className="v3-group">
+      <div className="pin-group">
         {completed.length > 0 && <><ListRow title="Session history" onClick={() => setSheet("Session history")} /><ListRow title="Personal records" onClick={() => setSheet("Personal records")} /></>}
         <ListRow title="Manage routines" onClick={() => setSheet("Manage routines")} />
       </div>
-      {sheet && <Dialog title={sheet} className="v3-sheet" onClose={() => { setSheet(""); setSessionDetail(null); }}>
-        {sheet === "Manage routines" ? <div className="v3-group">{routines.filter((routine) => routine.isSystem || !unfinished.some((session) => session.routineId === routine.id)).map((routine) => <ListRow key={routine.id} title={routine.name} detail={routine.isSystem ? "Customize a copy" : "Edit"} onClick={() => { setSheet(""); setEditing(routine); }} />)}</div> : sheet === "Personal records" ? <PersonalRecords sessions={completed} /> : sessionDetail ? <><p>{sessionDetail.notes}</p><ol>{sessionDetail.attempts.map((attempt) => <li key={attempt.id}>{attempt.target || "Attempt"}{attempt.made === null ? "" : attempt.made ? " · made" : " · missed"}{attempt.value === null ? "" : " · " + attempt.value + " " + attempt.unit}{attempt.measurements?.total == null ? "" : " · " + attempt.measurements.total + " yd total"}</li>)}</ol><button className="text-button" onClick={() => setSessionDetail(null)}>Back</button></> : <>
+      {sheet && <Dialog title={sheet} className="pin-sheet" onClose={() => { setSheet(""); setSessionDetail(null); }}>
+        {sheet === "Manage routines" ? <div className="pin-group">{routines.filter((routine) => routine.isSystem || !unfinished.some((session) => session.routineId === routine.id)).map((routine) => <ListRow key={routine.id} title={routine.name} detail={routine.isSystem ? "Customize a copy" : "Edit"} onClick={() => { setSheet(""); setEditing(routine); }} />)}</div> : sheet === "Personal records" ? <PersonalRecords sessions={completed} /> : sessionDetail ? <><p>{sessionDetail.notes}</p><ol>{sessionDetail.attempts.map((attempt) => <li key={attempt.id}>{attempt.target || "Attempt"}{attempt.made === null ? "" : attempt.made ? " · made" : " · missed"}{attempt.value === null ? "" : " · " + attempt.value + " " + attempt.unit}{attempt.measurements?.total == null ? "" : " · " + attempt.measurements.total + " yd total"}</li>)}</ol><button className="text-button" onClick={() => setSessionDetail(null)}>Back</button></> : <>
           <label className="field"><span>Routine</span><select value={historyId} onChange={(event) => setHistoryId(event.target.value)}><option value="">All routines</option>{routines.map((routine) => <option key={routine.id} value={routine.id}>{routine.name}</option>)}</select></label>
-          <div className="v3-group">{completed.filter((session) => !historyId || session.routineId === historyId).map((session) => <ListRow key={session.id} title={session.routineName} detail={formatDate(session.startedAt) + " · " + summarizeSession(session)} onClick={() => setSessionDetail(session)} />)}</div>
+          <div className="pin-group">{completed.filter((session) => !historyId || session.routineId === historyId).map((session) => <ListRow key={session.id} title={session.routineName} detail={formatDate(session.startedAt) + " · " + summarizeSession(session)} onClick={() => setSessionDetail(session)} />)}</div>
         </>}
       </Dialog>}
       {editing && <CreateRoutineDialog routine={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
@@ -252,7 +252,7 @@ function PracticeRunner({
   }
 
   const dots = drill.kind === "putting-ladder" ? Array.from({ length: Math.min(repsPerDistance, 15) }, (_, i) => attempts.at(attempts.length - attempts.length % repsPerDistance + i)) : attempts.slice(-15);
-  const attemptDots = <div className="v3-attempt-dots" aria-label="Attempt results">{dots.map((attempt, i) => <i key={attempt?.id ?? i} data-result={attempt?.made === true ? "made" : attempt?.made === false ? "missed" : attempt ? "logged" : undefined} aria-label={attempt?.made === true ? "Made" : attempt?.made === false ? "Missed" : attempt ? "Recorded" : "Not recorded"} />)}</div>;
+  const attemptDots = <div className="pin-attempt-dots" aria-label="Attempt results">{dots.map((attempt, i) => <i key={attempt?.id ?? i} data-result={attempt?.made === true ? "made" : attempt?.made === false ? "missed" : attempt ? "logged" : undefined} aria-label={attempt?.made === true ? "Made" : attempt?.made === false ? "Missed" : attempt ? "Recorded" : "Not recorded"} />)}</div>;
   function target(value: number, unit: string, detail?: string) {
     return <div className="practice-target"><strong>{value}<small> {unit}</small></strong>{detail && <span>{detail}</span>}{attemptDots}</div>;
   }
@@ -289,14 +289,14 @@ function PracticeRunner({
   const best = priorRates.length ? Math.max(...priorRates) : null;
   const subtitle = drill.kind === "putting-ladder" ? "Distance " + (Math.floor(attempts.length / repsPerDistance) % distances.length + 1) + " of " + distances.length : "Attempt " + currentAttemptNumber;
   return <>
-    <Fullscreen label={finished ? "Practice complete" : routine.name} className="v3-fullscreen--practice" onClose={finished ? onFinish : onExit}>
-      <div className="v3-drill">
-        <header className="v3-instrument__header">
+    <Fullscreen label={finished ? "Practice complete" : routine.name} className="pin-fullscreen--practice" onClose={finished ? onFinish : onExit}>
+      <div className="pin-drill">
+        <header className="pin-instrument__header">
           <button type="button" className="icon-button" aria-label="Close practice" onClick={finished ? onFinish : onExit}><Icon name="close" /></button>
-          <div><h1>{routine.name}</h1><p className="v3-hole-label">{finished ? "Session complete" : subtitle}</p></div>
+          <div><h1>{routine.name}</h1><p className="pin-hole-label">{finished ? "Session complete" : subtitle}</p></div>
           <button type="button" className="text-button" onClick={() => setNoteOpen(true)}>Note</button>
         </header>
-        {finished ? <div className="v3-drill__result">
+        {finished ? <div className="pin-drill__result">
           <strong>{makeRate === null ? attempts.length : formatNumber(makeRate * 100, 0) + "%"}</strong>
           <span>{makeRate === null ? "Attempts" : "Make rate"}</span>
           {makeRate !== null && best !== null && <small>Previous best {formatNumber(best * 100, 0)}%</small>}
@@ -304,19 +304,19 @@ function PracticeRunner({
           <button className="button button--primary" disabled={busy} onClick={onFinish}>Done</button>
           <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={() => void undoAttempt()}>Undo last attempt</button>
         </div> : <>
-          <div className="v3-drill__content">
+          <div className="pin-drill__content">
             {renderDrill()}
             {saveError && <p className="form-error" role="alert">{saveError}</p>}
             <span role="status" className="sr-only">{attempts.length} attempts</span>
           </div>
-          <footer className="v3-drill__footer">
+          <footer className="pin-drill__footer">
             <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={() => void undoAttempt()}>Undo</button>
             <button className="text-button" type="button" disabled={busy} onClick={() => setShowResult(true)}>Finish Session</button>
           </footer>
         </>}
       </div>
     </Fullscreen>
-    {clubOpen && <Dialog title="Club" className="v3-sheet" onClose={() => setClubOpen(false)}><div className="v3-group">{clubs.map((item) => <ListRow key={item} title={item} onClick={() => { setClub(item); setClubOpen(false); }} />)}</div></Dialog>}
-    {noteOpen && <Dialog title="Session Note" className="v3-sheet" onClose={() => setNoteOpen(false)}><label className="field"><span>Session Note</span><textarea rows={4} maxLength={1000} value={notes} onChange={(event) => { setNotes(event.target.value); void updatePracticeNotes(session.id, event.target.value); }} /></label></Dialog>}
+    {clubOpen && <Dialog title="Club" className="pin-sheet" onClose={() => setClubOpen(false)}><div className="pin-group">{clubs.map((item) => <ListRow key={item} title={item} onClick={() => { setClub(item); setClubOpen(false); }} />)}</div></Dialog>}
+    {noteOpen && <Dialog title="Session Note" className="pin-sheet" onClose={() => setNoteOpen(false)}><label className="field"><span>Session Note</span><textarea rows={4} maxLength={1000} value={notes} onChange={(event) => { setNotes(event.target.value); void updatePracticeNotes(session.id, event.target.value); }} /></label></Dialog>}
   </>;
 }

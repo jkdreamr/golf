@@ -68,7 +68,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
   }
   return <div className="page-content data-page">
     <div className="page-heading"><h1>Settings</h1></div>
-    <div className="v3-group">
+    <div className="pin-group">
       <ListRow title="Appearance" detail={theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System"} onClick={() => setSection("Appearance")} />
       {["Templates", "Import", "Export", "Backup & restore"].map((name) => <ListRow key={name} title={name} onClick={() => setSection(name)} />)}
       <ListRow title="Print stat sheet" onClick={onPrint} />
@@ -76,7 +76,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
     </div>
     {message && <p role="status" className="notice">{message}</p>}
     {error && <p role="alert" className="form-error">{error}</p>}
-    {section && <Dialog title={section} className="v3-sheet" onClose={() => setSection("")}>
+    {section && <Dialog title={section} className="pin-sheet" onClose={() => setSection("")}>
     {section === "Appearance" && <div className="segmented-control" role="group" aria-label="Appearance">{([[null, "System"], ["light", "Light"], ["dark", "Dark"]] as const).map(([value, label]) => <button type="button" className="segment" key={label} aria-pressed={theme === value} onClick={() => onThemeChange(value)}>{label}</button>)}</div>}
     {section === "Templates" && <TemplateManager />}
     {section === "Storage info" && <div className="form-stack"><p>Records stay in this browser. Keep a JSON backup before you clear site data or move devices.</p><button className="button button--secondary" onClick={() => { setSection(""); onInstall(); }}>Install Pin</button></div>}

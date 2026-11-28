@@ -1,11 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { PracticeSession, Round } from "../domain/types";
 import { getScoreToPar, summarizePerformance } from "../stats/engine";
 import { hidesUnfinishedTournamentStats } from "./round-privacy";
 import { db } from "../data/database";
 import { Dialog, EmptyState, ListRow, SignedScore, formatDate, formatNumber, formatPercent } from "./common";
-import { datePositions, monotoneCurve, trendDirection } from "./chart-curve";
+import { Chart, weightedAverage } from "./ui/chart";
+import { trendDirection } from "./chart-curve";
 
 type MetricId = "scoring" | "fir" | "gir" | "scrambling" | "putts" | "penalties" | string;
 type RangeId = "5r" | "20r" | "1y" | "all";
@@ -65,207 +66,12 @@ function scoringPoint(round: Round, toPar: boolean) {
   return { value: total === null ? null : total / stat.recorded, recorded: stat.recorded };
 }
 
-function weightedAverage(points: ChartPoint[]) {
-  const count = points.reduce((sum, item) => sum + item.recorded, 0);
-  return count ? points.reduce((sum, item) => sum + item.value * item.recorded, 0) / count : null;
-}
-
-function displayMetric(value: number | null, unit: MetricOption["unit"]): string {
-  if (value === null) return "—";
-  return unit === "percent" ? formatPercent(value) : formatNumber(value, 2);
-}
-
-function pointDate(point: ChartPoint): string {
-  return formatDate(point.round.startedAt, { month: "short", day: "numeric" });
+function chartDatum(point: ChartPoint) {
+  return { id: point.round.id, timestamp: Date.parse(point.round.startedAt), label: formatDate(point.round.startedAt, { month: "short", day: "numeric" }), detail: point.round.courseName, value: point.value, recorded: point.recorded };
 }
 
 function byRoundDate(a: Round, b: Round) {
   return Date.parse(a.startedAt) - Date.parse(b.startedAt);
-}
-
-function Graph({
-  points,
-  unit,
-  target,
-  displayScale = 1,
-  heading = "Scoring",
-  basis,
-  comparison,
-  aggregate,
-  toPar = false,
-  lowerIsBetter,
-  showAverage = false,
-  activeIndex,
-  onActiveIndexChange
-}: {
-  points: ChartPoint[];
-  unit: MetricOption["unit"];
-  target: number | null;
-  displayScale?: number;
-  heading?: string;
-  basis?: string;
-  comparison?: React.ReactNode;
-  aggregate?: number | null;
-  toPar?: boolean;
-  lowerIsBetter?: boolean;
-  showAverage?: boolean;
-  activeIndex: number;
-  onActiveIndexChange: (index: number) => void;
-}) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const maskId = useId();
-  const frame = useRef(0);
-  const pointer = useRef<number | null>(null);
-  const tick = useRef<number | null>(null);
-  const position = useRef(0);
-  const [cursor, setCursor] = useState<number | null>(null);
-  const [settled, setSettled] = useState(false);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  const width = 800;
-  const height = 280;
-  const padding = { left: 22, right: 22, top: 28, bottom: 34 };
-  const values = points.map((point) => point.value);
-  const minValue = Math.min(...values, ...(target === null ? [] : [target]));
-  const maxValue = Math.max(...values, ...(target === null ? [] : [target]));
-  const spread = Math.max(maxValue - minValue, unit === "percent" ? 0.08 : 0.8);
-  const low = unit === "percent" ? Math.max(0, minValue - spread * 0.18) : minValue - spread * 0.18;
-  const high = maxValue + spread * 0.18;
-  const plotWidth = width - padding.left - padding.right;
-  const plotHeight = height - padding.top - padding.bottom;
-  const positions = datePositions(points.map((point) => Date.parse(point.round.startedAt)));
-  const x = (relative: number) => padding.left + relative * plotWidth;
-  function relativeAt(index: number) {
-    const left = Math.floor(index);
-    return positions[left] + (positions[Math.ceil(index)] - positions[left]) * (index - left);
-  }
-  function indexAt(relative: number) {
-    const right = positions.findIndex((point) => point > relative);
-    if (right === -1) return positions.length - 1;
-    if (right === 0) return 0;
-    const left = right - 1;
-    return left + (relative - positions[left]) / (positions[right] - positions[left]);
-  }
-  const y = (value: number) => padding.top + ((high - value) / (high - low || 1)) * plotHeight;
-  const curve = monotoneCurve(values, positions);
-  const path = curve.path(x, y);
-  const averagePath = showAverage ? monotoneCurve(points.map((point, index) =>
-    weightedAverage(points.slice(Math.max(0, index - 2), index + 1)) ?? point.value
-  ), positions).path(x, y) : null;
-  const active = points[activeIndex];
-  const cursorPosition = cursor ?? (aggregate === undefined && !settled ? activeIndex : null);
-  const cursorX = cursorPosition === null ? null : x(relativeAt(cursorPosition));
-  const direction = trendDirection(values[0], values.at(-1), lowerIsBetter);
-  const value = aggregate === undefined ? active?.value ?? null : aggregate;
-  const scaled = value === null ? null : value * displayScale;
-  const shown = toPar && scaled === 0 ? "E" : (toPar && scaled !== null && scaled > 0 ? "+" : "") + displayMetric(scaled, unit);
-
-  function scrub(event: React.PointerEvent<SVGSVGElement>) {
-    const svg = svgRef.current;
-    if (!svg) return;
-    const matrix = svg.getScreenCTM();
-    if (!matrix) return;
-    const svgX = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()).x;
-    const relativeX = Math.min(1, Math.max(0, (svgX - padding.left) / plotWidth));
-    position.current = indexAt(relativeX);
-    cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      setSettled(false);
-      setCursor(position.current);
-      const index = Math.round(position.current);
-      if (tick.current === index) return;
-      tick.current = index;
-      if (pointer.current !== null) navigator.vibrate?.(1);
-      onActiveIndexChange(index);
-    });
-  }
-
-  function release() {
-    pointer.current = null;
-    tick.current = null;
-    cancelAnimationFrame(frame.current);
-    const latest = points.length - 1;
-    onActiveIndexChange(latest);
-    setSettled(true);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setCursor(null);
-      return;
-    }
-    const start = relativeAt(position.current);
-    const end = positions[latest];
-    const time = performance.now();
-    const animate = (now: number) => {
-      const t = (now - time) / 240;
-      if (t >= 1) {
-        setCursor(null);
-        return;
-      }
-      const damping = 8 * t;
-      position.current = indexAt(end + (start - end) * (1 + damping) * Math.exp(-damping));
-      setCursor(position.current);
-      frame.current = requestAnimationFrame(animate);
-    };
-    frame.current = requestAnimationFrame(animate);
-  }
-
-  return (
-    <div className={points.length === 1 ? "chart-wrap chart-wrap--single" : "chart-wrap"} data-direction={direction}>
-      <div className="chart__reading" aria-live="polite">
-        <h2>{heading}</h2><div className="chart-value"><strong key={heading + shown}>{shown}</strong></div>
-        <span key={active && aggregate === undefined ? active.round.id : heading} className="chart-caption">{[
-          basis,
-          aggregate === undefined && active ? `Single Round: ${pointDate(active)}, ${active.round.courseName}` : `${points.length} ${points.length === 1 ? "round" : "rounds"}`
-        ].filter(Boolean).join(" · ")}</span>
-        {aggregate !== undefined && comparison}
-      </div>
-      <div className="chart-control" tabIndex={0} role="slider" aria-label="Select Round on Chart"
-        aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={activeIndex}
-        aria-valuetext={active ? `${pointDate(active)}: ${displayMetric(active.value * displayScale, unit)}` : undefined}
-        onKeyDown={(event) => {
-          const index = event.key === "Home" ? 0 : event.key === "End" ? points.length - 1 :
-            event.key === "ArrowLeft" || event.key === "ArrowDown" ? activeIndex - 1 :
-            event.key === "ArrowRight" || event.key === "ArrowUp" ? activeIndex + 1 : null;
-          if (index === null) return;
-          event.preventDefault();
-          cancelAnimationFrame(frame.current);
-          tick.current = null;
-          setCursor(null);
-          setSettled(false);
-          onActiveIndexChange(Math.max(0, Math.min(points.length - 1, index)));
-        }}>
-      <svg
-        ref={svgRef}
-        className="performance-chart"
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        onPointerDown={(event) => {
-          if (!event.isPrimary || event.button !== 0) return;
-          pointer.current = event.pointerId;
-          tick.current = null;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          scrub(event);
-        }}
-        onPointerMove={(event) => { if (pointer.current === event.pointerId || (pointer.current === null && event.pointerType === "mouse")) scrub(event); }}
-        onLostPointerCapture={(event) => { if (pointer.current === event.pointerId) release(); }}
-        onPointerLeave={() => { if (pointer.current === null && tick.current !== null) release(); }}
-      >
-        {points.length > 0 && <line x1={padding.left} x2={width - padding.right} y1={y(values[0])} y2={y(values[0])} className="chart-baseline" />}
-        {target !== null && <line x1={padding.left} x2={width - padding.right} y1={y(target)} y2={y(target)} className="chart-target" />}
-        {averagePath && <path d={averagePath} className="chart-average" />}
-        <defs><mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
-          <rect width={width} height={height} className="chart-mask-future" />
-          {cursorX === null || <rect width={cursorX} height={height} className="chart-mask-past" />}
-        </mask></defs>
-        <path d={path} pathLength={1} className="chart-line" mask={cursorX === null ? undefined : `url(#${maskId})`} />
-        {cursorPosition !== null && cursorX !== null && <>
-          <line x1={cursorX} x2={cursorX} y1={padding.top} y2={height - padding.bottom} className="chart-crosshair" />
-          <circle cx={cursorX} cy={y(curve.valueAt(cursorPosition))} r={1} className="chart-point chart-point--active" />
-        </>}
-        {cursorX === null && points.length === 1 && <circle cx={x(positions[0])} cy={y(values[0])} r={1} className="chart-point chart-point--active" />}
-      </svg>
-      </div>
-    </div>
-  );
 }
 
 export function SampleChart({ rounds }: { rounds: Round[] }) {
@@ -273,7 +79,7 @@ export function SampleChart({ rounds }: { rounds: Round[] }) {
   const toPar = scoringToPar(rounds);
   const points = [...rounds].sort(byRoundDate).map((round) => ({ round, ...scoringPoint(round, toPar) }))
     .filter((point): point is ChartPoint => point.value !== null);
-  return <Graph points={points} unit="number" target={null} displayScale={18} toPar={toPar} lowerIsBetter aggregate={index === null ? weightedAverage(points) : undefined} basis={toPar ? "To par per 18" : "Strokes per 18"} activeIndex={Math.min(index ?? points.length - 1, points.length - 1)} onActiveIndexChange={setIndex} />;
+  return <Chart points={points.map(chartDatum)} unit="number" target={null} displayScale={18} toPar={toPar} lowerIsBetter aggregate={index === null ? weightedAverage(points) : undefined} basis={toPar ? "To par per 18" : "Strokes per 18"} activeIndex={Math.min(index ?? points.length - 1, points.length - 1)} onActiveIndexChange={setIndex} />;
 }
 
 export function PerformanceExplorer({
@@ -323,7 +129,7 @@ export function PerformanceExplorer({
   const delta = recentAverage === null || previousAverage === null ? null : (recentAverage - previousAverage) * (unit === "percent" ? 100 : scale);
   const lowerIsBetter = ["scoring", "putts", "penalties"].includes(metric);
   const higherIsBetter = ["fir", "gir", "scrambling"].includes(metric);
-  const deltaReading = delta === null ? null : <small className="v3-delta" data-direction={delta === 0 || !(lowerIsBetter || higherIsBetter) ? undefined : lowerIsBetter === (delta < 0) ? "better" : "worse"}>{range === "all" && "Last 5: "}{delta < 0 ? "−" : delta > 0 ? "+" : ""}{Math.abs(delta).toFixed(1)}{unit === "percent" ? " pp" : ""} vs previous {range === "1y" ? "year" : windowSize}</small>;
+  const deltaReading = delta === null ? null : <small className="pin-delta" data-direction={delta === 0 || !(lowerIsBetter || higherIsBetter) ? undefined : lowerIsBetter === (delta < 0) ? "better" : "worse"}>{range === "all" && "Last 5: "}{delta < 0 ? "−" : delta > 0 ? "+" : ""}{Math.abs(delta).toFixed(1)}{unit === "percent" ? " pp" : ""} vs previous {range === "1y" ? "year" : windowSize}</small>;
   const recentRound = ordered.at(-1);
   const title = options.find((option) => option.id === metric)?.label ?? "Scoring";
   const missCounts = ["left", "right", "short", "long", "other"].map((direction) => ({
@@ -358,22 +164,22 @@ export function PerformanceExplorer({
     setGoalInput("");
   }
 
-  return <div className="page-content v3-game">
+  return <div className="page-content pin-game">
     <div className="page-heading"><h1>{isDemo ? "Game Trends" : "Game"}</h1></div>
     {rounds.length === 0 ? <EmptyState title="Your first round starts here" action={<button className="button button--primary" onClick={onStartRound}>Record a Round</button>} /> : <>
-    <section className="v3-analytics">
-      <div className="v3-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
-        {chartPoints.length ? <Graph key={metric + range} points={chartPoints} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} /> : <div className="v3-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
+    <section className="pin-analytics">
+      <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
+        {chartPoints.length ? <Chart key={metric + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
         <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" aria-pressed={range === id} key={id} onClick={() => { setRange(id); setActiveIndex(null); }}>{label}</button>)}</div>
       </div>
-      <div className="v3-game-side">
+      <div className="pin-game-side">
         <div className="performance-summary" aria-label="Summary statistics">
           <MetricSummary onClick={() => changeMetric("fir")} active={metric === "fir"} label="Fairways" value={formatPercent(summary.fairways.percentage)} detail={summary.fairways.hits + "/" + summary.fairways.recorded} />
           <MetricSummary onClick={() => changeMetric("gir")} active={metric === "gir"} label="GIR" value={formatPercent(summary.greens.percentage)} detail={summary.greens.hits + "/" + summary.greens.recorded} />
           <MetricSummary onClick={() => changeMetric("putts")} active={metric === "putts"} label="Putts" value={formatNumber(summary.putts.average, 2)} detail={summary.putts.total + "/" + summary.putts.recorded} />
           <MetricSummary onClick={() => changeMetric("scrambling")} active={metric === "scrambling"} label="Scrambling" value={formatPercent(summary.scrambling.percentage)} detail={summary.scrambling.hits + "/" + summary.scrambling.recorded} />
         </div>
-        <div className="v3-group">
+        <div className="pin-group">
           {recentRound && onRound && <ListRow title={recentRound.courseName} detail={"Last round · " + formatDate(recentRound.startedAt)} value={<strong><SignedScore score={getScoreToPar(recentRound)} /></strong>} onClick={() => onRound(recentRound)} />}
           <ListRow title="More metrics" onClick={() => setSheet("More metrics")} />
           {missCounts.some(({ count }) => count > 0) && <ListRow title="Approach misses" onClick={() => setSheet("Approach misses")} />}
@@ -383,9 +189,9 @@ export function PerformanceExplorer({
       </div>
     </section>
     </>}
-    {active.length > 0 && onRound && <div className="v3-group">{active.map((round) => <ListRow key={round.id} title={round.courseName} detail={hidesUnfinishedTournamentStats(round) ? "In progress" : round.holes.filter((hole) => hole.played).length + " of " + round.holeCount + " holes entered"} label={"Resume Round: " + round.courseName} onClick={() => onRound(round)} />)}</div>}
-    {sheet && <Dialog title={sheet} className="v3-sheet" onClose={() => setSheet("")}>
-      {sheet === "More metrics" && <div className="v3-group">{options.map(({ id, label }) => <ListRow key={id} title={label} onClick={() => changeMetric(id)} />)}<label className="v3-row"><input type="checkbox" checked={showAverage} onChange={(event) => setShowAverage(event.target.checked)} /> Moving average</label>{!isDemo && <ListRow title="Target" detail={title} onClick={() => setSheet("Target")} />}</div>}
+    {active.length > 0 && onRound && <div className="pin-group">{active.map((round) => <ListRow key={round.id} title={round.courseName} detail={hidesUnfinishedTournamentStats(round) ? "In progress" : round.holes.filter((hole) => hole.played).length + " of " + round.holeCount + " holes entered"} label={"Resume Round: " + round.courseName} onClick={() => onRound(round)} />)}</div>}
+    {sheet && <Dialog title={sheet} className="pin-sheet" onClose={() => setSheet("")}>
+      {sheet === "More metrics" && <div className="pin-group">{options.map(({ id, label }) => <ListRow key={id} title={label} onClick={() => changeMetric(id)} />)}<label className="pin-row"><input type="checkbox" checked={showAverage} onChange={(event) => setShowAverage(event.target.checked)} /> Moving average</label>{!isDemo && <ListRow title="Target" detail={title} onClick={() => setSheet("Target")} />}</div>}
       {sheet === "Target" && <div className="form-stack">
         <label className="field"><span>Your Target <small>{unit === "percent" ? "%" : "per recorded hole"}</small></span><input type="number" min={unit === "percent" ? 0 : undefined} max={unit === "percent" ? 100 : undefined} step={unit === "percent" ? 1 : "any"} value={goalInput || (goal === null ? "" : unit === "percent" ? String(Math.round(goal * 100)) : String(goal))} onChange={(event) => setGoalInput(event.target.value)} /></label>
         <button className="button button--primary" disabled={!goalInput} onClick={() => void saveGoal()}>Save Target</button>

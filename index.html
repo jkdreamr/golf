@@ -4,13 +4,29 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f8f8f5" />
+    <script>
+      try {
+        const theme = localStorage.getItem("pin-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+    <style>
+      html { color-scheme: light; background: #f8f8f5 }
+      html[data-theme="dark"] { color-scheme: dark; background: #121316 }
+      #launch-mark { position: fixed; inset: 0; display: grid; place-items: center; color: #1d3add }
+      html[data-theme="dark"] #launch-mark { color: #aab6ff }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme]) { color-scheme: dark; background: #121316 }
+        html:not([data-theme]) #launch-mark { color: #aab6ff }
+      }
+    </style>
     <meta name="description" content="A private, local-first golf journal for better rounds and more intentional practice." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <title>Pin: Know your game</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="launch-mark" aria-hidden="true"><svg width="64" height="64" viewBox="0 0 32 32" fill="none"><path d="M29 16c0 7-5 12-12 13C8 30 3 24 3 17S7 4 14 3c8-1 15 5 15 13Z M24 16c0 5-3 7-8 8-5 0-8-2-8-7s3-9 7-9c5-1 9 3 9 8Z M19 16c0 2-1 4-3 4s-3-1-3-3 1-4 3-4 3 1 3 3Z" stroke="currentColor" stroke-width="1.65"/></svg></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
