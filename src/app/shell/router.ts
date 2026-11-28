@@ -12,6 +12,10 @@ export function isStandalone() {
 export function parseRoute(hash: string, standalone = false): Route {
   const [path, query] = hash.replace(/^#\/?/, "").split("?", 2);
   const params = new URLSearchParams(query);
+  const round = /^(record|round)\/([^/]+)$/.exec(path);
+  const session = /^practice\/session\/([^/]+)$/.exec(path);
+  if (round) return { page: round[1] === "record" ? "record" : "journal", recordId: new URLSearchParams("id=" + round[2].replaceAll("+", "%2B")).get("id") ?? undefined };
+  if (session) return { page: "practice", sessionId: new URLSearchParams("id=" + session[1].replaceAll("+", "%2B")).get("id") ?? undefined };
   const page = path === "settings" ? "data" : pages.find((item) => item === path) ?? (path || standalone ? "home" : "landing");
   return { page, recordId: params.get("round") || undefined, sessionId: params.get("session") || undefined };
 }

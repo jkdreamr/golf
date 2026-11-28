@@ -13,6 +13,15 @@ test("opens the app, moves through history and inspects a source round", async (
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog", { name: "Search Pin" })).toBeVisible();
   await page.keyboard.press("Escape");
+  await page.keyboard.press("r");
+  const picker = page.getByRole("dialog", { name: "What are you recording?" });
+  await expect(picker).toBeVisible();
+  const handle = (await picker.locator(".sheet-handle").boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 + 114, { steps: 4 });
+  await page.mouse.up();
+  await expect(picker).toHaveCount(0);
   await page.keyboard.press("j");
   await expect(page.getByRole("heading", { name: "Journal", exact: true })).toBeVisible();
   if ((page.viewportSize()?.width ?? 0) >= 1120) {
@@ -20,7 +29,7 @@ test("opens the app, moves through history and inspects a source round", async (
     const chart = page.getByRole("slider", { name: "Select Round on Chart" });
     await chart.press("Home");
     const inspector = page.getByRole("complementary", { name: "Source record inspector" });
-    await expect(inspector.getByRole("link", { name: "Open scorecard" })).toBeVisible();
+    await expect(inspector.getByRole("link", { name: "Open scorecard" })).toBeInViewport();
     await inspector.getByRole("link", { name: "Open scorecard" }).click();
     await expect(page).toHaveURL(/#demo\?round=/);
   }
@@ -47,6 +56,7 @@ test("standalone first launch onboards once and recovers a round from storage", 
   const reopened = await context.newPage();
   await reopened.goto("/");
   await expect(reopened.getByRole("dialog", { name: "Welcome to Pin" })).toHaveCount(0);
+  await expect(reopened.getByRole("link", { name: "Resume active round" })).toBeInViewport();
   await reopened.getByRole("link", { name: "Resume active round" }).click();
   const recorder = reopened.getByRole("dialog", { name: "Record round" });
   await expect(recorder).toBeVisible();

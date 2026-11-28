@@ -1,16 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
-import type { JournalKind, Round } from "../domain/types";
-import { db } from "../data/database";
-import { createJournalEntry } from "../data/journal";
-import { getScoreToPar } from "../stats/engine";
-import { Dialog, EmptyState, Icon, SignedScore, formatDate } from "./common";
-import { hidesUnfinishedTournamentStats } from "./round-privacy";
-import { RoundSignature } from "./ui/round-signature";
+import type { JournalKind, Round } from "../../domain/types";
+import { useJournalEntries, usePracticeSessions } from "../../data/hooks";
+import { createJournalEntry } from "../../data/journal";
+import { getScoreToPar } from "../../stats/engine";
+import { Dialog, EmptyState, Icon, SignedScore, formatDate } from "../common";
+import { hidesUnfinishedTournamentStats } from "../../domain/round-privacy";
+import { RoundSignature } from "../ui/round-signature";
 
 export function Journal({ rounds, onRound, showNote, onNoteClose }: { rounds: Round[]; onRound: (round: Round) => void; showNote: boolean; onNoteClose: () => void }) {
-  const entries = useLiveQuery(() => db.journalEntries.toArray(), []) ?? [];
-  const sessions = useLiveQuery(() => db.practiceSessions.toArray(), []) ?? [];
+  const entries = useJournalEntries() ?? [];
+  const sessions = usePracticeSessions() ?? [];
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   const [selected, setSelected] = useState<{ title: string; body: string; detail: string } | null>(null);

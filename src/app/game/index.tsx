@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import type { PracticeSession, Round } from "../domain/types";
-import { getScoreToPar, summarizePerformance } from "../stats/engine";
-import { hidesUnfinishedTournamentStats } from "./round-privacy";
-import { db } from "../data/database";
-import { Dialog, EmptyState, ListRow, SignedScore, formatDate, formatNumber, formatPercent } from "./common";
-import { Chart, weightedAverage } from "./ui/chart";
-import { trendDirection } from "./chart-curve";
+import type { PracticeSession, Round } from "../../domain/types";
+import { getScoreToPar, summarizePerformance } from "../../stats/engine";
+import { hidesUnfinishedTournamentStats } from "../../domain/round-privacy";
+import { db } from "../../data/database";
+import { Dialog, EmptyState, ListRow, SignedScore, formatDate, formatNumber, formatPercent } from "../common";
+import { Chart, weightedAverage } from "../ui/chart";
+import { trendDirection } from "../ui/chart-curve";
 
 type MetricId = "scoring" | "fir" | "gir" | "scrambling" | "putts" | "penalties" | string;
 type RangeId = "5r" | "20r" | "1y" | "all";
@@ -121,7 +121,7 @@ export function PerformanceExplorer({
   const pointsFor = (items: Round[]) => items.map((round) => ({ round, ...(metric === "scoring" ? scoringPoint(round, toPar) : valueForRound(round, metric)) })).filter((point): point is ChartPoint => point.value !== null);
   const chartPoints = pointsFor(ranged);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const inspectIndex = (index: number | null) => { setActiveIndex(index); if (index !== null) onInspectRound?.(chartPoints[index]?.round); };
+  const inspectPoint = (id: string) => onInspectRound?.(chartPoints.find((point) => point.round.id === id)?.round);
   const [sheet, setSheet] = useState("");
   const safeIndex = Math.min(activeIndex ?? chartPoints.length - 1, Math.max(0, chartPoints.length - 1));
   const summary = summarizePerformance(ranged);
@@ -173,8 +173,8 @@ export function PerformanceExplorer({
     {rounds.length === 0 ? <EmptyState title="Your first round starts here" action={<button className="button button--primary" onClick={onStartRound}>Record a Round</button>} /> : <>
     <section className="pin-analytics">
       <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
-        {chartPoints.length ? <Chart key={metric + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={inspectIndex} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
-        <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" aria-pressed={range === id} key={id} onClick={() => { setRange(id); setActiveIndex(null); }}>{label}</button>)}</div>
+        {chartPoints.length ? <Chart key={metric + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} onInspectPoint={inspectPoint} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>No recorded outcomes.</p></div>}
+        <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" aria-pressed={range === id} key={id} onClick={() => { setRange(id); setActiveIndex(null); onInspectRound?.(undefined); }}>{label}</button>)}</div>
       </div>
       <div className="pin-game-side">
         <div className="performance-summary" aria-label="Summary statistics">

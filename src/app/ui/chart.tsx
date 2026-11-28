@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { formatNumber, formatPercent } from "../common";
-import { datePositions, monotoneCurve, trendDirection } from "../chart-curve";
+import { datePositions, monotoneCurve, trendDirection } from "./chart-curve";
 
 export type ChartUnit = "number" | "percent";
 export interface ChartDatum { id: string; timestamp: number; label: string; detail: string; value: number; recorded: number }
@@ -29,6 +29,7 @@ export function Chart({
   showAverage = false,
   activeIndex,
   onActiveIndexChange,
+  onInspectPoint,
   onOpenPoint
 }: {
   points: ChartDatum[];
@@ -44,6 +45,7 @@ export function Chart({
   showAverage?: boolean;
   activeIndex: number;
   onActiveIndexChange: (index: number) => void;
+  onInspectPoint?: (id: string) => void;
   onOpenPoint?: (id: string) => void;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -110,6 +112,7 @@ export function Chart({
       tick.current = index;
       if (pointer.current !== null) navigator.vibrate?.(1);
       onActiveIndexChange(index);
+      if (points[index]) onInspectPoint?.(points[index].id);
     });
   }
 
@@ -165,7 +168,9 @@ export function Chart({
           tick.current = null;
           setCursor(null);
           setSettled(false);
-          onActiveIndexChange(Math.max(0, Math.min(points.length - 1, index)));
+          const next = Math.max(0, Math.min(points.length - 1, index));
+          onActiveIndexChange(next);
+          if (points[next]) onInspectPoint?.(points[next].id);
         }}>
       <svg
         ref={svgRef}
@@ -202,4 +207,3 @@ export function Chart({
     </div>
   );
 }
-

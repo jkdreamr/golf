@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "../data/database";
-import { makeTemplate } from "../data/templates";
-import type { StatField, StatTemplate } from "../domain/types";
-import { Dialog } from "./common";
+import { db } from "../../data/database";
+import { makeTemplate } from "../../data/templates";
+import type { StatField, StatTemplate } from "../../domain/types";
+import { Dialog } from "../common";
 
 const kinds: StatField["kind"][] = ["number", "boolean", "category", "rating", "text"];
 function newField(): StatField {

@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import type { Round } from "../domain/types";
-import { createBackup, parseBackup, restoreBackup } from "../data/backup";
-import { seedDefaults } from "../data/templates";
-import { columnNames, defaultMapping, exportSheet, importRounds, previewImport, readSheet, type Mapping, type Sheet } from "../data/spreadsheet";
-import { Dialog, ListRow } from "./common";
+import type { Round } from "../../domain/types";
+import { createBackup, parseBackup, restoreBackup } from "../../data/backup";
+import { seedDefaults } from "../../data/templates";
+import { columnNames, defaultMapping, exportSheet, importRounds, previewImport, readSheet, type Mapping, type Sheet } from "../../data/spreadsheet";
+import { Dialog, ListRow } from "../common";
 import { TemplateManager } from "./templates";
 
 export function PrintableSheet({ onClose }: { onClose: () => void }) {
@@ -69,6 +69,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
   return <div className="page-content data-page">
     <div className="page-heading"><h1>Settings</h1></div>
     <div className="pin-group">
+      <a href="#courses" className="pin-row workspace-course-link"><span className="pin-row__copy"><strong>Courses</strong></span></a>
       <ListRow title="Appearance" detail={theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System"} onClick={() => setSection("Appearance")} />
       {["Templates", "Import", "Export", "Backup & restore"].map((name) => <ListRow key={name} title={name} onClick={() => setSection(name)} />)}
       <ListRow title="Print stat sheet" onClick={onPrint} />

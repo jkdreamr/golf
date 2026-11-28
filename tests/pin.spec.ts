@@ -124,7 +124,7 @@ test("spreadsheet keeps distraction-free tournament controls hidden after switch
   await expect(spreadsheet.getByRole("combobox", { name: "Hole 1 fairway", exact: true })).toBeEnabled();
 });
 
-test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile, colorScheme }) => {
+test("interactive landing and direct chart scrubbing use isolated sample data", async ({ page, isMobile, browserName, colorScheme }) => {
   await page.goto("/");
   const positive = colorScheme === "dark" ? "rgb(111, 197, 157)" : "rgb(17, 100, 66)";
   const negative = colorScheme === "dark" ? "rgb(240, 139, 132)" : "rgb(189, 63, 63)";
@@ -187,7 +187,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await chart.press("End");
   const x = bounds.x + bounds.width / 2 + 6;
   const y = bounds.y + bounds.height / 2;
-  const touch = isMobile ? await page.context().newCDPSession(page) : null;
+  const touch = isMobile && browserName === "chromium" ? await page.context().newCDPSession(page) : null;
   if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   else {
     await page.mouse.move(x, y);
@@ -203,6 +203,10 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
     await touch.detach();
   } else await page.mouse.up();
   await expect(chart).toHaveAttribute("aria-valuenow", "4");
+  if (isMobile && browserName === "webkit") {
+    await page.touchscreen.tap(x, y);
+    await expect(chart).toHaveAttribute("aria-valuenow", "4");
+  }
   await button(page, "More metrics").click();
   await page.getByRole("checkbox", { name: "Moving average" }).check();
   await page.getByRole("dialog", { name: "More metrics" }).getByRole("button", { name: "Close dialog" }).click();
@@ -211,7 +215,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(page.getByRole("heading", { name: "No activity yet." })).toBeVisible();
 });
 
-test("Game compares equivalent scoring windows and keeps tile values on one line", async ({ page, isMobile, colorScheme }) => {
+test("Game compares equivalent scoring windows and keeps tile values on one line", async ({ page, colorScheme }) => {
   const rows = Array.from({ length: 10 }, (_, i) => `Course ${i + 1},2025-01-${10 + i},Blue,9,1,4,${i < 5 ? 5 : 4},2,hit`);
   await page.goto("/#data");
   await button(page, "Import").click();
@@ -228,7 +232,7 @@ test("Game compares equivalent scoring windows and keeps tile values on one line
   await expect(page.getByText("To par per 18 · 5 rounds")).toBeVisible();
   await expect(page.getByText("−18.0 vs previous 5", { exact: true })).toHaveAttribute("data-direction", "better");
   await expect(page.locator(".chart-line")).toHaveCSS("stroke", colorScheme === "dark" ? "rgb(176, 177, 183)" : "rgb(97, 99, 106)");
-  await expect(page.locator(".performance-chart")).toHaveCSS("height", isMobile ? "220px" : "320px");
+  await expect(page.locator(".performance-chart")).toHaveCSS("height", page.viewportSize()!.width <= 720 ? "220px" : "320px");
   const values = page.locator(".performance-summary .metric-summary strong");
   await expect(values).toHaveCount(4);
   for (const value of await values.all()) {
@@ -295,6 +299,8 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   await expect(progress).toBeVisible();
   await expect(page.getByText("Saved on this Device", { exact: true })).toBeAttached();
   await page.reload();
+  await expect(modal).toBeVisible();
+  await button(page, "Close round").click();
   await button(page, /Resume Round: Juniper Live/).click();
   await button(page, /Go to hole 9, recorded/i).click();
   await expect(score).toHaveValue("4");

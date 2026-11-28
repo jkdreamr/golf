@@ -21,7 +21,7 @@ export function Workspace({ page, standalone, round, practice, onRecord, onSearc
         {links.map(({ id, name }) => <a href={routeHref(id)} key={id} data-nav={id} aria-current={page === id ? "page" : undefined}><Icon name={id} size={20} /><span>{name}</span></a>)}
         <button className="button button--primary workspace-record" aria-label="Record" onClick={onRecord}><Icon name="plus" size={24} /><span>Record</span></button>
       </nav>
-      {resume && <a className="workspace-resume" href={resume.href} aria-label={resume.label}><span>In progress</span><strong>{resume.title}</strong><Icon name="chevron" size={16} /></a>}
+      {resume && <a className="workspace-resume" href={resume.href} aria-label={resume.label}><span>Resume session</span><strong>{resume.title}</strong><Icon name="chevron" size={16} /></a>}
       <a href="#data" className="workspace-settings" aria-current={page === "data" ? "page" : undefined}><Icon name="settings" size={19} /><span>Settings</span></a>
     </aside>
     <div className="workspace-canvas">{children}</div>

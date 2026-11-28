@@ -2,23 +2,23 @@
 
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useLiveQuery } from "dexie-react-hooks";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Round } from "./domain/types";
-import { db, demoDb } from "./data/database";
+import { usePracticeSessions, useRounds } from "./data/hooks";
 import { DEMO_ROUNDS, seedDemo } from "./data/demo";
 import { seedDefaults } from "./data/templates";
 import { applyHoleChanges } from "./data/rounds";
-import { PerformanceExplorer, SampleChart } from "./app/analytics";
-import { Dialog, EmptyState, Icon, PinMark } from "./app/common";
-import { DataPage, PrintableSheet } from "./app/data";
+import { PerformanceExplorer, SampleChart } from "./app/game";
+import { Dialog, EmptyState, Icon, ListRow, PinMark } from "./app/common";
+import { DataPage, PrintableSheet } from "./app/home/settings";
 import { Journal } from "./app/journal";
 import { PracticePage } from "./app/practice";
-import { LivingScorecard, RoundInstrument, RoundRecorder, RoundSetupDialog } from "./app/round";
+import { RoundInstrument, RoundRecorder, RoundSetupDialog } from "./app/play";
+import { Courses } from "./app/play/courses";
+import { LivingScorecard } from "./app/ui/scorecard";
 import { Home } from "./app/home";
 import { isStandalone, routeHref, useRoute } from "./app/shell/router";
 import { Workspace } from "./app/shell/workspace";
-import { ListRow } from "./app/common";
 import "./styles/system.css";
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -65,11 +65,11 @@ function App() {
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [onboarding, setOnboarding] = useState(() => isStandalone() && localStorage.getItem("pin-onboarded") !== "yes");
-  const practiceSessions = useLiveQuery(() => isPersonal ? db.practiceSessions.orderBy("startedAt").reverse().toArray() : [], [isPersonal]) ?? [];
-  const loadedRounds = useLiveQuery(() => isPersonal ? db.rounds.orderBy("startedAt").reverse().toArray() : [], [isPersonal]);
+  const practiceSessions = usePracticeSessions(isPersonal ? "personal" : "none") ?? [];
+  const loadedRounds = useRounds(isPersonal ? "personal" : "none");
   const rounds = isPersonal ? loadedRounds ?? [] : [];
-  const demoRounds = useLiveQuery(() => page === "demo" ? demoDb.rounds.orderBy("startedAt").toArray() : [], [page]) ?? [];
-  const demoPractice = useLiveQuery(() => page === "demo" ? demoDb.practiceSessions.toArray() : [], [page]) ?? [];
+  const demoRounds = useRounds(page === "demo" ? "demo" : "none") ?? [];
+  const demoPractice = usePracticeSessions(page === "demo" ? "demo" : "none") ?? [];
   const round = (page === "demo" ? demoRounds : rounds).find((item) => item.id === route.recordId);
   const { needRefresh: [needsRefresh], offlineReady: [offlineReady], updateServiceWorker } = useRegisterSW();
 
@@ -149,7 +149,8 @@ function App() {
       {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />}
       {page === "journal" && <Journal rounds={rounds} onRound={openRound} showNote={dialog === "note"} onNoteClose={() => setDialog(null)} />}
       {page === "practice" && <PracticePage key={route.sessionId ?? "practice"} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />}
-      {(page === "data" || page === "courses") && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={() => void install()} />}
+      {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={() => void install()} />}
+      {page === "courses" && <Courses onRecord={onStartRound} />}
       {page === "demo" && <><div className="page-content demo-workspace">
         <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#home" className="button button--secondary">Start with Your Own Data</a></div>
         <DemoScorecard key={round?.id ?? "default"} round={round} />

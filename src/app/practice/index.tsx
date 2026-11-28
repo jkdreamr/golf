@@ -1,9 +1,10 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
-import type { DrillKind, PracticeAttempt, PracticeRoutine, PracticeSession } from "../domain/types";
-import { db } from "../data/database";
-import { addPracticeAttempt, createRoutine, finishPractice, startPractice, undoPracticeAttempt, updatePracticeNotes } from "../data/practice";
-import { Dialog, EmptyState, Fullscreen, Icon, ListRow, formatDate, formatNumber } from "./common";
+import type { DrillKind, PracticeAttempt, PracticeRoutine, PracticeSession } from "../../domain/types";
+import { db } from "../../data/database";
+import { usePracticeRoutines, usePracticeSessions } from "../../data/hooks";
+import { readSessionRoutine } from "../../practice/session";
+import { addPracticeAttempt, createRoutine, finishPractice, startPractice, undoPracticeAttempt, updatePracticeNotes } from "../../data/practice";
+import { Dialog, EmptyState, Fullscreen, Icon, ListRow, formatDate, formatNumber } from "../common";
 
 const drillKinds: Array<{ id: DrillKind; label: string; unit: string }> = [
   { id: "putting-ladder", label: "Putting ladder", unit: "ft" },
@@ -54,8 +55,8 @@ function PersonalRecords({ sessions }: { sessions: PracticeSession[] }) {
 }
 
 export function PracticePage({ resumeId, onResumeExit }: { resumeId?: string; onResumeExit?: () => void } = {}) {
-  const storedRoutines = useLiveQuery(() => db.routines.orderBy("name").toArray(), []);
-  const sessions = useLiveQuery(() => db.practiceSessions.orderBy("startedAt").reverse().toArray(), []) ?? [];
+  const storedRoutines = usePracticeRoutines();
+  const sessions = usePracticeSessions() ?? [];
   const routines = storedRoutines ?? [];
   const [sessionOverride, setActiveSession] = useState<PracticeSession | null>(null);
   const [activeRoutine, setActiveRoutine] = useState<PracticeRoutine | null>(null);
@@ -74,7 +75,7 @@ export function PracticePage({ resumeId, onResumeExit }: { resumeId?: string; on
   }
 
   function resume(session: PracticeSession) {
-    const routine = session.routineSnapshot === undefined ? routines.find((item) => item.id === session.routineId) ?? null : session.routineSnapshot;
+    const routine = readSessionRoutine(session, routines);
     setActiveRoutine(routine);
     setActiveSession(session);
   }
@@ -83,7 +84,7 @@ export function PracticePage({ resumeId, onResumeExit }: { resumeId?: string; on
     return (
       <PracticeRunner
         session={activeSession}
-        routine={activeSession.routineSnapshot === undefined ? activeRoutine ?? routines.find((routine) => routine.id === activeSession.routineId) ?? null : activeSession.routineSnapshot}
+        routine={activeRoutine ?? readSessionRoutine(activeSession, routines)}
         previous={completed.filter((session) => session.routineId === activeSession.routineId)}
         onSessionChange={setActiveSession}
         onFinish={async () => {
