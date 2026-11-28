@@ -65,10 +65,9 @@ function MappedBook({ courseId }: { courseId: string }) {
         <button type="button" aria-label="Next hole" disabled={number === data.asset.pack.holes.length} onClick={() => setNumber(number + 1)}>›</button>
       </div>
       <div className="yardage-spread">
-        <figure className="hole-sheet">
+        <div className="hole-sheet">
           <HoleDiagram key={number} hole={hole} />
-          <figcaption><CourseAttribution /> · <a href={data.asset.pack.source}>Source map</a> · <time>{data.asset.pack.timestamp.slice(0, 10)}</time></figcaption>
-        </figure>
+        </div>
         <aside className="yardage-inspector" aria-label="Hole details">
           <div className="yardage-inspector-head">
             <h2>Hole {number}</h2>
@@ -81,6 +80,7 @@ function MappedBook({ courseId }: { courseId: string }) {
             <CourseBrief courseId={courseId} />
           </div>
         </aside>
+        <p className="hole-credit"><CourseAttribution /> · <a href={data.asset.pack.source}>Source map</a> · <time>{data.asset.pack.timestamp.slice(0, 10)}</time></p>
       </div>
       <footer className="yardage-actions yardage-control">
         <button className="button button--secondary" type="button" disabled={saved === undefined || saving} onClick={() => void togglePack()}>{saved ? "Remove offline pack" : "Save offline pack"}</button>
