@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
 
+const routineRow = (page: Page, name: string) => page.getByRole("region", { name: "Routines" }).getByRole("button", { name: new RegExp(`^${name}\\b`) });
+
 async function library(page: Page) {
   await page.goto("/#home");
   await page.goto("/#practice");
@@ -43,7 +45,7 @@ test("multi-drill routine progresses across drills, resumes from its snapshot an
 
   await page.reload();
   await page.getByRole("button", { name: /New routine/ }).first().waitFor();
-  await button(page, "Green combine").click();
+  await page.getByRole("region", { name: "Routines" }).getByRole("button", { name: /^Green combine/ }).click();
   await page.getByRole("button", { name: /^Edit$/ }).click();
   await page.getByLabel("Name").fill("Green combine v2");
   await page.getByRole("button", { name: /^2\. Lag putting/ }).click();
@@ -52,7 +54,7 @@ test("multi-drill routine progresses across drills, resumes from its snapshot an
   await button(page, "Save routine").click();
 
   await library(page);
-  await button(page, "Resume Green combine").click();
+  await page.getByRole("region", { name: "In progress" }).getByRole("button", { name: /^Green combine/ }).click();
   await expect(runner.getByText("Drill 2 of 2 · Lag putting")).toBeVisible();
   await expect(button(page, "Inside 3 ft")).toBeVisible();
   await button(page, "Short").click();
@@ -77,7 +79,7 @@ test("batch entry, attempt editing and favorites persist", async ({ page }) => {
   await expect(page.getByRole("listitem").first()).toContainText("Putting ladder");
   await expect(button(page, "Remove Putting ladder from favorites")).toHaveAttribute("aria-pressed", "true");
 
-  await button(page, "Putting ladder").click();
+  await routineRow(page, "Putting ladder").click();
   await page.getByRole("button", { name: /^Start/ }).click();
   await button(page, "Enter set").click();
   await page.getByRole("dialog", { name: "Enter 3 ft as a set" }).getByRole("button", { name: "4", exact: true }).click();
@@ -86,11 +88,11 @@ test("batch entry, attempt editing and favorites persist", async ({ page }) => {
   await button(page, "Log").click();
   const log = page.getByRole("dialog", { name: "Attempts" });
   await expect(log.getByRole("button", { name: /^Edit attempt/ })).toHaveCount(5);
-  await log.getByRole("button", { name: /^Edit attempt 1:/ }).click();
+  await log.getByRole("button", { name: /^Edit attempt 1\b/ }).click();
   await log.getByRole("button", { name: "Missed", exact: true }).click();
   await log.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(log.getByRole("button", { name: /^Edit attempt 1: 3 ft · missed/ })).toBeVisible();
-  await log.getByRole("button", { name: /^Edit attempt 5:/ }).click();
+  await expect(log.getByRole("button", { name: /^Edit attempt 1\b.*3 ft · missed/ })).toBeVisible();
+  await log.getByRole("button", { name: /^Edit attempt 5\b/ }).click();
   await log.getByRole("button", { name: "Delete" }).click();
   await log.getByRole("button", { name: "Confirm delete" }).click();
   await expect(log.getByRole("button", { name: /^Edit attempt/ })).toHaveCount(4);
@@ -102,18 +104,18 @@ test("batch entry, attempt editing and favorites persist", async ({ page }) => {
 
 test("wedge calibration fills a club and swing matrix; gapping keeps carry and total apart", async ({ page }) => {
   await library(page);
-  await button(page, "Wedge distance matrix").click();
+  await routineRow(page, "Wedge distance matrix").click();
   await page.getByRole("button", { name: /^Start/ }).click();
-  await page.getByRole("button", { name: /^SW Full/ }).click();
+  await page.getByRole("button", { name: /^SW Full,/ }).click();
   for (const carry of ["84", "88"]) {
     for (const digit of carry) await button(page, digit).click();
     await button(page, "Save").click();
   }
-  await expect(page.getByRole("button", { name: "SW Full: average 86 yards from 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^SW Full, average 86 yards, shots 2\/3/ })).toBeVisible();
   await button(page, "Pause practice").click();
 
   await library(page);
-  await button(page, "Club gapping").click();
+  await routineRow(page, "Club gapping").click();
   await page.getByRole("button", { name: /^Start/ }).click();
   for (const digit of "150") await button(page, digit).click();
   await button(page, "Next").click();
@@ -135,7 +137,7 @@ test("wedge calibration fills a club and swing matrix; gapping keeps carry and t
 
 test("approach targets survive a reload and desktop shortcuts record and undo", async ({ page }) => {
   await library(page);
-  await button(page, "Random approach challenge").click();
+  await routineRow(page, "Random approach challenge").click();
   await page.getByRole("button", { name: /^Start/ }).click();
   const target = page.locator(".ps-target strong");
   const first = await target.textContent();
@@ -143,11 +145,11 @@ test("approach targets survive a reload and desktop shortcuts record and undo", 
   const second = await target.textContent();
   expect(second).not.toBe(first);
   await page.reload();
-  await page.getByRole("button", { name: "Resume Random approach challenge" }).click();
+  await page.getByRole("region", { name: "In progress" }).getByRole("button", { name: /^Random approach challenge/ }).click();
   await expect(target).toHaveText(second!);
   await expect(page.getByText("Shot 2 of 10")).toBeVisible();
   if ((page.viewportSize()?.width ?? 0) >= 1000) {
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("h");
     await expect(page.getByText("Shot 3 of 10")).toBeVisible();
     await page.keyboard.press("Control+z");
     await expect(page.getByText("Shot 2 of 10")).toBeVisible();

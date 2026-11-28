@@ -396,7 +396,7 @@ const drills = [
 async function openRoutine(page: Page, name: string) {
   await page.goto("/#home");
   await page.goto("/#practice");
-  await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("region", { name: "Routines" }).getByRole("button", { name: new RegExp(`^${name.replace(/[&]/g, "\\$&")}\\b`) }).click();
   await page.getByRole("button", { name: /^Start/ }).click();
 }
 
