@@ -4,27 +4,25 @@ import type { HoleMap } from "../../data/course-catalog";
 type Point = { x: number; y: number };
 type Camera = Point & { zoom: number };
 const home: Camera = { x: 0, y: 0, zoom: 1 };
-const kinds = ["water", "fairway", "tee", "bunker", "green"];
-const contours = Array.from({ length: 42 }, (_, index) => {
-  const h = index * 19 - 135;
-  return `M-460 ${h + 100}C-180 ${h + 110} -45 ${h - 96} 138 ${h - 20}S310 ${h + 108} 450 ${h + 34}S664 ${h - 44} 940 ${h + 28}`;
-});
+const kinds = ["course", "wood", "water", "cartpath", "tree_row", "fairway", "tee", "bunker", "green"];
 const clamp = (value: number, minimum: number, maximum: number) => Math.min(maximum, Math.max(minimum, value));
 
 export function fitHole(hole: HoleMap, width: number, height: number) {
-  const angle = width / height > 1.12 ? 42 : 0;
-  const radians = angle * Math.PI / 180;
-  const route = (hole.route.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const mobile = width < 600 && height > width;
+  const paths = [hole.route, ...hole.surfaces.filter(({ type }) =>
+    ["fairway", "green", "tee", "bunker"].includes(type)).map(({ d }) => d)];
   const points = [hole.tee, hole.target, ...hole.carries.map(({ xy }) => xy)];
-  for (let i = 0; i + 1 < route.length; i += 2) points.push([route[i], route[i + 1]]);
-  const projected = points.map(([x, y]) => ({
-    x: x * Math.cos(radians) - y * Math.sin(radians),
-    y: x * Math.sin(radians) + y * Math.cos(radians)
-  }));
-  const xs = projected.map(({ x }) => x), ys = projected.map(({ y }) => y);
+  for (const path of paths) {
+    const coords = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    for (let i = 0; i + 1 < coords.length; i += 2) points.push([coords[i], coords[i + 1]]);
+  }
+  // Course assets already project the tee-to-green axis straight up.
+  const xs = points.map(([x]) => x), ys = points.map(([, y]) => y);
   const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
-  const fit = Math.min(width * .76 / Math.max(1, right - left), height * .81 / Math.max(1, bottom - top));
-  return { angle, fit, x: (left + right) / 2, y: (top + bottom) / 2 };
+  const fit = Math.min(width * (mobile ? .65 : .90) / Math.max(1, right - left),
+    (height - (mobile ? 164 : 52)) * .90 / Math.max(1, bottom - top));
+  return { fit, x: (left + right) / 2, y: (top + bottom) / 2,
+    screenX: width * (mobile ? .62 : .50), screenY: height / 2 - (mobile ? 16 : 0) };
 }
 
 export function moveCamera(camera: Camera, factor: number, from: Point, to: Point, width: number, height: number): Camera {
@@ -46,9 +44,10 @@ export function HoleDiagram({ hole }: { hole: HoleMap }) {
   const pointers = useRef(new Map<number, Point>());
   const [size, setSize] = useState({ width: 480, height: 530 });
   const [camera, setCamera] = useState(home);
-  const grid = useId();
+  const fairway = useId();
   const { width, height } = size;
-  const { angle, fit, x, y } = fitHole(hole, width, height);
+  const { fit, x, y, screenX, screenY } = fitHole(hole, width, height);
+  const mobile = width < 600 && height > width;
   useLayoutEffect(() => {
     const node = frame.current;
     if (!node) return;
@@ -101,25 +100,26 @@ export function HoleDiagram({ hole }: { hole: HoleMap }) {
   return <div className="hole-diagram" ref={frame}>
     <svg ref={svg} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Mapped route for hole ${hole.number}`}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-      <defs><pattern id={grid} width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="currentColor" opacity=".13" /></pattern></defs>
-      <rect width={width} height={height} fill={`url(#${grid})`} />
-      <g transform={`translate(${width / 2} ${height / 2})`}>
+      <defs><linearGradient id={fairway} x2="100%" y2="20%">
+        <stop className="fairway-light" /><stop className="fairway-shade" offset="100%" />
+      </linearGradient></defs>
+      <g transform={`translate(${screenX} ${screenY})`}>
         <g className="hole-camera" transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}>
-          <g transform={`scale(${fit}) translate(${-x} ${-y}) rotate(${angle})`}>
-            <g className="hole-contours">{contours.map((d) => <path key={d} d={d} />)}</g>
+          <g transform={`scale(${fit}) translate(${-x} ${-y})`}>
             {kinds.flatMap((kind) => hole.surfaces.filter(({ type }) => type === kind).map(({ d }, index) =>
-              <path key={`${kind}-${index}`} className={`hole-surface hole-map-${kind}`} d={d} fillRule="evenodd" />))}
+              <path key={`${kind}-${index}`} className={`hole-surface hole-map-${kind}`} d={d} fillRule="evenodd"
+                fill={kind === "fairway" ? `url(#${fairway})` : undefined} />))}
             {hole.neighbors.map((d, index) => <path key={index} className="hole-map-route hole-neighbor" d={d} />)}
             <path className="hole-map-route hole-route-halo" d={hole.route} />
             <path className="hole-map-route" d={hole.route} />
-            <g className="hole-tee" transform={`translate(${hole.tee.join(" ")}) rotate(${-angle})`}><circle r="9" /><circle r="2.5" /><text x="0" y="25">Tee</text></g>
-            <g className="hole-pin" transform={`translate(${hole.target.join(" ")}) rotate(${-angle})`}><circle r="11.5" /><path d="M-3 5V-6L5-3-3 0" /></g>
-            {hole.carries.map(({ xy, number }) => <g key={number} className="hole-hazard" transform={`translate(${xy.join(" ")}) rotate(${-angle})`}><circle r="8" /><text y=".5" dominantBaseline="middle">{number}</text></g>)}
+            <g className="hole-tee" transform={`translate(${hole.tee.join(" ")})`}><circle r="9" /><circle r="2.5" /><text x="0" y="25">Tee</text></g>
+            <g className="hole-pin" transform={`translate(${hole.target.join(" ")})`}><circle r="11.5" /><path d="M-3 5V-6L5-3-3 0" /></g>
+            {hole.carries.map(({ xy, number }) => <g key={number} className="hole-hazard" transform={`translate(${xy.join(" ")})`}><circle r="8" /><text y=".5" dominantBaseline="middle">{number}</text></g>)}
           </g>
         </g>
       </g>
-      <g className="hole-compass" transform="translate(33 34)"><circle r="18" /><path transform={`rotate(${hole.north + angle})`} d="M0-10 4 5 0 2-4 5Z" /><text y="32">N</text></g>
-      <g className="hole-scale" transform={`translate(17 ${height - 19})`}><path d={`M0 -4V0H${scaleWidth}v-4`} /><text y="-7">{scaleYards} yd</text></g>
+      <g className="hole-compass" transform={`translate(${mobile ? width - 34 : 33} ${mobile ? 118 : 34})`}><circle r="18" /><path transform={`rotate(${hole.north})`} d="M0-10 4 5 0 2-4 5Z" /><text y="32">N</text></g>
+      <g className="hole-scale" transform={`translate(17 ${height - (mobile ? 154 : 19)})`}><path d={`M0 -4V0H${scaleWidth}v-4`} /><text y="-7">{scaleYards} yd</text></g>
     </svg>
     <div className="hole-zoom yardage-control" aria-label="Map controls">
       <button type="button" aria-label="Zoom in" disabled={camera.zoom >= 4} onClick={() => zoom(1.4)}>+</button>

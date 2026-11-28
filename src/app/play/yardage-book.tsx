@@ -23,6 +23,7 @@ function MappedBook({ courseId }: { courseId: string }) {
   const [number, setNumber] = useState(1);
   const [saving, setSaving] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
+  const inspector = useRef<HTMLElement>(null);
   const saved = useLiveQuery(() => courseData.packs.get(courseId).then(Boolean, () => false), [courseId]);
   useEffect(() => {
     let active = true;
@@ -50,13 +51,16 @@ function MappedBook({ courseId }: { courseId: string }) {
     finally { setSaving(false); }
   }
   const hole = data?.asset.pack.holes[number - 1];
-  return <article className="yardage-book">
+  return <article className={hole ? "yardage-book yardage-book--mapped" : "yardage-book"}>
     <div className="yardage-top yardage-control">
       <a className="yardage-back" href="#yardage">‹ Yardage books</a>
       {hole && <button className="button button--secondary" type="button" onClick={() => window.print()}>Print hole</button>}
     </div>
     {!data || !hole ? <p role="status">{error || "Loading yardage book…"}</p> : <>
-      <header className="page-heading yardage-heading"><h1>{data.course.name}</h1></header>
+      <header className="page-heading yardage-heading">
+        <span className="hole-heading-meta" aria-hidden="true">Hole {number}{hole.par !== null && <small>Par {hole.par}</small>}</span>
+        <h1>{data.course.name}</h1>
+      </header>
       <div className="hole-strip yardage-control" role="group" aria-label="Select hole">
         <button type="button" aria-label="Previous hole" disabled={number === 1} onClick={() => setNumber(number - 1)}>‹</button>
         <div className="hole-strip-list" ref={strip}>
@@ -67,8 +71,20 @@ function MappedBook({ courseId }: { courseId: string }) {
       <div className="yardage-spread">
         <div className="hole-sheet">
           <HoleDiagram key={number} hole={hole} />
+          <div className="hole-rail yardage-control" aria-label="Mapped yardages from tee">
+            <span className="hole-rail-caption">From tee</span>
+            <GreenDistances hole={hole} />
+            {hole.carries.length > 0 && <dl className="rail-carries">
+              {hole.carries.map(({ number, label, yards }) => <div key={number}>
+                <dt><span className="carry-number">{number}</span>{label}</dt><dd>{yards}<small> yd</small></dd>
+              </div>)}
+            </dl>}
+          </div>
+          <button className="hole-details-link yardage-control" type="button" onClick={() => inspector.current?.focus()}>
+            Details <span aria-hidden="true">⌄</span>
+          </button>
         </div>
-        <aside className="yardage-inspector" aria-label="Hole details">
+        <aside className="yardage-inspector" aria-label="Hole details" ref={inspector} tabIndex={-1}>
           <div className="yardage-inspector-head">
             <h2>Hole {number}</h2>
             <p>{hole.par !== null && <span>Par {hole.par} · </span>}≈ {hole.length} yd</p>
@@ -80,7 +96,7 @@ function MappedBook({ courseId }: { courseId: string }) {
             <CourseBrief courseId={courseId} />
           </div>
         </aside>
-        <p className="hole-credit"><CourseAttribution /> · <a href={data.asset.pack.source}>Source map</a> · <time>{data.asset.pack.timestamp.slice(0, 10)}</time></p>
+        <p className="hole-credit"><CourseAttribution /> · <a href={data.asset.pack.source}>Source map</a> · <a href={data.asset.pack.contextSource}>Map layers</a> · <time>{data.asset.pack.timestamp.slice(0, 10)}</time></p>
       </div>
       <footer className="yardage-actions yardage-control">
         <button className="button button--secondary" type="button" disabled={saved === undefined || saving} onClick={() => void togglePack()}>{saved ? "Remove offline pack" : "Save offline pack"}</button>
@@ -91,10 +107,17 @@ function MappedBook({ courseId }: { courseId: string }) {
   </article>;
 }
 
+function GreenDistances({ hole }: { hole: HoleMap }) {
+  return <dl className="green-distances">{(["Back", "Center", "Front"] as const).map((label, index) => {
+    const yards = hole.distances[2 - index];
+    return <div key={label}><dt>{label}</dt><dd>{yards == null ? "—" : <>{yards}<small> yd</small></>}</dd></div>;
+  })}</dl>;
+}
+
 function HoleDistances({ hole }: { hole: HoleMap }) {
   return <>
     <p className="yardage-caption">From tee · mapped estimates</p>
-    <dl>{["Front", "Center", "Back"].map((label, index) => <div key={label}><dt>{label}</dt><dd>{hole.distances[index] == null ? "—" : `${hole.distances[index]} yd`}</dd></div>)}</dl>
+    <GreenDistances hole={hole} />
     <section className="yardage-panel">
       <h3>Hazard carries</h3>
       {hole.carries.length ? <ol className="hole-carries">{hole.carries.map(({ number, label, yards }) => <li key={number}>

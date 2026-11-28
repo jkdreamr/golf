@@ -64,6 +64,8 @@ test("opens a saved pack offline, prints a hole, and keeps private prep notes", 
   await page.getByRole("button", { name: "Hole 2", exact: true }).click();
   const map = page.getByRole("img", { name: "Mapped route for hole 2" });
   await expect(map).toBeVisible();
+  await expect(map.locator(".hole-map-course")).toHaveCount(1);
+  await expect(map.locator(".hole-map-wood").first()).toBeAttached();
   await expect(page.getByRole("heading", { name: "Hazard carries" })).toBeVisible();
   await expect(page.getByText("No scores on this hole")).toBeVisible();
   const camera = map.locator(".hole-camera");
@@ -96,6 +98,14 @@ test("opens a saved pack offline, prints a hole, and keeps private prep notes", 
   }
   await page.getByRole("button", { name: "Reset map" }).click();
   await expect(camera).toHaveAttribute("transform", "translate(0 0) scale(1)");
+  if (info.project.name.startsWith("iPhone")) {
+    const rail = page.locator(".hole-rail");
+    await expect(rail).toBeInViewport();
+    await expect(rail.getByText("Center", { exact: true })).toBeVisible();
+    expect((await map.boundingBox())?.height).toBeGreaterThanOrEqual(844);
+    await page.getByRole("button", { name: "Details", exact: true }).click();
+    await expect(page.getByRole("complementary", { name: "Hole details" })).toBeFocused();
+  }
   await page.getByLabel("Private note").fill("Aim left from the tee");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByText("Note saved")).toBeVisible();
@@ -108,6 +118,7 @@ test("opens a saved pack offline, prints a hole, and keeps private prep notes", 
   await expect(page.getByLabel("Private note")).toHaveValue("Aim left from the tee");
   await expect(page.getByRole("img", { name: "Mapped route for hole 2" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await shot(page, info, "yardage");
   if (info.project.name.startsWith("iPhone") && process.env.PIN_COURSE_SCREENSHOTS) {
     await page.getByLabel("Private note").scrollIntoViewIfNeeded();

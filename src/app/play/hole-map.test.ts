@@ -1,18 +1,23 @@
 import { expect, it } from "vitest";
 import { DEMO_ROUNDS } from "../../data/demo";
-import pilot from "../../../public/course-data/v2/relation-3570691.json";
+import stanford from "../../../public/course-data/v3/relation-3570691.json";
+import baylands from "../../../public/course-data/v3/way-23631855.json";
+import sharpPark from "../../../public/course-data/v3/way-309007558.json";
 import type { HoleMap } from "../../data/course-catalog";
 import { fitHole, moveCamera } from "./hole-map";
 import { holeScores } from "./yardage-book";
 
 it("frames each pilot hole on landscape and portrait maps", () => {
-  for (const hole of pilot.holes as unknown as HoleMap[]) {
+  for (const hole of [stanford, baylands, sharpPark].flatMap(({ holes }) => holes) as unknown as HoleMap[]) {
     const desktop = fitHole(hole, 800, 600);
-    const mobile = fitHole(hole, 390, 420);
-    expect(desktop.angle).toBe(42);
-    expect(mobile.angle).toBe(0);
+    const mobile = fitHole(hole, 390, 844);
+    expect(hole.tee[0]).toBe(hole.target[0]);
+    expect(hole.tee[1]).toBeGreaterThan(hole.target[1]);
     expect(desktop.fit).toBeGreaterThan(.5);
     expect(mobile.fit).toBeGreaterThan(.5);
+    const y = (point: [number, number]) => (point[1] - mobile.y) * mobile.fit + mobile.screenY;
+    expect(y(hole.target)).toBeGreaterThan(65);
+    expect(y(hole.tee)).toBeLessThan(740);
   }
 });
 

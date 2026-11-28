@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const revision = process.argv[2] ?? "origin/devin/pin-v3-study";
 const read = (path) => execFileSync("git", ["show", revision + ":research/v3/" + path], { cwd: root, maxBuffer: 16_000_000 });
 const json = (path) => JSON.parse(read(path));
-const output = new URL("../../public/course-data/v2/", import.meta.url);
+const output = new URL("../../public/course-data/v3/", import.meta.url);
 await mkdir(output, { recursive: true });
 const write = (name, data) => writeFile(new URL(name + ".json", output), JSON.stringify(data) + "\n");
 const modelSource = read("prototypes/hole/geometry.js").toString("base64");
@@ -15,6 +15,8 @@ const catalogBase = "prototypes/catalog/public/data/";
 const { shards, timestamp } = json(catalogBase + "manifest.json");
 const rows = new Map(shards.flatMap((shard) => json(catalogBase + shard + ".json")).map(([id, name, location]) => [id, { id, name, location }]));
 const stanford = json("prototypes/hole/public/data/stanford.json");
+const context = JSON.parse(await readFile(new URL("./pilot-context.json", import.meta.url), "utf8"));
+stanford.longitude = -122.184;
 const pilot = [["relation-3570691", stanford]];
 
 for (const [asset, id] of [["us-baylands", "way-23631855"], ["us-sharp-park", "way-309007558"]]) {
@@ -36,16 +38,45 @@ for (const [asset, id] of [["us-baylands", "way-23631855"], ["us-sharp-park", "w
   holes.sort(([a], [b]) => a - b);
   if (holes.length !== 18 || holes.some(([number], i) => number !== i + 1)) throw new Error("Ambiguous layout for " + asset);
   rows.set(id, { id, name: boundary.tags.name, location: rows.get(id)?.location ?? (asset === "us-sharp-park" ? "Pacifica" : "Palo Alto") });
-  pilot.push([id, { holes, surfaces, latitude, timestamp: raw.osm3s.timestamp_osm_base, source: "https://www.openstreetmap.org/way/" + id.split("-")[1] }]);
+  pilot.push([id, { holes, surfaces, latitude, longitude, timestamp: raw.osm3s.timestamp_osm_base, source: "https://www.openstreetmap.org/way/" + id.split("-")[1] }]);
+}
+
+function contextSurfaces(features, source, line, model) {
+  const radians = source.latitude * Math.PI / 180;
+  const metres = Math.PI * 6_371_008.8 / 180;
+  const lng = Math.cos(radians);
+  const [x0, y0] = line[0];
+  const [x1, y1] = line.at(-1);
+  const dx = (x1 - x0) * lng, dy = y1 - y0;
+  const span = Math.hypot(dx, dy);
+  const scale = model.scale / (50 * .9144);
+  const position = ([lon, lat]) => {
+    const x = ((lon - source.longitude) * 1e6 - x0) * lng, y = (lat - source.latitude) * 1e6 - y0;
+    const screenX = model.tee[0] + (x * dy - y * dx) / span * scale * metres / 1e6;
+    const screenY = model.tee[1] - (x * dx + y * dy) / span * scale * metres / 1e6;
+    return [Math.round(screenX * 10) / 10, Math.round(screenY * 10) / 10];
+  };
+  return features.flatMap(([type, geometry]) => {
+    const parts = geometry.map((part) => part.map(position));
+    const points = parts.flat();
+    if (type !== "course" && (
+      points.every(([x]) => x < -30) || points.every(([x]) => x > 510) ||
+      points.every(([, y]) => y < -70) || points.every(([, y]) => y > 600)
+    )) return [];
+    const closed = !["cartpath", "tree_row"].includes(type);
+    return [{ type, d: parts.map((part) => "M" + part.map((point) => point.join(" ")).join("L") + (closed ? "Z" : "")).join("") }];
+  });
 }
 
 for (const [id, source] of pilot) {
   rows.get(id).mapped = true;
+  const extra = context[id.split("-")[1]];
   await write(id, {
-    id, version: 2, source: source.source, timestamp: source.timestamp, license: "ODbL-1.0",
-    holes: source.holes.map(([number]) => {
-      const { par, distances, route, tee, target, surfaces, carries, neighbors, north, scale, length } = holeModel(source, number);
-      return { number, par: par >= 3 && par <= 6 ? par : null, distances, route, tee, target, surfaces, carries, neighbors, north, scale, length };
+    id, version: 3, source: source.source, timestamp: source.timestamp, contextSource: extra.source, license: "ODbL-1.0",
+    holes: source.holes.map(([number, , line]) => {
+      const model = holeModel(source, number);
+      return { ...model, number, par: model.par >= 3 && model.par <= 6 ? model.par : null,
+        surfaces: [...contextSurfaces(extra.features, source, line, model), ...model.surfaces] };
     })
   });
 }
