@@ -164,7 +164,8 @@ export function PerformanceExplorer({
     setSelectedRound(record);
     onInspectRound?.(record);
   }
-  function selectFromTap(event: React.MouseEvent<HTMLDivElement>) {
+  function selectFromPointer(event: React.PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0) return;
     const svg = (event.target as Element).closest<SVGSVGElement>(".performance-chart");
     const matrix = svg?.getScreenCTM();
     if (!matrix || !chartPoints.length) return;
@@ -269,7 +270,7 @@ export function PerformanceExplorer({
       : rounds.length === 0 ? <EmptyState title={practiceSessions.length ? "No rounds recorded" : "Your first round starts here"} action={<div className="game-start-actions"><button className="button button--primary" onClick={onStartRound}>Record a Round</button>{!isDemo && <a className="button button--secondary" href={routeHref("demo")}>Explore sample rounds</a>}</div>} /> : <>
     <section className="pin-analytics">
       <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
-        <div ref={morph.root} onPointerDownCapture={morph.interrupt} onKeyDownCapture={morph.interrupt} onClick={selectFromTap}>
+        <div ref={morph.root} onPointerDownCapture={morph.interrupt} onKeyDownCapture={morph.interrupt} onPointerUp={selectFromPointer}>
           {chartPoints.length ? <Trend key={workingView + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} onInspectPoint={inspectPoint} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>{ranged.length ? "No recorded outcomes." : "No rounds match this view."}</p></div>}
         </div>
         {chartPoints.length > 1 && <div className="game-chart-dates"><time dateTime={chartPoints[0].round.startedAt}>{formatDate(chartPoints[0].round.startedAt, dates)}</time><time dateTime={chartPoints.at(-1)!.round.startedAt}>{formatDate(chartPoints.at(-1)!.round.startedAt, dates)}</time></div>}

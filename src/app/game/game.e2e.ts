@@ -68,6 +68,12 @@ test("filters rounds, scrubs to a source, and connects an annotation to the char
   await chart.press("Home");
   await expect(chart).toHaveAttribute("aria-valuenow", "0");
   await expect(page.getByRole("link", { name: "Open source round", exact: true })).toHaveAttribute("href", "#game?round=fixture-0");
+  if (isMobile) {
+    const svg = chart.locator("svg");
+    const plot = (await svg.boundingBox())!;
+    await svg.dispatchEvent("click", { clientX: plot.x + plot.width * .75, clientY: plot.y + 48 });
+    await expect(page.getByRole("link", { name: "Annotate round" })).toHaveAttribute("href", "#journal?annotate=fixture-0");
+  }
   if ((page.viewportSize()?.width ?? 0) >= 1120) {
     await expect(page.getByRole("complementary", { name: "Source record inspector" })).toContainText("Laurel Ridge");
     if (screenshotProject) await page.screenshot({ path: info.outputPath(`source-${imageName}.png`), animations: "disabled", scale: "css" });
