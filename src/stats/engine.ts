@@ -86,6 +86,7 @@ export function summarizePerformance(rounds: Round[]): PerformanceSummary {
   const greenTallies = facts.flatMap((fact) => fact.greens ? [fact.greens] : []);
   const fairwayCount = fairwayTallies.reduce((total, tally) => total + tally.recorded, 0);
   const greenCount = greenTallies.reduce((total, tally) => total + tally.recorded, 0);
+  const aggregateMissedGreens = greenTallies.reduce((total, tally) => total + tally.recorded - tally.hits, 0);
   const holesPlayed = holes.length + facts.reduce((total, fact) => total + fact.holesPlayed, 0);
 
   return {
@@ -95,7 +96,7 @@ export function summarizePerformance(rounds: Round[]): PerformanceSummary {
     scoring: withTotals(scoring, "strokes"),
     fairways: rate(fairwayTallies.reduce((total, tally) => total + tally.hits, fairwayHits), fairwayRecorded.length + fairwayCount, fairwayEligible.length + fairwayCount),
     greens: rate(greenTallies.reduce((total, tally) => total + tally.hits, greensHit), greensRecorded.length + greenCount, holesPlayed),
-    scrambling: rate(scrambleSaves, scrambleOutcomes.length, missedGreens.length),
+    scrambling: rate(scrambleSaves, scrambleOutcomes.length, missedGreens.length + aggregateMissedGreens),
     putts: withTotals(putts, "putts"),
     penalties: withTotals(penalties, "penalties")
   };
