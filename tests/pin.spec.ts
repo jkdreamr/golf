@@ -138,6 +138,28 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   await expect(page.getByRole("spinbutton", { name: "Strokes on this Hole" })).toHaveValue("4");
 });
 
+test("adding a tee starts with a blank course card", async ({ page }) => {
+  await page.goto("/#game");
+  await button(page, "Record a Round").click();
+  await page.getByRole("textbox", { name: "Course Name" }).fill("Saved Course");
+  await page.getByRole("textbox", { name: /Tees/ }).fill("Blue");
+  await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
+  await page.getByRole("spinbutton", { name: "Hole 1 yardage", exact: true }).fill("380");
+  await button(page, "Start Round").click();
+  await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
+  await button(page, "Finish Round").click();
+  await button(page, "Record").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Record a Round", exact: true }).click();
+  await page.getByRole("combobox", { name: "Use a Saved Course" }).selectOption({ label: "Saved Course" });
+  const par = page.getByRole("spinbutton", { name: "Hole 1 par", exact: true });
+  const yardage = page.getByRole("spinbutton", { name: "Hole 1 yardage", exact: true });
+  await expect(par).toHaveValue("4");
+  await expect(yardage).toHaveValue("380");
+  await page.getByRole("combobox", { name: /Tees/ }).selectOption({ label: "Add a tee" });
+  await expect(par).toBeEmpty();
+  await expect(yardage).toBeEmpty();
+});
+
 const drills = [
   ["Putting ladder", "Made"],
   ["Lag putting", "Inside the Circle"],

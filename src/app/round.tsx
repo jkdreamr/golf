@@ -156,10 +156,8 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
                 const tee = selectedCourse.tees.find((candidate) => candidate.id === event.target.value);
                 setTeeId(tee?.id ?? "");
                 setTeeName(tee?.name ?? "");
-                if (tee) {
-                  setPars(Array.from({ length: 18 }, (_, index) => tee.pars[index] ?? null));
-                  setYardages(Array.from({ length: 18 }, (_, index) => tee.yardages[index] ?? null));
-                }
+                setPars(Array.from({ length: 18 }, (_, index) => tee?.pars[index] ?? null));
+                setYardages(Array.from({ length: 18 }, (_, index) => tee?.yardages[index] ?? null));
               }}>
                 <option value="">Add a tee</option>
                 {selectedCourse.tees.map((tee) => <option value={tee.id} key={tee.id}>{tee.name || "Unnamed tee"}</option>)}
