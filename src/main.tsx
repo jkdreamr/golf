@@ -10,7 +10,6 @@ import { seedDefaults } from "./data/templates";
 import { defaultGameFilters } from "./app/game/filters";
 import { Dialog, EmptyState, Icon, ListRow } from "./app/common";
 import { Journal } from "./app/journal";
-import { Landing } from "./app/landing";
 import { RoundRecorder, RoundSetupDialog } from "./app/play";
 import { Courses } from "./app/play/courses";
 import { LivingScorecard } from "./app/ui/scorecard";
@@ -20,6 +19,7 @@ import { isStandalone, routeHref, useRoute } from "./app/shell/router";
 import { Workspace } from "./app/shell/workspace";
 import "./styles/system.css";
 
+const Landing = lazy(() => import("./app/landing").then(({ Landing }) => ({ default: Landing })));
 const PerformanceExplorer = lazy(() => import("./app/game/explorer").then(({ PerformanceExplorer }) => ({ default: PerformanceExplorer })));
 const PracticePage = lazy(() => import("./app/practice").then(({ PracticePage }) => ({ default: PracticePage })));
 const FocusPage = lazy(() => import("./app/focus").then(({ FocusPage }) => ({ default: FocusPage })));
@@ -154,7 +154,9 @@ function App() {
     {storageError && <p className="page-content form-error" role="alert">Storage blocked. Check browser settings and reload.</p>}
     {needsRefresh && !round && <aside className="pwa-notice"><span>Update available.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
     {offlineReady && <div className="sr-only" role="status">Ready offline.</div>}
-    {page === "landing" ? <Landing onPrint={onPrint} onInstall={() => void install()} />
+    {page === "landing" ? <Suspense fallback={<main id="main" tabIndex={-1} className="app-main"><Skeleton label="Loading Pin" /></main>}>
+      <Landing onPrint={onPrint} onInstall={() => void install()} />
+    </Suspense>
       : <Workspace page={page} standalone={standalone} rounds={active} sessions={isPersonal ? practiceSessions : undefined} inspector={round?.status === "complete" ? round : page === "game" || page === "demo" || page === "viz" ? inspected : undefined} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <div className="pin-group">{["Home", "Game", "Practice", "Focus", "Journal", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}

@@ -159,7 +159,10 @@
 .yardage-hero,
 .yardage-scene__frame { position: relative; isolation: isolate; color: var(--landing-on-photo); }
 
-.yardage-hero .yardage-course img { object-position: 50% 30%; filter: brightness(1.18) saturate(1.04); }
+:is(.yardage-hero, .yardage-scene--practice, .yardage-scene--loop) .yardage-course img {
+  filter: brightness(1.18) saturate(1.04);
+}
+.yardage-hero .yardage-course img { object-position: 50% 30%; }
 .yardage-hero .yardage-course::after {
   background: linear-gradient(90deg, rgb(12 23 16 / 59%), rgb(14 30 21 / 19%) 46%, transparent 72%);
 }
@@ -278,8 +281,7 @@
 .yardage-scene__lead p { margin: 13px 0 0; font-size: clamp(1rem, 1.35vw, 1.26rem); text-shadow: var(--landing-photo-shadow); }
 .yardage-scene--score .yardage-scene__layout { grid-template-columns: minmax(0, .68fr) minmax(0, 1.32fr); }
 .yardage-scene--score .yardage-course img { object-position: 50% 61%; }
-.yardage-scene--score .yardage-course::after,
-.yardage-scene--practice .yardage-course::after {
+.yardage-scene--score .yardage-course::after {
   background: linear-gradient(90deg, rgb(9 19 13 / 64%), transparent 74%);
 }
 
@@ -394,6 +396,9 @@
   gap: clamp(23px, 4.6vw, 80px);
 }
 .yardage-scene--practice .yardage-course img { object-position: 62% 51%; }
+.yardage-scene--practice .yardage-course::after {
+  background: linear-gradient(90deg, rgb(12 23 16 / 48%), transparent 65%);
+}
 .yardage-focus-stage { display: grid; align-items: end; }
 .yardage-source,
 .yardage-focus-object { position: relative; grid-area: 1 / 1; border-radius: var(--landing-radius); }
@@ -441,7 +446,9 @@
 .yardage-scene--loop .yardage-scene__layout { justify-items: center; text-align: center; gap: clamp(12px, 2.2svh, 25px); }
 .yardage-scene--loop .yardage-scene__heading { max-width: none; }
 .yardage-scene--loop .yardage-course img { object-position: 90% 82%; scale: 1.18; }
-.yardage-scene--loop .yardage-course::after { background: radial-gradient(ellipse at 50% 45%, rgb(9 20 14 / 68%), rgb(9 20 14 / 29%) 76%); }
+.yardage-scene--loop .yardage-course::after {
+  background: radial-gradient(ellipse at 50% 48%, rgb(12 23 16 / 45%), transparent 76%);
+}
 .yardage-scene--loop .yardage-contours { width: 85vw; opacity: .36; }
 .yardage-loop { width: min(100%, 1060px); display: grid; gap: 8px; justify-items: center; }
 .yardage-orbit { position: relative; width: 100%; height: clamp(258px, 31svh, 385px); color: var(--landing-on-photo); }
@@ -550,9 +557,11 @@
   .yardage-scene--trends .yardage-scene__lead,
   .yardage-trend-object { grid-row: auto; grid-column: 1; }
   .yardage-scene--score .yardage-course::after,
-  .yardage-scene--trends .yardage-course::after,
-  .yardage-scene--practice .yardage-course::after {
+  .yardage-scene--trends .yardage-course::after {
     background: linear-gradient(180deg, rgb(9 19 13 / 58%), rgb(9 19 13 / 7%) 72%);
+  }
+  .yardage-scene--practice .yardage-course::after {
+    background: linear-gradient(180deg, rgb(12 23 16 / 45%), transparent 59%);
   }
   .yardage-score { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .yardage-score__card { padding: 0; }

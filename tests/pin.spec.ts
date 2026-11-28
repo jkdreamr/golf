@@ -57,6 +57,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await context.setOffline(true);
   const response = await page.reload();
   expect(response?.fromServiceWorker()).toBe(true);
+  await expect(page.getByRole("heading", { name: "Track less. Understand more. Play better." })).toBeVisible();
   await page.goto("/#demo");
   await expect(page.getByRole("heading", { name: "Game Trends" })).toBeVisible();
   await page.getByRole("button", { name: /^Fairways / }).click();
@@ -185,6 +186,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(button(page, /^Fairways /)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Fairways hit", exact: true })).toBeVisible();
   await button(page, "5 rounds").click();
+  await page.mouse.move(0, 0);
   const idleStroke = await svg.locator(".chart-line").evaluate((line) => getComputedStyle(line).stroke);
   await chart.press("End");
   await expect(chart).toHaveAttribute("aria-valuenow", "4");
@@ -197,6 +199,7 @@ test("interactive landing and direct chart scrubbing use isolated sample data", 
   await expect(svg.locator(".chart-baseline")).toHaveCSS("stroke-dasharray", "1px, 5px");
   await expect(svg.locator(".chart-average")).toHaveCount(0);
   await chart.press("Home");
+  await expect(chart).toHaveAttribute("aria-valuenow", "0");
   await chart.press("ArrowRight");
   await expect(chart).toHaveAttribute("aria-valuenow", "1");
   const point = svg.locator("circle");
