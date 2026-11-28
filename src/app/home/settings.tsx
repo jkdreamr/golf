@@ -1,10 +1,14 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import type { Round } from "../../domain/types";
 import { createBackup, parseBackup, restoreBackup } from "../../data/backup";
+import { usePracticeRoutines, usePreferences } from "../../data/hooks";
+import { getPreferences, updatePreferences } from "../../data/preferences";
 import { seedDefaults } from "../../data/templates";
 import { columnNames, defaultMapping, exportSheet, importRounds, previewImport, readSheet, type Mapping, type Sheet } from "../../data/spreadsheet";
-import { Dialog, ListRow } from "../common";
+import { Dialog, Icon, ListRow } from "../common";
+import { InsetGroup, Segmented } from "../ui/primitives";
 import { TemplateManager } from "./templates";
+import "./settings.css";
 
 export function PrintableSheet({ onClose }: { onClose: () => void }) {
   const [holes, setHoles] = useState(18);
@@ -49,8 +53,69 @@ export function PrintableSheet({ onClose }: { onClose: () => void }) {
   </Dialog>;
 }
 
-export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: { rounds: Round[]; onPrint: () => void; theme: "light" | "dark" | null; onThemeChange: (theme: "light" | "dark" | null) => void; onInstall: () => void }) {
-  const [section, setSection] = useState("");
+export function InstallGuide({ onClose }: { onClose: () => void }) {
+  const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const mobile = appleMobile || /Android/.test(navigator.userAgent);
+  return <Dialog title="Install Pin" className="pin-sheet" onClose={onClose}>
+    <ol className="settings-install-steps">
+      {appleMobile ? <><li>Open Pin in Safari and tap <strong>Share</strong>.</li><li>Choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li></>
+        : mobile ? <><li>Open your browser menu.</li><li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>, if available.</li></>
+        : <><li>Look for the install icon in the address bar, or open the browser menu.</li><li>Choose <strong>Install Pin</strong>, if available.</li></>}
+    </ol>
+    <p className="settings-note">Open Pin once online before taking it offline.</p>
+  </Dialog>;
+}
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+function isImportLink() {
+  const params = new URLSearchParams(location.hash.split("?")[1]);
+  return params.get("section") === "import";
+}
+
+function FavoriteRoutines() {
+  const routines = usePracticeRoutines();
+  const preferences = usePreferences();
+  const [optimistic, setOptimistic] = useState<{ previous: typeof preferences; ids: string[] }>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const favoriteIds = optimistic && optimistic.previous === preferences ? optimistic.ids : preferences?.favoriteRoutineIds ?? [];
+
+  async function toggleFavorite(id: string, checked: boolean) {
+    function apply(ids: string[]) { return checked ? [...new Set([...ids, id])] : ids.filter((favorite) => favorite !== id); }
+    setOptimistic({ previous: preferences, ids: apply(favoriteIds) });
+    setPending(true);
+    setError("");
+    try {
+      const { favoriteRoutineIds: ids } = await getPreferences();
+      await updatePreferences({ favoriteRoutineIds: apply(ids) });
+    } catch {
+      setOptimistic(undefined);
+      setError("Could not update favorites. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!routines || !preferences) return <p role="status">Loading routines…</p>;
+  return <>
+    {routines.length ? <InsetGroup>{routines.map((routine) => <label className="settings-favorite" key={routine.id}>
+      <span>{routine.name}</span><input type="checkbox" checked={favoriteIds.includes(routine.id)} disabled={pending} onChange={(event) => void toggleFavorite(routine.id, event.target.checked)} />
+    </label>)}</InsetGroup> : <p>No routines available.</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </>;
+}
+
+type Panel = "" | "Appearance" | "Templates" | "Favorite routines" | "Import" | "Export" | "Backup & restore" | "Storage info";
+const modes = [{ id: "system", label: "System" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }] as const;
+
+export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: { rounds: Round[]; onPrint: () => void; theme: "light" | "dark" | null; onThemeChange: (theme: "light" | "dark" | null) => void; onInstall?: () => void }) {
+  const [panel, setPanel] = useState<Panel>("");
+  const linkedImport = useSyncExternalStore(subscribeHash, isImportLink);
+  const section = linkedImport ? "Import" : panel;
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [mapping, setMapping] = useState<Mapping>(() => defaultMapping([]));
   const [backup, setBackup] = useState<ReturnType<typeof parseBackup> | null>(null);
@@ -58,6 +123,17 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const preview = useMemo(() => sheet ? previewImport(sheet, mapping) : null, [sheet, mapping]);
+  function closePanel() {
+    if (linkedImport) location.replace("#data");
+    setPanel("");
+    setBackup(null);
+    setError("");
+  }
+  function openPanel(next: Panel) {
+    setError("");
+    setMessage("");
+    setPanel(next);
+  }
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setMessage("");
@@ -66,21 +142,51 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
     catch (cause) { setError(cause instanceof Error ? cause.message : "Pin could not complete this action."); }
     finally { setBusy(false); }
   }
-  return <div className="page-content data-page">
-    <div className="page-heading"><h1>Settings</h1></div>
-    <div className="pin-group">
-      <a href="#courses" className="pin-row workspace-course-link"><span className="pin-row__copy"><strong>Courses</strong></span></a>
-      <ListRow title="Appearance" detail={theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System"} onClick={() => setSection("Appearance")} />
-      {["Templates", "Import", "Export", "Backup & restore"].map((name) => <ListRow key={name} title={name} onClick={() => setSection(name)} />)}
-      <ListRow title="Print stat sheet" onClick={onPrint} />
-      <ListRow title="Storage info" onClick={() => setSection("Storage info")} />
-    </div>
+  return <div className="page-content settings-book">
+    <div className="settings-title"><h1>Settings</h1></div>
     {message && <p role="status" className="notice">{message}</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
-    {section && <Dialog title={section} className="pin-sheet" onClose={() => setSection("")}>
-    {section === "Appearance" && <div className="segmented-control" role="group" aria-label="Appearance">{([[null, "System"], ["light", "Light"], ["dark", "Dark"]] as const).map(([value, label]) => <button type="button" className="segment" key={label} aria-pressed={theme === value} onClick={() => onThemeChange(value)}>{label}</button>)}</div>}
+    <div className="settings-directory">
+      <div>
+        <section className="settings-section">
+          <h2>Preferences</h2>
+          <InsetGroup>
+            <ListRow title="Appearance" detail={theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System"} onClick={() => openPanel("Appearance")} />
+            <ListRow title="Favorite routines" detail="Quick access from Home" onClick={() => openPanel("Favorite routines")} />
+          </InsetGroup>
+        </section>
+        <section className="settings-section">
+          <h2>On the course</h2>
+          <InsetGroup>
+            <a href="#courses" className="pin-row settings-link"><span className="pin-row__copy"><strong>Courses</strong></span><Icon name="chevron" size={16} /></a>
+            <ListRow title="Templates" onClick={() => openPanel("Templates")} />
+            <ListRow title="Print stat sheet" onClick={onPrint} />
+          </InsetGroup>
+        </section>
+      </div>
+      <div>
+        <section className="settings-section">
+          <h2>Data</h2>
+          <InsetGroup>
+            <ListRow title="Import" onClick={() => openPanel("Import")} />
+            <ListRow title="Export" onClick={() => openPanel("Export")} />
+            <ListRow title="Backup & restore" detail="Pin JSON backup" onClick={() => openPanel("Backup & restore")} />
+          </InsetGroup>
+        </section>
+        <section className="settings-section">
+          <h2>This device</h2>
+          <InsetGroup>
+            <ListRow title="Storage info" onClick={() => openPanel("Storage info")} />
+            {onInstall && <ListRow title="Install Pin" onClick={onInstall} />}
+          </InsetGroup>
+        </section>
+      </div>
+    </div>
+    {section && <Dialog title={section} className="pin-sheet settings-sheet" onClose={() => { if (!busy) closePanel(); }}>
+    {section === "Appearance" && <Segmented label="Appearance" options={modes} value={theme ?? "system"} onChange={(mode) => onThemeChange(mode === "system" ? null : mode)} />}
+    {section === "Favorite routines" && <FavoriteRoutines />}
     {section === "Templates" && <TemplateManager />}
-    {section === "Storage info" && <div className="form-stack"><p>Records stay in this browser. Keep a JSON backup before you clear site data or move devices.</p><button className="button button--secondary" onClick={() => { setSection(""); onInstall(); }}>Install Pin</button></div>}
+    {section === "Storage info" && <p className="settings-note">Records stay on this device. Keep a JSON backup before clearing site data or moving devices.</p>}
+    {busy && <p role="status">Working…</p>}
     {section === "Import" && <section className="form-stack">
       <label className="field"><span>CSV or XLSX File</span><input disabled={busy} type="file" accept=".csv,.xlsx" onChange={(event) => {
         const file = event.target.files?.[0]; event.target.value = "";
@@ -93,7 +199,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
         {preview.errors.length > 0 && <ul className="form-error">{preview.errors.slice(0, 10).map((text) => <li key={text}>{text}</li>)}</ul>}
         {preview.warnings.length > 0 && <div className="notice" role="status"><strong>Import warnings ({preview.warnings.length})</strong><ul>{preview.warnings.slice(0, 10).map((text) => <li key={text}>{text}</li>)}</ul></div>}
         <button className="button button--primary" disabled={busy || !preview.rounds.length || !!preview.errors.length} onClick={() => void run(async () => {
-          const result = await importRounds(preview.rounds); setSheet(null); setSection(""); setMessage(`Imported ${result.added} rounds; skipped ${result.skipped} duplicates.`);
+          const result = await importRounds(preview.rounds); setSheet(null); closePanel(); setMessage(`Imported ${result.added} rounds; skipped ${result.skipped} duplicates.`);
         })}>Import Rounds</button>
       </>}
     </section>}
@@ -115,7 +221,7 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
         const file = event.target.files?.[0]; event.target.value = "";
         if (file) void run(async () => { setBackup(null); setBackup(parseBackup(JSON.parse(await file.text()))); });
       }} /></label>
-      {backup && <div className="button-row"><button className="button button--quiet" onClick={() => setBackup(null)}>Cancel</button><button className="button button--primary" disabled={busy} onClick={() => void run(async () => { await restoreBackup(backup); await seedDefaults(); setBackup(null); setSection(""); setMessage("Backup restored."); })}>Replace Local Data with Backup</button></div>}
+      {backup && <div className="button-row"><button className="button button--quiet" onClick={() => setBackup(null)}>Cancel</button><button className="button button--primary" disabled={busy} onClick={() => void run(async () => { await restoreBackup(backup); await seedDefaults(); closePanel(); setMessage("Backup restored."); })}>Replace local data with backup</button></div>}
     </section>}
     {error && <p role="alert" className="form-error">{error}</p>}
     </Dialog>}

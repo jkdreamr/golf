@@ -10,7 +10,7 @@ import { seedDefaults } from "./data/templates";
 import { applyHoleChanges } from "./data/rounds";
 import { defaultGameFilters, PerformanceExplorer, SampleChart } from "./app/game";
 import { Dialog, EmptyState, Icon, ListRow, PinMark } from "./app/common";
-import { DataPage, PrintableSheet } from "./app/home/settings";
+import { DataPage, InstallGuide, PrintableSheet } from "./app/home/settings";
 import { Journal } from "./app/journal";
 import { PracticePage } from "./app/practice";
 import { RoundInstrument, RoundRecorder, RoundSetupDialog } from "./app/play";
@@ -22,11 +22,6 @@ import { Workspace } from "./app/shell/workspace";
 import "./styles/system.css";
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
-
-function latestUpdated<T extends { updatedAt: string }>(items: T[]) {
-  return items.reduce<T | undefined>((latest, item) =>
-    !latest || Date.parse(item.updatedAt) > Date.parse(latest.updatedAt) ? item : latest, undefined);
-}
 
 function DemoScorecard({ round = DEMO_ROUNDS.at(-1)! }: { round?: Round }) {
   const [hole, setHole] = useState(0);
@@ -71,8 +66,9 @@ function App() {
   const [demoFilters, setDemoFilters] = useState(defaultGameFilters);
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [storageError, setStorageError] = useState(false);
-  const [onboarding, setOnboarding] = useState(() => isStandalone() && localStorage.getItem("pin-onboarded") !== "yes");
-  const practiceSessions = usePracticeSessions(isPersonal ? "personal" : "none") ?? [];
+  const standalone = isStandalone();
+  const loadedPracticeSessions = usePracticeSessions(isPersonal ? "personal" : "none");
+  const practiceSessions = loadedPracticeSessions ?? [];
   const loadedRounds = useRounds(isPersonal ? "personal" : "none");
   const rounds = isPersonal ? loadedRounds ?? [] : [];
   const demoRounds = useRounds(page === "demo" ? "demo" : "none") ?? [];
@@ -95,7 +91,6 @@ function App() {
 
   useEffect(() => {
     setInspected(undefined);
-    window.scrollTo({ top: 0, behavior: "instant" });
   }, [page]);
 
   useEffect(() => {
@@ -133,6 +128,7 @@ function App() {
   }, [theme]);
 
   async function install() {
+    if (standalone) return;
     if (!installEvent) { setDialog("install"); return; }
     try { await installEvent.prompt(); await installEvent.userChoice; setInstallEvent(null); }
     catch { setDialog("install"); }
@@ -152,11 +148,11 @@ function App() {
     {round && page !== "demo" ? <RoundRecorder key={round.id} initialRound={round} onDone={closeRound} onBack={closeRound} /> : <>
       {route.recordId && !round && (page === "demo" ? demoRounds.length > 0 : loadedRounds) && <div className="page-content"><EmptyState title="Round not found." action={<button className="button button--secondary" onClick={closeRound}>Back</button>} /></div>}
       {!route.recordId && page === "record" && <div className="page-content"><div className="page-heading"><h1>Record</h1></div><button className="button button--primary" onClick={onStartRound}>Record a Round</button></div>}
-      {page === "home" && <Home rounds={rounds} sessions={practiceSessions} onStart={onStartRound} onRound={openRound} />}
+      {page === "home" && !route.recordId && <Home rounds={loadedRounds} sessions={loadedPracticeSessions} standalone={standalone} unavailable={storageError} onStart={onStartRound} onRound={openRound} onInstall={() => void install()} />}
       {page === "game" && <PerformanceExplorer rounds={complete} active={active} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />}
       {page === "journal" && <Journal rounds={rounds} onRound={openRound} showNote={dialog === "note"} onNoteClose={() => setDialog(null)} />}
       {page === "practice" && <PracticePage key={route.sessionId ?? "practice"} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />}
-      {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={() => void install()} />}
+      {page === "data" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
       {page === "courses" && <Courses onRecord={onStartRound} />}
       {page === "demo" && <><div className="page-content demo-workspace">
         <div className="page-heading"><h1>Demo Scorecard</h1><p>Sample rounds are separate from your journal.</p><a href="#home" className="button button--secondary">Start with Your Own Data</a></div>
@@ -171,15 +167,14 @@ function App() {
     {needsRefresh && !round && <aside className="pwa-notice"><span>A new version of Pin is ready.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
     {offlineReady && <div className="sr-only" role="status">Pin is ready to open offline.</div>}
     {page === "landing" ? <><header className="site-header"><div className="site-header__inner"><a href="/" className="brand" aria-label="Pin landing"><span className="brand-mark"><PinMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a></div></header><Landing onPrint={onPrint} /></>
-      : <Workspace page={page} standalone={isStandalone()} round={latestUpdated(active)} practice={isPersonal ? latestUpdated(practiceSessions.filter((item) => !item.completedAt)) : undefined} inspector={round?.status === "complete" ? round : inspected} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
-    {onboarding && page === "home" && <Dialog title="Welcome to Pin" onClose={() => { localStorage.setItem("pin-onboarded", "yes"); setOnboarding(false); }}><EmptyState title="Keep your game.">Record rounds and practice offline. Your records stay on this device.</EmptyState><button className="button button--primary" onClick={() => { localStorage.setItem("pin-onboarded", "yes"); setOnboarding(false); }}>Get started</button></Dialog>}
+      : <Workspace page={page} standalone={standalone} rounds={active} sessions={isPersonal ? practiceSessions : undefined} inspector={round?.status === "complete" ? round : inspected} onRecord={() => setDialog("record")} onSearch={() => { setQuery(""); setDialog("search"); }}>{main}</Workspace>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <div className="pin-group">{["Home", "Game", "Practice", "Journal", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}
       {query.trim() && rounds.filter((item) => item.courseName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8).map((item) => <ListRow key={item.id} title={item.courseName} onClick={() => { setDialog(null); location.hash = routeHref("journal", { round: item.id }); }} />)}</div></Dialog>}
     {dialog === "record" && <Dialog title="What are you recording?" onClose={() => setDialog(null)}><div className="form-stack"><button className="button button--primary" onClick={onStartRound}>Record a Round</button><a className="button button--secondary" href="#practice" onClick={() => setDialog(null)}>Practice Session</a><a href="#journal" className="button button--secondary" onClick={() => setDialog("note")}>Journal entry</a></div></Dialog>}
     {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item) => { setDialog(null); location.hash = routeHref("game", { round: item.id }); }} />}
     {dialog === "print" && <PrintableSheet onClose={() => setDialog(null)} />}
-    {dialog === "install" && <Dialog title="Install Pin" onClose={() => setDialog(null)}><EmptyState title="Add Pin to your device.">In Safari on iPhone, use Share, then Add to Home Screen. On a supported desktop browser, look for Install in the address bar or browser menu. Open Pin once online before taking it offline.</EmptyState></Dialog>}
+    {dialog === "install" && !standalone && <InstallGuide onClose={() => setDialog(null)} />}
   </>;
 }
 

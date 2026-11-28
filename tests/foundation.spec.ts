@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import "../src/app/home/home.e2e";
 
 test("resumes the active session with the latest update, not the latest start", async ({ page }, info) => {
   test.skip(Boolean(info.project.metadata.standalone), "Requires the browser workspace without onboarding");
