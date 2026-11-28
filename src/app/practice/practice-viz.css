@@ -1,0 +1,7 @@
+.practice-completion .pin-drill__result { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.practice-completion .viz-instrument { width: min(100%, 420px); }
+.practice-completion .pin-drill__result > strong { font-size: clamp(3rem, 10dvh, 5rem); }
+.practice-completion-actions { width: min(100%, 420px); display: grid; margin-block-start: auto; }
+.practice-completion-actions .text-button { min-height: 44px; }
+.practice-completion .practice-completion-actions .button { margin-top: var(--space-1); }
+.pin-fullscreen--practice.practice-completion { overflow-y: auto; }

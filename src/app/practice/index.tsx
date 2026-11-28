@@ -5,6 +5,8 @@ import { usePracticeRoutines, usePracticeSessions } from "../../data/hooks";
 import { readSessionRoutine } from "../../practice/session";
 import { addPracticeAttempt, createRoutine, finishPractice, startPractice, undoPracticeAttempt, updatePracticeNotes } from "../../data/practice";
 import { Dialog, EmptyState, Fullscreen, Icon, ListRow, formatDate, formatNumber } from "../common";
+import { PracticePulse } from "../viz";
+import "./practice-viz.css";
 
 const drillKinds: Array<{ id: DrillKind; label: string; unit: string }> = [
   { id: "putting-ladder", label: "Putting ladder", unit: "ft" },
@@ -194,7 +196,7 @@ function PracticeRunner({
   const attempts = session.attempts;
   const [carry, setCarry] = useState("");
   const [total, setTotal] = useState("");
-  const [club, setClub] = useState("Driver");
+  const [club, setClub] = useState(() => routine?.drills[0]?.kind === "wedge-matrix" ? "PW" : "Driver");
   function nextTarget() {
     const minimum = Number(firstDrill?.settings.min ?? 80);
     const maximum = Number(firstDrill?.settings.max ?? 200);
@@ -218,7 +220,7 @@ function PracticeRunner({
   const repsPerDistance = Math.max(1, Number(drill.settings.reps ?? 5));
   const currentDistance = distances[Math.floor(attempts.length / repsPerDistance) % distances.length] ?? 0;
   const currentAttemptNumber = attempts.length + 1;
-  const clubs = String(drill.settings.clubs ?? "Driver,3W,5W,4i,5i,6i,7i,8i,9i,PW,GW,SW,LW").split(",");
+  const clubs = String(drill.settings.clubs ?? (drill.kind === "wedge-matrix" ? "PW,GW,SW,LW" : "Driver,3W,5W,4i,5i,6i,7i,8i,9i,PW,GW,SW,LW")).split(",");
   const attemptGoal = drill.kind === "putting-ladder" ? distances.length * repsPerDistance : drill.kind === "up-and-down" ? 10 : null;
   const finished = showResult || (attemptGoal !== null && attempts.length >= attemptGoal);
   const makeRate = attempts.filter((attempt) => attempt.made !== null).length
@@ -274,7 +276,7 @@ function PracticeRunner({
     }
     if (drill.kind === "wedge-matrix") {
       const distance = distances[attempts.length % distances.length] ?? 60;
-      return <div className="practice-focus practice-focus--measure">{target(distance, "yd")}<div className="form-grid form-grid--two"><div className="segmented-control" role="group" aria-label="Swing Length">{["Half", "Three-quarter", "Full"].map((length) => <button className="segment" type="button" key={length} aria-pressed={swing === length} onClick={() => setSwing(length)}>{length}</button>)}</div><label className="field"><span>Measured Carry <small>yd</small></span><input type="number" min="0" max="250" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry || Number(carry) < 0 || Number(carry) > 250} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${distance} yd · ${swing}`, measurements: { target: distance, carry: Number(carry), swing }, note: "" })}>Save Carry</button></div>;
+      return <div className="practice-focus practice-focus--measure">{target(distance, "yd")}<div className="form-grid form-grid--two"><ListRow title="Club" detail={club} onClick={() => setClubOpen(true)} /><div className="segmented-control" role="group" aria-label="Swing Length">{["Half", "Three-quarter", "Full"].map((length) => <button className="segment" type="button" key={length} aria-pressed={swing === length} onClick={() => setSwing(length)}>{length}</button>)}</div><label className="field"><span>Measured Carry <small>yd</small></span><input type="number" min="0" max="250" inputMode="numeric" value={carry} onChange={(event) => setCarry(event.target.value)} /></label></div><button className="button button--primary" type="button" disabled={!carry || Number(carry) < 0 || Number(carry) > 250} onClick={() => void logAttempt({ made: null, score: null, value: Number(carry), unit: "yd", target: `${distance} yd · ${swing}`, measurements: { target: distance, carry: Number(carry), club, swing }, note: "" })}>Save Carry</button></div>;
     }
     if (drill.kind === "approach-random") {
       return <div className="practice-focus practice-focus--approach">{target(randomTarget, "yd")}<div className="attempt-actions">{quickResult("Made", true, randomTarget, "yd", `${randomTarget} yd`)}{quickResult("Missed", false, randomTarget, "yd", `${randomTarget} yd`)}</div><button className="text-button" type="button" onClick={() => setRandomTarget(nextTarget())}>New Target</button></div>;
@@ -292,7 +294,7 @@ function PracticeRunner({
   const best = priorRates.length ? Math.max(...priorRates) : null;
   const subtitle = drill.kind === "putting-ladder" ? "Distance " + (Math.floor(attempts.length / repsPerDistance) % distances.length + 1) + " of " + distances.length : "Attempt " + currentAttemptNumber;
   return <>
-    <Fullscreen label={finished ? "Practice complete" : routine.name} className="pin-fullscreen--practice" onClose={finished ? onFinish : onExit}>
+    <Fullscreen label={finished ? "Practice complete" : routine.name} className={finished ? "pin-fullscreen--practice practice-completion" : "pin-fullscreen--practice"} onClose={finished ? onFinish : onExit}>
       <div className="pin-drill">
         <header className="pin-instrument__header">
           <button type="button" className="icon-button" aria-label="Close practice" onClick={finished ? onFinish : onExit}><Icon name="close" /></button>
@@ -303,9 +305,12 @@ function PracticeRunner({
           <strong>{makeRate === null ? attempts.length : formatNumber(makeRate * 100, 0) + "%"}</strong>
           <span>{makeRate === null ? "Attempts" : "Make rate"}</span>
           {makeRate !== null && best !== null && <small>Previous best {formatNumber(best * 100, 0)}%</small>}
+          <PracticePulse session={session} />
           {saveError && <p className="form-error" role="alert">{saveError}</p>}
-          <button className="button button--primary" disabled={busy} onClick={onFinish}>Done</button>
-          <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={() => void undoAttempt()}>Undo last attempt</button>
+          <div className="practice-completion-actions">
+            <button className="text-button" type="button" disabled={!attempts.length || busy} onClick={() => void undoAttempt()}>Undo last attempt</button>
+            <button className="button button--primary" disabled={busy} onClick={onFinish}>Done</button>
+          </div>
         </div> : <>
           <div className="pin-drill__content">
             {renderDrill()}

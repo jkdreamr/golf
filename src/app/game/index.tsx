@@ -7,7 +7,7 @@ import { db } from "../../data/database";
 import { startPractice } from "../../data/practice";
 import { Dialog, EmptyState, ListRow, SignedScore, formatDate, formatNumber, formatPercent } from "../common";
 import { Chart, weightedAverage } from "../ui/chart";
-import { SeasonTerrain } from "../viz";
+import { DistanceAtlas, MissCompass, PeriodComparison, PracticeConsistency, PracticeToCourse, PuttingProfile, SeasonTerrain, WedgeMatrix } from "../viz";
 import { Skeleton } from "../ui/primitives";
 import { datePositions, trendDirection } from "../ui/chart-curve";
 import { courseKey, teeKey } from "../../stats/explorer";
@@ -23,6 +23,7 @@ const defaultFilters = { course: "", tee: "", classification: "", length: "", fr
 export type GameFilters = typeof defaultFilters & { metric: MetricId; range: RangeId };
 export const defaultGameFilters: GameFilters = { ...defaultFilters, metric: "scoring", range: "all" };
 const yearInMs = 365 * 24 * 60 * 60 * 1000;
+const gameSections = ["Scoring", "Putting", "Approach", "Distances", "Practice"] as const;
 
 interface MetricOption {
   id: MetricId;
@@ -122,6 +123,9 @@ export function PerformanceExplorer({
   const { metric, range, ...dimensions } = filters;
   const storedGoal = useLiveQuery(() => isDemo ? undefined : db.settings.get(`goal:${metric}`), [metric, isDemo]);
   const [goalInput, setGoalInput] = useState("");
+  const [section, setSection] = useState<(typeof gameSections)[number]>("Scoring");
+  const [terrain, setTerrain] = useState(false);
+  const Trend = terrain ? SeasonTerrain : Chart;
   const [showAverage, setShowAverage] = useState(false);
   const [selectedRound, setSelectedRound] = useState<Round>();
   const [saveError, setSaveError] = useState("");
@@ -185,6 +189,13 @@ export function PerformanceExplorer({
   const recentAverage = weightedAverage(recentPoints);
   const previousAverage = weightedAverage(previousPoints);
   const scale = metric === "scoring" ? 18 : 1;
+  function period(average: number, entries: ChartPoint[]) {
+    return {
+      value: average, reading: unit === "percent" ? formatPercent(average) : formatNumber(average * scale, 2),
+      date: `${formatDate(entries[0].round.startedAt, dates)} – ${formatDate(entries.at(-1)!.round.startedAt, dates)}`,
+      rounds: entries.length, recorded: entries.reduce((sum, point) => sum + point.recorded, 0)
+    };
+  }
   const delta = recentAverage === null || previousAverage === null ? null : (recentAverage - previousAverage) * (unit === "percent" ? 100 : scale);
   const lowerIsBetter = ["scoring", "putts", "penalties"].includes(metric);
   const higherIsBetter = ["fir", "gir", "scrambling"].includes(metric);
@@ -236,6 +247,10 @@ export function PerformanceExplorer({
 
   return <div className="page-content pin-game">
     <div className="page-heading"><h1>{isDemo ? "Game Trends" : "Game"}</h1></div>
+    <nav className="game-sections" aria-label="Game sections">
+      {gameSections.map((name) => <button type="button" key={name} aria-pressed={section === name}
+        onClick={() => setSection(name)}>{name}</button>)}
+    </nav>
     {rounds.length > 0 && <Disclosure className="game-filters" label={`Filters${activeFilters ? ` · ${activeFilters}` : ""}`}>
       <div className="game-filter-fields">
         <label className="field"><span>Course</span><select value={filters.course} onChange={(event) => changeFilter("course", event.target.value)}><option value="">All courses</option>{courses.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
@@ -247,14 +262,19 @@ export function PerformanceExplorer({
         {activeFilters > 0 && <button className="text-button" onClick={() => { onFiltersChange({ ...filters, ...defaultFilters }); resetSelection(); }}>Clear filters</button>}
       </div>
     </Disclosure>}
-    {loading ? <Skeleton label="Loading game" /> : rounds.length === 0 ? <EmptyState title={practiceSessions.length ? "No rounds recorded" : "Your first round starts here"} action={<div className="game-start-actions"><button className="button button--primary" onClick={onStartRound}>Record a Round</button>{!isDemo && <a className="button button--secondary" href={routeHref("demo")}>Explore sample rounds</a>}</div>} /> : <>
+    {loading ? <Skeleton label="Loading game" /> : section === "Putting" ? <PuttingProfile rounds={ranged} sessions={filteredSessions} />
+      : section === "Approach" ? <MissCompass rounds={ranged} demo={isDemo} />
+      : section === "Distances" ? <><DistanceAtlas sessions={filteredSessions} /><WedgeMatrix sessions={filteredSessions} /></>
+      : section === "Practice" ? <><PracticeConsistency sessions={filteredSessions} demo={isDemo} /><PracticeToCourse rounds={ranged} sessions={filteredSessions} /></>
+      : rounds.length === 0 ? <EmptyState title={practiceSessions.length ? "No rounds recorded" : "Your first round starts here"} action={<div className="game-start-actions"><button className="button button--primary" onClick={onStartRound}>Record a Round</button>{!isDemo && <a className="button button--secondary" href={routeHref("demo")}>Explore sample rounds</a>}</div>} /> : <>
     <section className="pin-analytics">
       <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
         <div ref={morph.root} onPointerDownCapture={morph.interrupt} onKeyDownCapture={morph.interrupt} onClick={selectFromTap}>
-          {chartPoints.length ? <SeasonTerrain key={workingView + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} onInspectPoint={inspectPoint} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>{ranged.length ? "No recorded outcomes." : "No rounds match this view."}</p></div>}
+          {chartPoints.length ? <Trend key={workingView + range} points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage} aggregate={activeIndex === null ? weightedAverage(chartPoints) : undefined} basis={metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined} comparison={deltaReading} activeIndex={Math.max(0, safeIndex)} onActiveIndexChange={setActiveIndex} onInspectPoint={inspectPoint} /> : <div className="pin-chart-empty"><h2>{title}</h2><p>{ranged.length ? "No recorded outcomes." : "No rounds match this view."}</p></div>}
         </div>
         {chartPoints.length > 1 && <div className="game-chart-dates"><time dateTime={chartPoints[0].round.startedAt}>{formatDate(chartPoints[0].round.startedAt, dates)}</time><time dateTime={chartPoints.at(-1)!.round.startedAt}>{formatDate(chartPoints.at(-1)!.round.startedAt, dates)}</time></div>}
         <div className="range-select" role="group" aria-label="Chart time range">{([["5r", "5R"], ["20r", "20R"], ["1y", "1Y"], ["all", "All"]] as const).map(([id, label]) => <button type="button" aria-pressed={range === id} key={id} onClick={() => { onFiltersChange({ ...filters, range: id }); resetSelection(); }}>{label}</button>)}</div>
+        {chartPoints.length > 0 && <button className="text-button game-chart-option" type="button" aria-pressed={terrain} onClick={() => setTerrain(!terrain)}>Season terrain</button>}
         <div className="game-coverage"><span>{coverage ? `${"hits" in coverage ? `${coverage.hits} / ${coverage.recorded} successes · ` : ""}${coverage.recorded} / ${coverage.eligible} ${metric === "fir" ? "known opportunities" : "eligible holes"} recorded` : `${point?.recorded ?? chartPoints.reduce((sum, item) => sum + item.recorded, 0)} values recorded`}</span></div>
         {goal !== null && <small className="game-coverage">Target · {unit === "percent" ? formatPercent(goal) : formatNumber(goal * scale, 2)}{metric === "scoring" ? " strokes per 18" : ""}</small>}
         {source && <div className="game-coverage game-source-actions">
@@ -276,16 +296,16 @@ export function PerformanceExplorer({
           {metric !== "scoring" && <ListRow title="Scoring" onClick={() => changeMetric("scoring")} />}
         </div>
         {previousAverage !== null && recentAverage !== null && <Disclosure label="Compared periods" className="game-comparison">
-          <dl>{([["Earlier", previousAverage, previousPoints], ["Later", recentAverage, recentPoints]] as const).map(([label, average, entries]) => <div key={label}>
-            <dt>{label}</dt><dd><strong>{unit === "percent" ? formatPercent(average) : formatNumber(average * scale, 2)}</strong>
-            <small>{formatDate(entries[0].round.startedAt, dates)} – {formatDate(entries.at(-1)!.round.startedAt, dates)} · {entries.length} rounds · {entries.reduce((count, point) => count + point.recorded, 0)} outcomes</small></dd>
-          </div>)}</dl>
+          <PeriodComparison difference={delta!} unit={unit === "percent" ? "percentage points" : metric === "scoring" ? "strokes per 18" : title.toLowerCase()}
+            earlier={period(previousAverage, previousPoints)} later={period(recentAverage, recentPoints)} />
         </Disclosure>}
       </div>
     </section>
     </>}
     {active.length > 0 && onRound && <div className="pin-group">{active.map((round) => <ListRow key={round.id} title={round.courseName} detail={hidesUnfinishedTournamentStats(round) ? "In progress" : round.holes.filter((hole) => hole.played).length + " of " + round.holeCount + " holes entered"} label={"Resume Round: " + round.courseName} onClick={() => onRound(round)} />)}</div>}
-    {(rounds.length > 0 || practiceSessions.length > 0) && <GameEvidence rounds={ranged} sessions={filteredSessions} onRound={onRound} isDemo={isDemo} focus={focus} onFocus={(value) => void setFocus(value)} onStartFocus={() => void trainFocus()} />}
+    {section === "Scoring" && (rounds.length > 0 || practiceSessions.length > 0) && <Disclosure label="Detailed breakdowns">
+      <GameEvidence rounds={ranged} sessions={filteredSessions} onRound={onRound} isDemo={isDemo} focus={focus} onFocus={(value) => void setFocus(value)} onStartFocus={() => void trainFocus()} />
+    </Disclosure>}
     {saveError && !sheet && <p role="alert" className="form-error">{saveError}</p>}
     {sheet && <Dialog title={sheet} className="pin-sheet" onClose={() => setSheet("")}>
       {sheet === "More metrics" && <div className="pin-group">{options.map(({ id, label }) => <ListRow key={id} title={label} onClick={() => changeMetric(id)} />)}<label className="pin-row"><input type="checkbox" checked={showAverage} onChange={(event) => setShowAverage(event.target.checked)} /> Moving average</label>{!isDemo && <ListRow title="Target" detail={title} onClick={() => setSheet("Target")} />}</div>}
