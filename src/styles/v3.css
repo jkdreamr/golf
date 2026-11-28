@@ -145,6 +145,11 @@
   .v3-instrument { gap: 4px; }
   .v3-score-control input { font-size: 62px; }
 }
+@media (max-height: 580px) {
+  .v3-fullscreen--record .v3-instrument { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+  .v3-fullscreen--record .v3-instrument__main { grid-template-rows: auto; align-content: start; overflow-y: auto; }
+  .v3-fullscreen--record .v3-hole-body { grid-row: 1; }
+}
 @media (min-width: 721px) {
   .v3-app { grid-template-columns: 220px minmax(0,1fr); }
   .v3-app .site-header__inner { min-height: 100dvh; }

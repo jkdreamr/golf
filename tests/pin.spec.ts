@@ -224,6 +224,22 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   await expect(button(page, /Hole 1, Score: 4/)).toBeVisible();
 });
 
+test("short landscape Record scrolls its controls without covering Next hole", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await startRound(page, "Landscape Links");
+  const main = page.locator(".v3-instrument__main");
+  const next = button(page, "Next hole");
+  const footerTop = (await next.boundingBox())!.y;
+  expect(await main.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const gir = page.getByRole("group", { name: "Green in Regulation" });
+  await gir.scrollIntoViewIfNeeded();
+  const bounds = (await gir.boundingBox())!;
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(footerTop);
+  expect((await next.boundingBox())!.y).toBe(footerTop);
+  await next.click();
+  await expect(page.locator(".v3-hole-label")).toContainText("Hole 2");
+});
+
 test("adding a tee starts with a blank course card", async ({ page }) => {
   await page.goto("/#game");
   await button(page, "Record a Round").click();
