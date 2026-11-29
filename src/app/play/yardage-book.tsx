@@ -8,7 +8,7 @@ import type { Round } from "../../domain/types";
 import { useIntelligence, type AiResult } from "../../intelligence/ai";
 import { Sheet } from "../ui/sheet";
 import { CourseDrawer, useCourseDrawer } from "./course-drawer";
-import { CourseAttribution, CourseSearch } from "./catalog-picker";
+import { CourseAttribution, CourseSearch, FavoriteCourse } from "./catalog-picker";
 import { HoleDiagram } from "./hole-map";
 
 export function YardageBook({ courseId }: { courseId?: string }) {
@@ -65,7 +65,9 @@ function MappedBook({ courseId }: { courseId: string }) {
   return <article data-vaul-drawer-wrapper={notesOpen && drawer ? "" : undefined} className={hole ? "yardage-book yardage-book--mapped" : "yardage-book"}>
     <div className="yardage-top yardage-control">
       <a className="yardage-back" href="#yardage" aria-label="Yardage books"><ChevronLeft size={18} aria-hidden="true" /><span>Yardage books</span></a>
-      {hole && <button className="button button--secondary yardage-print" type="button" aria-label="Print hole" onClick={() => window.print()}><Printer size={18} aria-hidden="true" /><span>Print hole</span></button>}
+      {hole && data && <div className="yardage-book-tools"><FavoriteCourse course={data.course} />
+        <button className="button button--secondary yardage-print" type="button" aria-label="Print hole" onClick={() => window.print()}><Printer size={18} aria-hidden="true" /><span>Print hole</span></button>
+      </div>}
     </div>
     {!data || !hole ? <p role="status">{error || "Loading yardage book…"}</p> : <>
       <header className="page-heading yardage-heading"><h1>{data.course.name}</h1></header>
@@ -130,7 +132,7 @@ function GreenDistances({ hole, edgeLabels = false }: { hole: HoleMap; edgeLabel
 
 function HoleDistances({ hole }: { hole: HoleMap }) {
   return <>
-    <p className="yardage-caption">From tee</p>
+    <p className="yardage-caption">Mapped Estimates From Tee</p>
     <GreenDistances hole={hole} />
     <section className="yardage-panel">
       <h3>Hazard carries</h3>
@@ -151,8 +153,10 @@ export function holeScores(rounds: Round[], course: CatalogCourse, number: numbe
 }
 
 function HoleHistory({ course, hole }: { course: CatalogCourse; hole: number }) {
-  const scores = useLiveQuery(() => db.rounds.where("status").equals("complete").toArray()
-    .then((rounds) => holeScores(rounds, course, hole), () => null), [course, hole]);
+  const { paused } = useIntelligence();
+  const scores = useLiveQuery(() => paused ? null : db.rounds.where("status").equals("complete").toArray()
+    .then((rounds) => holeScores(rounds, course, hole), () => null), [course, hole, paused]);
+  if (paused) return null;
   return <section className="yardage-panel hole-history">
     <h3>Your history</h3>
     {scores?.length ? <><dl><div><dt>Avg strokes</dt><dd>{(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)}</dd></div>

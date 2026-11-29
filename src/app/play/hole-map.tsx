@@ -148,7 +148,7 @@ export function HoleDiagram({ hole, actions, transition, onSwipe }: { hole: Hole
         <g className="hole-camera" transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}>
           <g transform={`scale(${fit}) translate(${-x} ${-y})`}>
             {boundaries.map(({ d }, index) => <path key={index} className="hole-map-course" d={d} fillRule="evenodd" />)}
-            <g clipPath={`url(#${courseBounds})`}>
+            <g clipPath={boundaries.length ? `url(#${courseBounds})` : undefined}>
               {plants.map(({ type, d }, index) => type === "wood"
                 ? <path key={index} className="hole-map-wood" d={d} fillRule="evenodd" fill={`url(#${canopy})`} />
                 : <g key={index} className={`hole-map-${type}`}>
@@ -158,7 +158,9 @@ export function HoleDiagram({ hole, actions, transition, onSwipe }: { hole: Hole
             </g>
             {kinds.flatMap((kind) => hole.surfaces.filter(({ type }) => type === kind).map(({ d }, index) =>
               <g key={`${kind}-${index}`}>
-                <path className={`hole-surface hole-map-${kind}`} d={d} fillRule="evenodd"
+                {(kind === "green" || kind === "bunker" || kind === "tee") &&
+                  <path className="hole-layer-relief" d={d} fillRule="evenodd" transform="translate(1 2.5)" />}
+                <path className={`hole-surface hole-map-${kind}${kind === "water" ? " hole-layer-waterline" : ""}`} d={d} fillRule="evenodd"
                   fill={kind === "fairway" ? `url(#${fairway})` : undefined} />
                 {kind === "fairway" && <path d={d} fillRule="evenodd" fill={`url(#${stripes})`} />}
               </g>))}
