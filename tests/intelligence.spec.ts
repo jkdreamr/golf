@@ -68,6 +68,7 @@ test("shows simplified key-free Intelligence settings with ChatGPT handoff", asy
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: {
       writeText: async (text: string) => {
+        await Promise.resolve();
         document.documentElement.dataset.copiedPrompt = text;
         document.documentElement.dataset.copiedAt = String(performance.now());
       }
@@ -115,7 +116,7 @@ test("shows simplified key-free Intelligence settings with ChatGPT handoff", asy
   expect(copiedPrompt).toContain('"results"');
   expect(copiedPrompt).not.toMatch(/PRIVATE ROUND NOTE|Private Pines|two short sentences|no comma lists/i);
   expect(Number(openedAt)).toBeGreaterThanOrEqual(Number(copiedAt));
-  if (process.env.PIN_AI_SCREENSHOTS) console.log(`handoff ${info.project.name}: 1 tap, copy initiation to open dispatch ${(Number(openedAt) - Number(copiedAt)).toFixed(2)} ms (clipboard and destination mocked)`);
+  if (process.env.PIN_AI_SCREENSHOTS) console.log(`handoff ${info.project.name}: 1 tap, copy completion to open dispatch ${(Number(openedAt) - Number(copiedAt)).toFixed(2)} ms (clipboard and destination mocked)`);
   await popup.close();
 });
 

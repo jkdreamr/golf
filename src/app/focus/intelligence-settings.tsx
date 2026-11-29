@@ -125,9 +125,8 @@ function ChatGptHandoffSection() {
   async function copyPrompt(openChatGpt: boolean) {
     if (!handoff) return;
     try {
-      const copying = navigator.clipboard.writeText(handoff.prompt);
+      await navigator.clipboard.writeText(handoff.prompt);
       if (openChatGpt) window.open(CHATGPT_BASE_URL, "_blank", "noopener,noreferrer");
-      await copying;
       setStatus(openChatGpt ? "paste" : "copied");
     } catch {
       setStatus("error");
