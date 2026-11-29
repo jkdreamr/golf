@@ -59,8 +59,10 @@ export class PinDatabase extends Dexie {
     });
 
     this.version(4).stores({ courseHoleNotes: "&id, courseId" });
-
-    // Workstream F assigned Dexie version (45): additive change-tracking groundwork for optional future sync.
+    this.version(41).stores({ coursePacksMeta: "&id, updatedAt" });
+    this.version(42).stores({ shotRecords: "&id, roundId, hole" });
+    this.version(43).stores({ clubProfiles: "&id, club" });
+    this.version(44).stores({ rehearsalPlans: "&id, courseId" });
     this.version(45).stores({
       syncChanges: "&id, [table+recordId], table, updatedAt, syncedAt"
     });

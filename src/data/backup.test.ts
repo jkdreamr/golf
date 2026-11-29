@@ -93,8 +93,8 @@ describe("versioned local backups", () => {
   });
 
   it("generically backs up and restores extra tables from Dexie versions 41-44 and excludes syncChanges", async () => {
-    const source = new ExtendedV4Database(`pin-v4-source-${crypto.randomUUID()}`);
-    const destination = new ExtendedV4Database(`pin-v4-dest-${crypto.randomUUID()}`);
+    const source = new PinDatabase(`pin-v4-source-${crypto.randomUUID()}`);
+    const destination = new PinDatabase(`pin-v4-dest-${crypto.randomUUID()}`);
     databases.push(source, destination);
 
     await source.rounds.add(makeRound("v4-round"));

@@ -2,6 +2,7 @@ import Dexie from "dexie";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AggregateRound, Course, JournalEntry, PracticeRoutine, PracticeSession, Round, Setting, StatTemplate } from "../domain/types";
 import { summarizePerformance, getScoreToPar } from "../stats/engine";
+import { IntelligenceDb, readConfig } from "../intelligence/ai/storage";
 import { createBackup, restoreBackup } from "./backup";
 import { db, demoDb, listPendingSyncChanges, markSyncChangesSynced, PinDatabase, recordSyncChange } from "./database";
 import { courseNoteId } from "./course-notes";
@@ -61,7 +62,7 @@ describe("foundation storage migration", () => {
     const pref = { key: "player" as const, recentCourseIds: [course.id], favoriteRoutineIds: [routine.id], filters: { range: "5r" } };
     const holeNote = { id: courseNoteId("relation-3570691", 4), courseId: "relation-3570691", hole: 4, text: "Favor left side off tee" };
     await Promise.all([
-      ...Object.entries(data).map(([table, rows]) => v3.table(table).bulkAdd(rows)),
+      ...Object.entries({ ...data, practiceSessions: [migratedSession] }).map(([table, rows]) => v3.table(table).bulkAdd(rows)),
       v3.table("aggregateRounds").add(aggregate),
       v3.table("preferences").add(pref),
       v3.table("courseHoleNotes").add(holeNote)
@@ -74,13 +75,15 @@ describe("foundation storage migration", () => {
     databases.push(upgraded);
     await upgraded.open();
     expect(upgraded.verno).toBe(45);
+    expect(upgraded.backendDB().version).toBe(450);
+    expect(upgraded.tables.map(({ name }) => name)).toEqual(expect.arrayContaining(["coursePacksMeta", "shotRecords", "clubProfiles", "rehearsalPlans", "syncChanges"]));
     expect(await upgraded.rounds.toArray()).toEqual([round]);
     expect(await upgraded.aggregateRounds.toArray()).toEqual([aggregate]);
     expect(await upgraded.courses.toArray()).toEqual([course]);
     expect(await upgraded.courseHoleNotes.toArray()).toEqual([holeNote]);
     expect(await upgraded.templates.toArray()).toEqual([template]);
     expect(await upgraded.routines.toArray()).toEqual([routine]);
-    expect(await upgraded.practiceSessions.toArray()).toEqual([session]);
+    expect(await upgraded.practiceSessions.toArray()).toEqual([migratedSession]);
     expect(await upgraded.journalEntries.toArray()).toEqual([note]);
     expect(await upgraded.settings.toArray()).toEqual([setting]);
     expect(await upgraded.preferences.toArray()).toEqual([pref]);
@@ -89,6 +92,26 @@ describe("foundation storage migration", () => {
     expect(await listPendingSyncChanges(upgraded)).toEqual([change]);
     await markSyncChangesSynced([change.id], timestamp, upgraded);
     expect(await listPendingSyncChanges(upgraded)).toEqual([]);
+
+    const aiName = name + "-intelligence";
+    const legacyAi = new Dexie(aiName);
+    legacyAi.version(1).stores({ config: "id", credentials: "id", usage: "id", cache: "id,provider,expiresAt" });
+    await legacyAi.table("credentials").put({ id: "gemini", key: "retires-with-v3" });
+    legacyAi.close();
+    const upgradedAi = new IntelligenceDb(aiName);
+    try {
+      expect(await readConfig(upgradedAi)).toMatchObject({ migratedLegacyKeys: true });
+      expect(upgradedAi.tables.map(({ name }) => name)).not.toContain("credentials");
+      const backup = await createBackup(upgraded);
+      const restored = new PinDatabase(name + "-restored");
+      databases.push(restored);
+      await restoreBackup(JSON.parse(JSON.stringify(backup)), restored);
+      expect((await createBackup(restored)).data).toEqual(backup.data);
+      expect(await restored.syncChanges.count()).toBe(0);
+      expect(JSON.stringify(backup)).not.toContain("retires-with-v3");
+    } finally {
+      await upgradedAi.delete();
+    }
   });
 
   it("converts a v1 backup and round-trips v2 aggregate facts and preferences", async () => {

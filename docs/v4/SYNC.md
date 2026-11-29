@@ -12,6 +12,8 @@ Live cloud sync is **not deployed** in this release because activating Google Si
    - An additive `syncChanges` table (`&id, [table+recordId], table, updatedAt, syncedAt`) with `recordSyncChange`, `listPendingSyncChanges`, and `markSyncChangesSynced` in `src/data/database.ts`.
    - Generic portable JSON backup and restore (`src/data/backup.ts`) that covers all V3 and V4 tables (including Dexie versions 41–44) while excluding device-local `syncChanges` queue metadata.
 
+The assigned 41–44 stores retain the backup schema for course pack metadata, shots, club profiles and rehearsal plans. The current features still use the course pack cache, embedded round shots, derived club profiles and practice snapshots respectively; they do not double-write to those stores.
+
 The queue is **unwired groundwork**. Production write paths do not call `recordSyncChange`, so V4 does not track edits or deletions for upload. Restore currently clears the unused queue. Before shipping sync, make write paths enqueue changes atomically with local edits. A restore must pause incremental sync, preserve pending deletion tombstones, and reconcile a full snapshot against the account before resuming; absence from a backup alone must not become a remote deletion.
 
 ## Design principles

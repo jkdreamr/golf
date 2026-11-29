@@ -69,6 +69,10 @@ test("labels nine-hole normalization and displays only measured putting distance
   await seed(page, false, "sparse");
   const terrainStart = Date.now();
   await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Personal profile" }).click();
+  const personalProfile = page.getByRole("region", { name: "Personal performance profile" });
+  await expect(personalProfile.getByText(/12\.0 · 1 round · Early sample/)).toBeVisible();
+  await page.getByRole("button", { name: "Personal profile" }).click();
   await page.getByRole("button", { name: "Season terrain" }).click();
   const terrain = page.getByRole("region", { name: "Season terrain" });
   const reading = terrain.getByRole("complementary", { name: "Terrain detail" });

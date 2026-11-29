@@ -361,10 +361,10 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   await complete.getByText("Round signature", { exact: true }).click();
   await expect(complete.getByLabel("Round Signature contour artwork", { exact: false })).toBeVisible();
   await expect(complete.getByRole("img", { name: /Round Signature contour artwork/ })).toHaveAttribute("width", "400");
-  const downloaded = page.waitForEvent("download");
-  await complete.getByRole("button", { name: "Save PNG" }).click();
-  const png = await downloaded;
-  expect(png.suggestedFilename()).toBe("pin-cypress-point-signature.png");
+  await complete.locator("summary").filter({ hasText: /^Round Receipt$/ }).click();
+  await complete.getByRole("checkbox", { name: /Signature \(/ }).check();
+  const [png] = await Promise.all([page.waitForEvent("download"), complete.getByRole("button", { name: "Download Round Receipt" }).click()]);
+  expect(png.suggestedFilename()).toBe("pin-round-receipt.png");
   expect(await png.failure()).toBeNull();
   await button(page, "Done").click();
   if (page.viewportSize()!.width < 760) {

@@ -6,6 +6,7 @@ import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Round } from "./domain/types";
 import { usePracticeSessions, useRounds } from "./data/hooks";
 import { seedDefaults } from "./data/templates";
+import { getVerifiedScorecard } from "./data/course-catalog";
 import { defaultGameFilters } from "./app/game/filters";
 import { ScoringTrendCard } from "./app/game";
 import { Dialog, EmptyState, Icon } from "./app/common";
@@ -90,7 +91,9 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (isPersonal) void seedDefaults().catch(() => setStorageError(true));
+    if (!isPersonal) return;
+    void seedDefaults().catch(() => setStorageError(true));
+    void import("./intelligence/ai/storage").then(({ aiDb }) => aiDb.open()).catch(() => {});
   }, [isPersonal]);
   useEffect(() => {
     if (page === "demo") void import("./data/demo").then(({ seedDemo }) => seedDemo()).catch(() => setStorageError(true));
@@ -158,7 +161,7 @@ function App() {
         <PracticePage key={route.sessionId ?? "practice"} rounds={rounds} planningReady={Boolean(loadedRounds)} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />)}
       {page === "settings" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
       {page === "courses" && <><Courses onRecord={onStartRound} /><RehearsalEntry /></>}
-      {page === "yardage" && (route.view === "rehearsal" ? <RehearsalPage key={route.catalogCourseId} courseId={route.catalogCourseId} rounds={loadedRounds} /> :
+      {page === "yardage" && (route.view === "rehearsal" ? <RehearsalPage key={route.catalogCourseId} courseId={route.catalogCourseId} rounds={loadedRounds} loadVerifiedScorecard={getVerifiedScorecard} /> :
         <>{route.catalogCourseId && <RehearsalEntry courseId={route.catalogCourseId} />}<YardageBook key={route.catalogCourseId} courseId={route.catalogCourseId} /></>)}
       {page === "viz" && <VizGallery onInspect={setInspected} />}
       {page === "demo" && (route.view === "trends" ?

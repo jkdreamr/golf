@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: ["**/tests/*.spec.ts", "**/src/app/play/play.spec.ts", "**/src/app/game/game.e2e.ts", "**/src/app/viz/viz.e2e.ts"],
+  testMatch: ["**/tests/*.spec.ts", "**/src/app/play/play.spec.ts", "**/src/app/game/game.e2e.ts", "**/src/app/viz/viz.e2e.ts", "**/src/app/practice/tests/practice-v4.spec.ts"],
   use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure" },
   projects: [
     ...(["light", "dark"] as const).flatMap((colorScheme) => [

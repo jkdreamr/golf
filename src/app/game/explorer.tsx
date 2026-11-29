@@ -13,6 +13,7 @@ import { courseKey, teeKey } from "../../stats/explorer";
 import { routeHref } from "../shell/router";
 import { GameEvidence } from "./evidence";
 import { Disclosure } from "./disclosure";
+import { PersonalProfile } from "./personal-profile";
 import { useRangeMorph } from "./range-morph";
 import { defaultFilters, type GameFilters, type MetricId } from "./filters";
 import { byRoundDate, chartDatum, scoringPoint, scoringToPar, valueForRound, type ChartPoint } from "./chart-data";
@@ -248,6 +249,9 @@ export function PerformanceExplorer({
       : section === "Practice" ? <PracticeConsistency sessions={filteredSessions} demo={isDemo} />
       : rounds.length === 0 ? <EmptyState title="No rounds yet" action={!isDemo && <button className="button button--primary" onClick={onStartRound}>Start round</button>} /> : null}
     <Disclosure label="More" className="game-more">
+      {!isDemo && !loading && (section === "Scoring" || section === "Putting") && <Disclosure label="Personal profile">
+        <PersonalProfile rounds={ranged} sessions={filteredSessions} />
+      </Disclosure>}
       {section === "Distances" && <WedgeMatrix sessions={filteredSessions} />}
       {section === "Practice" && <PracticeToCourse rounds={ranged} sessions={filteredSessions} />}
       {section === "Scoring" && (rounds.length > 0 || practiceSessions.length > 0) && <>

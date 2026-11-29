@@ -1,6 +1,8 @@
+import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createBackup, restoreBackup } from "../../data/backup";
 import { db } from "../../data/database";
+import { schemaV2 } from "../../data/schema";
 import { createAggregateRound, createRound, saveHole, updateRoundDetails } from "../../data/rounds";
 import type { RecordedShot } from "../../domain/types";
 import { getScoreToPar, summarizePerformance } from "../../stats/engine";
@@ -11,12 +13,17 @@ beforeEach(async () => { await db.open(); });
 afterEach(async () => { await db.delete(); });
 
 describe("V4 recording", () => {
-  it("preserves V3 v40 records and backs up new optional fields without a schema upgrade", async () => {
+  it("preserves V3 v40 records and backs up new optional fields after upgrading", async () => {
     const legacy = await createRound({ courseName: "Legacy course", teeName: "Gold", holeCount: 9 });
     const before = await saveHole(legacy.id, 0, { score: 4, putts: 0, greenInRegulation: false });
-    expect(db.backendDB().version).toBe(40);
-    db.close();
+    await db.delete();
+    const v3 = new Dexie(db.name);
+    v3.version(4).stores({ ...schemaV2, aggregateRounds: schemaV2.rounds, preferences: "&key", courseHoleNotes: "&id, courseId" });
+    await v3.table("rounds").add(before);
+    expect(v3.backendDB().version).toBe(40);
+    v3.close();
     await db.open();
+    expect(db.verno).toBe(45);
     expect(await db.rounds.get(legacy.id)).toEqual(before);
     expect(readPlan(before).cursor).toBe(1);
     const round = await createRound({ courseName: "Another course", holeCount: 18, recordingStyle: "pocket", recordingPlan: { layout: "back", start: 9, cursor: 9 } });

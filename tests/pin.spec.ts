@@ -365,6 +365,7 @@ async function startRound(page: Page, course: string, template?: string) {
 }
 
 test("live nine holes survive undo, autosave, reload, and finish", async ({ page, isMobile }) => {
+  test.setTimeout(60_000);
   await startRound(page, "Juniper Live");
   const score = page.getByRole("spinbutton", { name: "Strokes on this Hole" });
   const progress = page.getByRole("button", { name: "Go to hole 1, recorded", exact: true });

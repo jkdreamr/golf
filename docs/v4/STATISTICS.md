@@ -32,7 +32,7 @@ Intervals describe sampling uncertainty in the golfer's own records. They do not
 
 ## Progressive profile (`performanceProfile`)
 
-This is a tested data API, not a shipped screen. Workstream E owns the Trends presentation: pass completed personal rounds and practice sessions to `performanceProfile`, render its descriptive buckets when a model is withheld, and gate the surface during tournament recording. Club totals can already use explicit practice measurements from the club-gapping drill; any future on-course total input should be coordinated with Workstream B, not inferred.
+Game → Trends → More → Personal profile uses this API for the current round filters. It shows recorded sample counts, early-sample labels, intervals when defined, and descriptive first-putt buckets. It does not display unvalidated predictions. Club totals use explicit practice measurements from the club-gapping drill; on-course totals are not inferred.
 
 The data tier is chosen from what exists, never from settings:
 

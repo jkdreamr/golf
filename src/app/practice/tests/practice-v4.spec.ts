@@ -118,6 +118,14 @@ test("course page opens modeled rehearsal with immediate range controls; unmappe
   await expect(page.getByText("Generic Range Targets", { exact: true })).toBeVisible();
 });
 
+test("rehearsal uses a verified tee from the course catalog", async ({ page }) => {
+  await page.goto("/#yardage?course=way-23631855&view=rehearsal");
+  const tees = page.getByLabel("Tee", { exact: true });
+  await expect(tees.getByRole("option", { name: "Black", exact: true })).toBeAttached();
+  await tees.selectOption({ label: "Black" });
+  await expect(page.getByText(/Verified Scorecard/)).toBeVisible();
+});
+
 test("starting from Focus uses the saved time and available facility", async ({ page }) => {
   await page.goto("/#practice");
   await page.getByRole("radio", { name: "10 min", exact: true }).check();
