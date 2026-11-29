@@ -218,6 +218,15 @@ export interface CourseHoleNote {
   text: string;
 }
 
+export interface SyncChangeRecord {
+  id: string;
+  table: string;
+  recordId: string;
+  op: "upsert" | "delete";
+  updatedAt: string;
+  syncedAt: string | null;
+}
+
 export interface BackupPayload {
   format: "pin-local-backup";
   version: 2;
@@ -233,5 +242,6 @@ export interface BackupPayload {
     settings: Setting[];
     preferences: Preferences[];
     courseHoleNotes?: CourseHoleNote[];
+    [extraTable: string]: unknown[] | undefined;
   };
 }
