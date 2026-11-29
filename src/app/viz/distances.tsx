@@ -6,6 +6,8 @@ import { carryDensity, carryGap, yardScale } from "./distance-data";
 import { DataTable, Instrument, Selector } from "./instrument";
 import { percentiles } from "./instrument-data";
 import { RollingNumber } from "./motion";
+import { svgPoint, useScrub } from "./scrub";
+import { PracticeSources } from "./sources";
 import { useInstrumentWidth } from "./timeline-plot";
 
 const yd = (value: number) => formatNumber(value, Number.isInteger(value) ? 0 : 1);
@@ -19,13 +21,14 @@ function YardAxis({ scale, unit = true }: { scale: ReturnType<typeof yardScale>;
   </div>;
 }
 
-export function DistanceAtlas({ sessions }: { sessions: PracticeSession[] }) {
+export function DistanceAtlas({ sessions, demo }: { sessions: PracticeSession[]; demo?: boolean }) {
   const [club, setClub] = useState("");
   const [compare, setCompare] = useState("");
-  const rows = useMemo(() => [...practiceResults(sessions).distances.values()].flatMap(({ label, values, eligible }) => {
+  const [sample, setSample] = useState<{ club: string; index: number }>();
+  const rows = useMemo(() => [...practiceResults(sessions).distances.values()].flatMap(({ label, values, eligible, sessions }) => {
     if (!label.endsWith(" · Carry")) return [];
     const band = percentiles(values);
-    return [{ club: label.slice(0, -8), band, values, eligible, density: band ? carryDensity(values, band) : [] }];
+    return [{ club: label.slice(0, -8), band, values: [...values].sort((a, b) => a - b), eligible, sessions, density: band ? carryDensity(values, band) : [] }];
   }).sort((a, b) => (b.band?.median ?? -1) - (a.band?.median ?? -1)), [sessions]);
   const measured = rows.flatMap((row) => row.band ? [{ ...row, band: row.band }] : []);
   const gaps = measured.slice(1).map((row, i) => ({ row, previous: measured[i], ...carryGap(measured[i].band, row.band) }));
@@ -37,6 +40,11 @@ export function DistanceAtlas({ sessions }: { sessions: PracticeSession[] }) {
   const comparison = current && peer ? carryGap(current.band, peer.band) : null;
   const scale = yardScale(measured.flatMap(({ values, density }) => wide && density.length ? [density[0].carry, density.at(-1)!.carry] : values), 5, !wide);
   const { x } = scale;
+  const sampleIndex = sample?.club === current?.club ? Math.min(sample?.index ?? 0, (current?.values.length ?? 1) - 1) : 0;
+  const selectedCarry = sample?.club === current?.club ? current?.values[sampleIndex] : undefined;
+  const scrub = useScrub(current?.values.length ?? 0, sampleIndex, (index) => {
+    if (current) setSample({ club: current.club, index });
+  });
   return <Instrument title="Distance atlas">
     {!current && <p>No carry data</p>}
     {current && <div className="viz-instrument-split viz-atlas">
@@ -51,7 +59,12 @@ export function DistanceAtlas({ sessions }: { sessions: PracticeSession[] }) {
               onPointerEnter={(event) => { if (event.pointerType === "mouse") setClub(club); }}
               aria-label={`${club}, ${yd(band.median)} yd median, ${values.length} shots`}>
               <span>{club}</span>
-              <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+              <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"
+                {...(i === selected ? scrub.surface((event) => {
+                  const p = svgPoint(event);
+                  return p ? values.reduce((best, value, index) => Math.abs(x(value) - p.x) <
+                    Math.abs(x(values[best]) - p.x) ? index : best, 0) : null;
+                }) : {})}>
                 {scale.ticks.map((tick) => <line className="viz-yard-grid" key={tick} x1={x(tick)} x2={x(tick)} y1="0" y2="40" />)}
                 <path className="viz-yard-grid" d="M3,35H97" />
                 <g className={density.length ? "viz-atlas-ridge" : undefined} style={{ "--ridge-delay": `${Math.min(i, 16) * 22}ms` } as CSSProperties}>
@@ -62,6 +75,8 @@ export function DistanceAtlas({ sessions }: { sessions: PracticeSession[] }) {
                     <line className="viz-ridge-median" x1={x(band.median)} x2={x(band.median)} y1="26" y2="39" />
                   </> : values.map((value, j) => <line key={j} className="viz-ridge-dot" x1={x(value)} x2={x(value)} y1="32" y2="32" />)}
                 </g>
+                {i === selected && selectedCarry !== undefined && <path className="viz-carry-cursor"
+                  d={`M${x(selectedCarry)} 3V38M${x(selectedCarry) - 1.4} 3h2.8`} />}
               </svg>
             </button>
             {gap && <div className="viz-atlas-gap" aria-hidden="true">
@@ -79,6 +94,10 @@ export function DistanceAtlas({ sessions }: { sessions: PracticeSession[] }) {
       <div className="viz-distance-panel" aria-label="Selected club">
         <h3>{current.club}</h3>
         <p className="viz-distance-value"><strong><RollingNumber value={current.band.median} format={yd} /></strong> yd median</p>
+        <label className="viz-carry-sample">
+          <span>Recorded Carry{selectedCarry !== undefined && <> · <RollingNumber value={selectedCarry} format={yd} /> yd</>}</span>
+          <input {...scrub.range("Recorded Carry", `${yd(current.values[sampleIndex])} yd`, 1)} disabled={current.values.length < 2} />
+        </label>
         <dl>
           <div><dt>Middle half</dt><dd>{iqr(current.band)}</dd></div>
           <div><dt>Recorded carries</dt><dd>{current.values.length} of {current.eligible}</dd></div>
@@ -99,6 +118,7 @@ export function DistanceAtlas({ sessions }: { sessions: PracticeSession[] }) {
           {comparison && <p>{yd(Math.abs(comparison.yards))} yd between medians
             {comparison.overlap && ` · ${yd(comparison.overlap.high - comparison.overlap.low)} yd middle-half overlap`}</p>}
         </div>}
+        <PracticeSources sessions={current.sessions} demo={demo} />
       </div>
     </div>}
     <DataTable title="Carry data" columns={["Club", "10th (yd)", "25th", "Median", "75th", "90th", "Recorded", "Eligible"]}

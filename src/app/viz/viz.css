@@ -1,9 +1,4 @@
-.workspace.pin-app .app-main:has(> .viz-gallery) {
-  width: 100%;
-  max-width: none;
-}
-
-.viz-gallery,
+/* Hallmark · checked: 2026-11-29 · genre: modern-minimal · built: the project · redesign: polish */
 .viz-signature,
 .viz-terrain,
 .viz-memory {
@@ -11,33 +6,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-.viz-gallery { container: viz-gallery / inline-size; }
-.viz-gallery__layout { display: grid; min-width: 0; gap: var(--space-4); grid-template-areas: "canvas" "navigation"; }
-.viz-gallery__canvas { grid-area: canvas; min-width: 0; scroll-margin-top: 48px; }
-.viz-gallery__nav {
-  grid-area: navigation; min-width: 0;
-}
-.viz-gallery__nav button[aria-pressed="true"] { color: var(--accent-strong); }
-.viz-gallery__plate { display: grid; gap: var(--space-2); }
-@container viz-gallery (min-width: 900px) {
-  .viz-gallery__layout { grid-template-columns: 14rem minmax(0, 1fr); grid-template-areas: "navigation canvas"; align-items: start; gap: var(--space-5); }
-}
-.viz-gallery__plate > header p,
-.viz-gallery__course { color: var(--ink-secondary); font-size: var(--text-label); }
-.viz-gallery__plate .text-button { justify-self: start; }
-.viz-gallery__course { display: grid; gap: var(--space-1); margin-top: var(--space-3); }
-.viz-gallery__course select {
-  min-height: 44px;
-  width: fit-content;
-  max-width: 100%;
-  font-size: 1rem;
-  color: var(--ink);
-  background: var(--surface);
-}
-@media (min-width: 900px) {
-  .viz-gallery__course-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-  .viz-gallery__course { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
-  .viz-gallery__course select { max-width: 100%; }
+.viz-share { min-width: 0; border-block: 1px solid var(--line); margin-block: var(--space-3); }
+.viz-share > summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-weight: 650; }
+.viz-share :is(summary, button, input):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
+.viz-share__layout { display: grid; align-items: start; gap: var(--space-3); padding-bottom: var(--space-3); }
+.viz-share__preview { display: block; width: 100%; max-width: 540px; height: auto; }
+.viz-share__controls { min-width: 0; }
+.viz-share__controls fieldset { border: 0; margin: 0 0 var(--space-2); padding: 0; min-inline-size: 0; }
+.viz-share__controls legend { font-weight: 600; }
+.viz-share__controls label { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
+.viz-share__controls label input { flex: 0 0 auto; }
+.journal-passport { container-type: inline-size; }
+@container (min-width: 620px) {
+  .viz-share__layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 .viz-terrain { container: viz-terrain / inline-size; display: grid; gap: var(--space-3); }
 .viz-terrain-layout { display: grid; gap: var(--space-3); align-items: start; }
@@ -178,7 +159,19 @@
 .viz-memory__extremes dd { font-weight: 600; }
 .viz-memory__recent h4 { font-size: var(--text-label); padding-block: var(--space-1); }
 .viz-memory__recent ol { list-style: none; padding: 0; margin: 0; }
-.viz-memory__recent li { display: flex; justify-content: space-between; border-block-end: 1px solid var(--line); padding-block: 3px; font-size: var(--text-label); }
+.viz-memory__recent li { display: flex; align-items: center; justify-content: space-between; border-block-end: 1px solid var(--line); padding-block: 4px; font-size: var(--text-label); }
+.viz-memory__recent a { display: flex; align-items: center; min-height: 44px; }
+.viz-memory-map > summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-weight: 600; }
+.viz-memory-map figure { margin: 0; }
+.viz-memory-map figure > a { font-size: var(--text-label); }
+.viz-memory-map__art { position: relative; }
+.viz-memory-map .hole-diagram { height: clamp(370px, 55svh, 540px); }
+.viz-memory-map .hole-zoom { top: 12px; }
+.viz-memory-map figcaption { position: absolute; top: 12px; left: 64px; max-width: calc(100% - 128px); margin: 0; padding: 4px 8px; background: var(--surface); color: var(--ink); pointer-events: none; }
+@media (max-width: 760px) {
+  .viz-memory-map .hole-zoom { top: auto; bottom: 12px; }
+  .viz-memory-map figcaption { left: 12px; max-width: calc(100% - 24px); }
+}
 @container viz-memory (min-width: 720px) {
   .viz-memory__layout { grid-template-columns: minmax(0, 13fr) minmax(0, 7fr); }
   .viz-memory__nine svg { height: 160px; }

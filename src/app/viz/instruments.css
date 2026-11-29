@@ -42,7 +42,8 @@
   place-items: center;
   min-width: 0;
 }
-.viz-compass-plot svg { display: block; width: 100%; max-width: 500px; }
+.viz-compass-plot svg { display: block; width: 100%; max-width: 500px; touch-action: pan-y; }
+.viz-compass-plot svg:not([aria-hidden]) { cursor: crosshair; }
 .viz-compass-grid { fill: none; stroke: var(--line); }
 .viz-compass-grid path, .viz-compass-grid circle, .viz-compass-leader { vector-effect: non-scaling-stroke; }
 .viz-compass-grid path { stroke-dasharray: 2 5; }
@@ -205,6 +206,9 @@
 .viz-atlas-row > span { padding-inline-start: 3px; font-weight: 600; overflow-wrap: anywhere; font-size: var(--text-label); }
 .viz-atlas-row svg, .viz-atlas-gap svg { display: block; width: 100%; }
 .viz-atlas-row svg { height: 42px; }
+.viz-atlas-row[aria-pressed="true"] svg { cursor: ew-resize; touch-action: pan-y; }
+.viz-carry-cursor { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.viz-carry-sample { display: grid; gap: var(--space-1); margin-block: var(--space-2); color: var(--ink-secondary); font-size: var(--text-label); }
 .viz-atlas-gap svg { height: 12px; grid-column: 2; }
 .viz-atlas-gap > span { font-size: .72rem; line-height: 1; }
 .viz-atlas-axis > div { grid-column: 2; }

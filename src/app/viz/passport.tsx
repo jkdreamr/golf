@@ -1,0 +1,48 @@
+import type { Round } from "../../domain/types";
+import { ShareImage } from "./share-image";
+
+export function passportCourses(rounds: readonly Round[]) {
+  const courses = new Map<string, { name: string; visits: number }>();
+  for (const round of rounds) {
+    if (round.status !== "complete") continue;
+    const name = round.courseName.trim();
+    if (!name) continue;
+    const key = round.catalogCourseId ? `catalog:${round.catalogCourseId}` : round.courseId
+      ? `saved:${round.courseId}` : `name:${name.toLowerCase()}`;
+    const existing = courses.get(key);
+    if (existing) existing.visits += 1;
+    else courses.set(key, { name, visits: 1 });
+  }
+  return [...courses.values()].sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
+}
+
+function shortName(name: string, limit: number) {
+  const letters = Array.from(name);
+  return letters.length > limit ? letters.slice(0, limit - 1).join("") + "…" : name;
+}
+
+export function CoursePassport({ rounds }: { rounds: readonly Round[] }) {
+  const courses = passportCourses(rounds);
+  const visits = courses.reduce((total, course) => total + course.visits, 0);
+  if (!courses.length) return null;
+  const visible = courses.slice(0, 6);
+  return <ShareImage title="Course Passport" filename="pin-course-passport.png"
+    fields={[{ id: "courses", label: "Course Names" }]}>
+    {(included) => <g fill="#19372d">
+      <text x="32" y="145" fontSize="54" fontWeight="650">{courses.length}</text>
+      <text x="32" y="173" fontSize="18">{courses.length === 1 ? "Course" : "Courses"}</text>
+      <text x="508" y="145" textAnchor="end" fontSize="54" fontWeight="650">{visits}</text>
+      <text x="508" y="173" textAnchor="end" fontSize="18">{visits === 1 ? "Completed Round" : "Completed Rounds"}</text>
+      {visible.map(({ name, visits }, index) => {
+        const y = 216 + index * 41;
+        return <g key={index} transform={`translate(32 ${y})`}>
+          <path d="M0 17H476" stroke="#b4b7a8" />
+          <path d={`M0 17H${476 * visits / visible[0].visits}`} stroke="#557565" strokeWidth="2" />
+          <text y="0" fontSize="18" fontWeight="600">{included.has("courses") ? shortName(name, 31) : `Course ${index + 1}`}</text>
+          <text x="476" y="0" textAnchor="end" fontSize="18">{visits}</text>
+        </g>;
+      })}
+      <text x="32" y="502" fontSize="15">{courses.length > visible.length ? "Six Most Played Courses" : "Completed Rounds by Course"}</text>
+    </g>}
+  </ShareImage>;
+}

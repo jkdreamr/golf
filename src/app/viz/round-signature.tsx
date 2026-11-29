@@ -6,6 +6,7 @@ import { summarizePerformance } from "../../stats/engine";
 import { formatDate } from "../common";
 import { Button } from "../ui/primitives";
 import { signatureFacts } from "./data";
+import { ShareImage } from "./share-image";
 import { svgPoint, useScrub } from "./scrub";
 import { VizData } from "./viz-data";
 import "./viz.css";
@@ -46,6 +47,38 @@ export function signatureSectors(round: Round) {
 }
 
 const signed = (value: number) => value === 0 ? "Even par" : value > 0 ? `+${value} to par` : `−${-value} to par`;
+
+function RoundReceipt({ round, sectors }: { round: Round; sectors: ReturnType<typeof signatureSectors> }) {
+  const { scoring } = summarizePerformance([round]);
+  return <ShareImage title="Round Receipt" filename="pin-round-receipt.png" fields={[
+    { id: "course", label: "Course Name" },
+    { id: "date", label: "Round Date" },
+    ...(scoring.recorded ? [{ id: "score", label: "Stroke Total" }] : []),
+    { id: "signature", label: "Signature (Hole Scores, Putts and Misses)" }
+  ]}>
+    {(included) => <g fill="#19372d">
+      <text x="32" y="112" fontSize="28" fontWeight="640">
+        {included.has("course") ? Array.from(round.courseName).slice(0, 29).join("") +
+          (Array.from(round.courseName).length > 29 ? "…" : "") : "Golf Round"}
+      </text>
+      {included.has("date") && <text x="32" y="140" fontSize="17">{formatDate(round.startedAt)}</text>}
+      <g transform="translate(99 113) scale(.95)" fill="none">
+        {sectors.map(({ number, relative, edge, spine, contours, baseline, tip }) => <g key={number}>
+          <path d={baseline} stroke="#9ca99d" />
+          {included.has("signature") && <>
+            {(edge || spine) && <path d={edge ?? spine ?? undefined} strokeWidth="2.4"
+              stroke={relative === null || relative === 0 ? "#19372d" : relative < 0 ? "#1d5b87" : "#984a31"} />}
+            {contours.map((d) => <path d={d} key={d} stroke="#557565" />)}
+            {tip && <circle cx={tip[0]} cy={tip[1]} r="2" fill="#19372d" />}
+          </>}
+        </g>)}
+      </g>
+      <path d="M32 472H508" stroke="#6c776c" />
+      <text x="32" y="510" fontSize="18">{scoring.recorded}/{round.holeCount} Holes Scored</text>
+      {included.has("score") && <text x="508" y="510" fontSize="18" textAnchor="end">{scoring.total} Strokes</text>}
+    </g>}
+  </ShareImage>;
+}
 
 async function savePng(round: Round, sectors: ReturnType<typeof signatureSectors>) {
   const canvas = document.createElement("canvas");
@@ -154,6 +187,7 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
     </figcaption>
     {failed && <p role="status">Couldn’t save PNG.</p>}
     <p className="viz-legend">{scored}/{sectors.length} holes</p>
+    {round.status === "complete" && <RoundReceipt key={round.id} round={round} sectors={sectors} />}
     <VizData label="Signature data">
       <table><caption>{round.courseName} · {formatDate(round.startedAt)}</caption>
         <thead><tr><th scope="col">Hole</th><th scope="col">Score</th><th scope="col">Par</th><th scope="col">Putts</th><th scope="col">Miss</th></tr></thead>

@@ -8,6 +8,7 @@ import { wilson } from "./instrument-data";
 import { RollingNumber } from "./motion";
 import { coursePuttingBuckets, nearestDistance, puttingCurve, type PuttingBucket } from "./putting-data";
 import { svgPoint, useScrub } from "./scrub";
+import { PracticeSources, RoundSources } from "./sources";
 
 const rates = [1, .75, .5, .25, 0];
 const rate = ({ hits, recorded }: PuttingBucket) => recorded ? hits / recorded : null;
@@ -57,10 +58,7 @@ function PuttingSurface({ rows, active, select }: {
     <input type="range" className="sr-only" aria-label="Distance" min={0} max={Math.max(1, rows.length - 1)}
       value={active} disabled={rows.length < 2} aria-valuetext={current.label}
       onChange={(event) => select(event.currentTarget.valueAsNumber)} />
-    <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true" data-testid="putting-plot" {...pointer}
-      onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) pointer.onPointerMove(event);
-      }}>
+    <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true" data-testid="putting-plot" {...pointer}>
       <defs>
         <clipPath id={clipId}><rect x={left} y={top} width={right - left} height={bottom - top} rx="10" /></clipPath>
       </defs>
@@ -89,6 +87,7 @@ function PuttingSurface({ rows, active, select }: {
         y1={y(plot[0].bounds[0])} y2={y(plot[0].bounds[1])} />}
       {cursor !== null && <g className="viz-putting-cursor">
         <line x1={cursor} x2={cursor} y1={top} y2={bottom} />
+        {selected && <line x1={left} x2={cursor} y1={y(selected.rate)} y2={y(selected.rate)} />}
         <path d={`M${cursor - 4} ${bottom + 2}H${cursor + 4}L${cursor} ${bottom + 7}Z`} />
       </g>}
       <rect className="viz-putting-focus" x={left} y={top} width={right - left} height={bottom - top} rx="10" />
@@ -101,7 +100,7 @@ function PuttingSurface({ rows, active, select }: {
   </div>;
 }
 
-export function PuttingProfile({ rounds, sessions }: { rounds: Round[]; sessions: PracticeSession[] }) {
+export function PuttingProfile({ rounds, sessions, demo }: { rounds: Round[]; sessions: PracticeSession[]; demo?: boolean }) {
   const [source, setSource] = useState("practice");
   const [selection, setSelection] = useState("");
   const practice = useMemo<PuttingBucket[]>(() => [...practiceResults(sessions).putting]
@@ -131,6 +130,7 @@ export function PuttingProfile({ rounds, sessions }: { rounds: Round[]; sessions
             <p>{currentRate !== null && <>{current.hits} of {current.recorded} {onCourse ? "holed" : "made"} · </>}{current.recorded}/{current.eligible} outcomes recorded</p>
             {currentRate !== null && <p>95% interval {interval(current)}{current.threePutts !== undefined
               && ` · ${formatPercent(current.threePutts / current.recorded)} 3+ putts`}</p>}
+            <p>Observed Rates · 95% Wilson Intervals</p>
           </div>
           <ul className="viz-putting-distances" aria-label={onCourse ? "Distance bands" : "Measured distances"}>
             {rows.map((row, index) => <li key={row.key}>
@@ -139,6 +139,8 @@ export function PuttingProfile({ rounds, sessions }: { rounds: Round[]; sessions
               </button>
             </li>)}
           </ul>
+          {current.rounds && <RoundSources rounds={[...current.rounds]} demo={demo} />}
+          {current.sessions && <PracticeSources sessions={current.sessions} demo={demo} />}
         </div>
       </div>
       <DataTable title="Putting data" columns={["Distance", "Made", "Recorded", "Eligible", "95% interval", ...(onCourse ? ["3+ putts"] : [])]}
