@@ -40,9 +40,10 @@ function TerrainTarget({ name, selected, shape, hit, onTap, art, children }: {
   </g>;
 }
 
-export function RecorderCourse({ hole, map, tournament, result, flying, onEdit }: {
+export function RecorderCourse({ hole, map, tournament, result, flying, onEdit, onRemoveLastPutt }: {
   hole: HoleRecord; map?: HoleMap; tournament: boolean; result: string | null; flying: boolean;
   onEdit: (patch: HolePatch) => void;
+  onRemoveLastPutt: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const id = useId();
@@ -93,6 +94,11 @@ export function RecorderCourse({ hole, map, tournament, result, flying, onEdit }
       </g>)}
     </g> || undefined;
   const count = putts ?? 0;
+  const dots = Array.from({ length: Math.min(count, 9) }, (_, i) => [
+    map ? gx-11+i%5*5 : gx-50+i%5*12,
+    map ? gy-4+Math.floor(i/5)*6 : gy+14+Math.floor(i/5)*11+i%5,
+  ] as const);
+  const lastDot = dots.at(-1);
   const selection = approach ? gir ? "Hit green" : "Missed green" :
     landing ? fairway === "left" ? "Left rough" : fairway === "right" ? "Right rough" : "Fairway" : null;
 
@@ -149,10 +155,7 @@ export function RecorderCourse({ hole, map, tournament, result, flying, onEdit }
         {ball && <circle key={ball.join(",")} className="recorder-course__ball" cx={ball[0]} cy={ball[1]} r="9"/>}
       </g>
       <g className="recorder-course__marks" aria-hidden="true">
-        {Array.from({ length: Math.min(count, 9) }, (_, i) => <circle key={i}
-          cx={map ? gx-11+i%5*5 : gx-50+i%5*12}
-          cy={map ? gy-4+Math.floor(i/5)*6 : gy+14+Math.floor(i/5)*11+i%5}
-          r={map ? 2.5 : 4.5}/>)}
+        {dots.map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={map ? 3.5 : 5}/>)}
       </g>
       {!result && (gir !== null || putts !== null) && count < 99 &&
         <TerrainTarget name="Add putt on the green" shape={box(gx+13, gy-21, 74, 76)} onTap={() => onEdit({ putts: count + 1 })}>
@@ -160,6 +163,12 @@ export function RecorderCourse({ hole, map, tournament, result, flying, onEdit }
             <circle r="12"/><path d="M-5 0h10m-5-5v10"/>
           </g>
         </TerrainTarget>}
+      {!result && lastDot &&
+        <TerrainTarget name="Remove a putt" shape={box(lastDot[0]-16, lastDot[1]-16, 32, 32)}
+          onTap={() => {
+            onEdit({ putts: count - 1 });
+            if (count === 1) onRemoveLastPutt();
+          }}/>}
     </svg>
     {!result && selection && <p aria-hidden="true" className="recorder-course__selection">{selection}</p>}
     {result && <span className="recorder-course__medal" role="status">{result}</span>}

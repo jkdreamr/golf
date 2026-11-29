@@ -370,7 +370,8 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   const modal = page.getByRole("dialog", { name: "Record round" });
   expect(await modal.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
   await expect(page.getByRole("group", { name: "Stroke shortcuts" })).toHaveCount(0);
-  const touchTargets = [button(page, "Decrease strokes"), score, button(page, "Increase strokes"), button(page, "+1 Putt")];
+  const puttPill = button(page, /add a putt$/i);
+  const touchTargets = [button(page, "Decrease strokes"), score, button(page, "Increase strokes"), puttPill, button(page, "Undo"), button(page, "More")];
   if (isMobile) for (const control of touchTargets) {
     const bounds = (await control.boundingBox())!;
     expect(bounds.width).toBeGreaterThanOrEqual(44);
@@ -379,9 +380,9 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   for (let hole = 1; hole <= 9; hole += 1) {
     await score.fill(String(hole === 9 ? 5 : 4));
     if (hole === 1) {
-      await button(page, "+1 Putt").click();
-      await button(page, "+1 Putt").click();
-      await expect(page.getByLabel("Recorded putts")).toHaveText("2");
+      await puttPill.click();
+      await puttPill.click();
+      await expect(puttPill).toHaveText("+ 2 Putts");
       await button(page, "Increase strokes").click();
       await expect(score).toHaveValue("5");
       await button(page, "Decrease strokes").click();

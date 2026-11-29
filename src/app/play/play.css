@@ -29,7 +29,7 @@
 }
 .play-recorder {
   display: grid;
-  grid-template: "bar" auto "main" minmax(0, 1fr) "holes" auto "status" auto "footer" auto / minmax(0, 1fr);
+  grid-template: "bar" auto "main" minmax(0, 1fr) "status" auto "footer" auto / minmax(0, 1fr);
   max-width: 1440px;
   margin-inline: auto;
   height: 100%;
@@ -45,13 +45,14 @@
   gap: 8px;
   border-bottom: 1px solid var(--recorder-line);
 }
-.play-recorder__bar h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; font-weight: 650; }
-.play-recorder__bar p, .play-recorder__hole p, .play-recorder__progress span { color: var(--recorder-muted); font-size: .875rem; }
-.play-recorder__progress { font-size: 1.125rem; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.play-recorder__bar h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; font-weight: 690; }
+.play-recorder__bar p, .play-recorder__hole p { color: var(--recorder-muted); font-size: .875rem; font-weight: 580; }
+.play-recorder__tools { display: flex; gap: 8px; }
+.play-recorder__tool { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--recorder-line); border-radius: 50%; background: transparent; color: var(--recorder-ink); }
 .play-recorder__main {
   grid-area: main;
   display: grid;
-  grid-template: "hole" auto "terrain" minmax(190px, 1fr) "fields" auto / minmax(0, 1fr);
+  grid-template: "hole" auto "terrain" minmax(170px, 1fr) "holes" auto "fields" auto / minmax(0, 1fr);
   min-height: 0;
   overflow: auto;
   overflow-x: hidden;
@@ -59,7 +60,7 @@
   touch-action: pan-y;
 }
 .play-recorder__hole { grid-area: hole; display: flex; align-items: center; justify-content: space-between; padding-top: 16px; gap: 8px; }
-.play-recorder__hole h2 { font-size: clamp(3rem, 13vw, 4.25rem); line-height: .96; font-weight: 690; letter-spacing: -.07em; text-wrap: balance; color: var(--recorder-ink); }
+.play-recorder__hole h2 { font-size: clamp(3.0625rem, 13.5vw, 4.25rem); line-height: .94; font-weight: 690; letter-spacing: -.083em; text-wrap: balance; color: var(--recorder-ink); }
 .play-recorder__hole p { margin-top: 8px; }
 .play-recorder__previous svg, .play-sheet__mobile-nav button:first-child svg { transform: scaleX(-1); }
 .play-recorder__fields {
@@ -70,78 +71,63 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 78px;
+  min-height: 58px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--recorder-line);
 }
 .play-recorder__reading { display: flex; align-items: center; gap: 8px; }
-.play-recorder__reading label { display: grid; justify-items: center; text-align: center; font-size: .8125rem; font-weight: 600; color: var(--recorder-muted); }
+.play-recorder__reading label { display: flex; align-items: center; gap: 4px; font-size: .8125rem; font-weight: 650; color: var(--recorder-muted); }
 .play-recorder__reading input {
-  width: 2ch;
-  min-width: 64px;
+  width: 44px;
   min-height: 44px;
   padding: 0;
   border: 0;
   text-align: center;
-  font-size: clamp(2.75rem, 11vw, 4.25rem);
+  font-size: 2.375rem;
   line-height: .94;
-  font-weight: 680;
+  font-weight: 670;
   color: var(--recorder-ink);
   font-variant-numeric: tabular-nums;
   letter-spacing: -.06em;
   appearance: textfield;
   background: transparent;
 }
+.play-recorder__reading input[data-double-digit] { width: 52px; }
 .play-recorder__reading input::placeholder { color: var(--recorder-muted); opacity: 1; }
 .play-recorder__reading input::-webkit-inner-spin-button { appearance: none; }
-.play-recorder__stepper, .play-recorder__putts { display: flex; align-items: center; }
+.play-recorder__stepper { display: flex; align-items: center; }
 .play-recorder__stepper button, .play-record-dialog .icon-button { min-width: 44px; min-height: 44px; }
-.play-recorder__stepper button { border: 1px solid var(--recorder-line); background: transparent; font-size: 1.3rem; border-radius: 50%; }
-.play-recorder__stepper button + button { margin-inline-start: 4px; }
-.play-recorder__putts { justify-content: end; font-variant-numeric: tabular-nums; }
-.play-recorder__putts .button { white-space: nowrap; padding-inline: 8px; min-height: 44px; }
+.play-recorder__stepper button { border: 0; padding: 0; background: transparent; color: var(--recorder-muted); font-size: 1.3rem; }
+.play-recorder .play-recorder__putts { white-space: nowrap; padding-inline: 12px; min-height: 44px; gap: 4px; border: 1px solid var(--recorder-line); border-radius: var(--radius-xl); background: transparent; color: var(--recorder-ink); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.play-recorder .play-recorder__putts[data-recorded] { background: var(--recorder-control); border-color: transparent; }
 .play-recorder__putt-error { position: absolute; bottom: 100%; inset-inline: 0; z-index: 1; }
 .play-recorder__receipt { display: flex; gap: 12px; align-items: baseline; }
 .play-recorder__receipt strong { font-size: 1.35rem; }
 .play-recorder__receipt span { color: var(--recorder-muted); }
-.play-recorder__inspector { grid-area: holes; min-width: 0; }
+.play-recorder__inspector { display: none; min-width: 0; }
 .play-recorder__inspector-header { display: none; }
 .play-recorder__live-card { display: none; }
-.play-recorder__holes { display: flex; overflow: auto; scrollbar-width: thin; }
+.play-recorder__holes { grid-area: holes; display: flex; gap: 4px; }
 .play-recorder__holes button {
+  flex: 1;
   display: grid;
-  gap: 1px;
   min-height: 44px;
-  min-width: 44px;
+  min-width: 0;
+  padding: 0;
   align-content: center;
-  justify-items: center;
   border: 0;
   background: transparent;
-  border-bottom: 2px solid transparent;
-  color: var(--ink-secondary);
-  font-variant-numeric: tabular-nums;
 }
-.play-recorder__holes button span { font-size: .75rem; }
-.play-recorder__holes button b { font-size: .875rem; line-height: 1; }
-.play-recorder__holes button[data-recorded="true"] b { color: var(--ink); }
-.play-recorder__holes button[data-relation="birdie"] b { text-decoration: underline; text-underline-offset: 3px; }
-.play-recorder__holes button[data-relation="eagle"] b { text-decoration: underline double; text-underline-offset: 3px; }
-.play-recorder__holes button[data-relation="double"] b { text-decoration: overline; }
-.play-recorder__holes button:is([data-relation="albatross"], [data-relation="eagle"], [data-relation="birdie"]) b { color: var(--accent-strong); }
-.play-recorder__holes button:is([data-relation="bogey"], [data-relation="double"]) b { color: var(--negative-text); }
-.play-recorder__holes button[aria-current="step"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
-.play-recorder__holes button { color: var(--recorder-muted); }
-.play-recorder__holes button[aria-current="step"] { color: var(--recorder-ink); background: transparent; border-color: var(--recorder-ink); }
+.play-recorder__holes button::before { content: ""; height: 3px; border-radius: 2px; background: var(--recorder-line); }
+.play-recorder__holes button[data-recorded="true"]::before { background: var(--recorder-muted); }
+.play-recorder__holes button[aria-current="step"]::before { height: 5px; background: var(--recorder-ink); }
 .play-recorder__footer {
   grid-area: footer;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  gap: 8px;
-  border-top: 1px solid var(--recorder-line);
   padding-top: 8px;
 }
-.play-recorder__footer .button { min-height: 48px; }
+.play-recorder__footer .button { min-height: 52px; border: 0; border-radius: var(--radius-xl); background: var(--recorder-primary); color: var(--recorder-primary-ink); font-weight: 680; }
 .play-recorder .button.button--quiet, .play-recorder .icon-button { color: var(--recorder-ink); background: var(--recorder-control); }
-.play-recorder__putts .button { border-radius: var(--radius-xl); }
-.play-recorder__footer .button:last-child { background: var(--recorder-primary); color: var(--recorder-primary-ink); border-color: transparent; }
 .play-recorder :is(button, .button):disabled {
   background: transparent;
   color: var(--recorder-muted);
@@ -153,7 +139,7 @@
   position: relative;
   grid-area: terrain;
   place-self: center;
-  width: min(100%, 700px);
+  width: 100%;
   height: 100%;
   min-height: 0;
   container-type: size;
@@ -163,14 +149,14 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(calc(100cqw + 28px), calc(100cqh * 640 / 760));
+  width: min(calc(100cqw + 40px), calc(100cqh * 640 / 680));
   height: auto;
   aspect-ratio: 640 / 760;
   translate: -50% -50%;
 }
 .recorder-course > svg { pointer-events: none; overflow: visible; }
 .recorder-course [role="button"] { cursor: pointer; touch-action: pan-y; }
-.recorder-course [role="button"]:not([aria-pressed]) .recorder-course__glaze { stroke: none; }
+.recorder-course [role="button"]:not([aria-pressed]):not(:focus-visible) .recorder-course__glaze { stroke: none; }
 .recorder-course [role="button"]:focus-visible .recorder-course__putt circle { stroke-width: 6; }
 .recorder-course__hit { fill: transparent; pointer-events: fill; }
 .recorder-course__glaze { fill: var(--terrain-ball); fill-opacity: 0; stroke: var(--terrain-ball); stroke-opacity: 0; stroke-width: 3; }
@@ -227,25 +213,29 @@
 }
 @media (min-width: 760px) and (min-height: 580px) {
   .play-recorder {
-    grid-template: auto minmax(0, 1fr) auto auto minmax(0, 1fr) auto auto / minmax(280px, 2fr) minmax(0, 3fr);
-    padding-inline: max(6%, env(safe-area-inset-left)) max(6%, env(safe-area-inset-right));
+    grid-template: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto auto / minmax(270px, 1fr) minmax(0, 2fr);
+    padding-inline: max(6.25%, env(safe-area-inset-left)) max(2%, env(safe-area-inset-right));
     padding-block: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
   }
   .play-recorder__bar { grid-area: 1 / 1 / 2 / -1; padding-bottom: 8px; }
-  .play-recorder__main { grid-area: 2 / 1 / 6 / 3; grid-template-rows: subgrid; grid-template-columns: subgrid; }
+  .play-recorder__main { grid-area: 2 / 1 / 7 / 3; grid-template-rows: subgrid; grid-template-columns: subgrid; }
   .play-recorder__hole { grid-area: 1 / 1; }
-  .play-recorder__fields { grid-area: 2 / 1; }
-  .recorder-course { grid-area: 1 / 2 / 5; }
-  .recorder-course > :is(canvas, svg) { width: min(100cqw, calc(100cqh * 640 / 760)); }
-  .play-recorder__hole { align-self: end; max-width: 390px; padding: 0 0 32px; }
-  .play-recorder__hole h2 { font-size: clamp(4rem, 7.2vw, 6.5rem); }
+  .play-recorder__holes { grid-area: 2 / 1; }
+  .play-recorder__fields { grid-area: 3 / 1; min-height: 70px; }
+  .recorder-course { grid-area: 1 / 2 / 6; overflow: clip; }
+  .recorder-course > :is(canvas, svg) { width: min(100cqw, 760px, calc(100cqh * 640 / 700)); top: 49%; }
+  .play-recorder__hole { align-self: end; max-width: 370px; padding: 0 0 28px; }
+  .play-recorder__hole h2 { font-size: clamp(4.125rem, 7.2vw, 7rem); }
   .play-recorder__hole p { font-size: 1.0625rem; }
-  .play-recorder__fields, .play-recorder__footer { max-width: 390px; }
-  .play-recorder__footer { grid-area: 4 / 1; z-index: 1; }
-  .play-recorder__inspector { grid-area: 6 / 1 / 7 / -1; display: flex; align-items: center; gap: 16px; }
-  .play-recorder__error { grid-area: 7 / 1 / 8 / -1; }
+  .play-recorder__fields, .play-recorder__footer, .play-recorder__holes { width: 100%; max-width: 370px; }
+  .play-recorder__footer { grid-area: 5 / 1; z-index: 1; }
+  .play-recorder__inspector { grid-area: 7 / 1 / 8 / -1; display: flex; align-items: center; gap: 16px; }
+  .play-recorder__error { grid-area: 8 / 1 / 9 / -1; }
   .play-recorder__inspector-header { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
   .play-recorder__inspector-header h2 { font-size: .875rem; }
+}
+@media (max-width: 360px) {
+  .play-recorder { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
 }
 @media (min-width: 1120px) and (min-height: 640px) {
   .play-recorder__live-card { display: block; position: relative; margin-inline-start: auto; z-index: 2; }
