@@ -174,3 +174,29 @@ export function buildAskContext(
 export function formatAskPrompt(ctx: AskContext): string {
   return "Use only these results. Flag missing data. No strokes gained or handicap claims. Reply in two short sentences at most. No comma lists.\n" + JSON.stringify(ctx);
 }
+
+export const CHATGPT_BASE_URL = "https://chatgpt.com/";
+
+export interface ChatGptHandoff {
+  context: AskContext;
+  prompt: string;
+}
+
+function formatHandoffPrompt(context: AskContext): string {
+  return [
+    context.question,
+    "Use the observed results below. Explain the sample sizes and relevant limits. Distinguish observations from suggestions, and flag gaps rather than filling them in. Do not claim a handicap or strokes gained.",
+    JSON.stringify(context, null, 2)
+  ].join("\n\n");
+}
+
+export function buildChatGptHandoff(
+  questionId: AskQuestionId,
+  rounds: readonly Round[],
+  sessions: readonly PracticeSession[],
+  focus: FocusState | null | undefined,
+  now: Date | string
+): ChatGptHandoff {
+  const context = buildAskContext(questionId, rounds, sessions, focus, now);
+  return { context, prompt: formatHandoffPrompt(context) };
+}

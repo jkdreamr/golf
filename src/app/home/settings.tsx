@@ -5,6 +5,8 @@ import { usePracticeRoutines, usePreferences } from "../../data/hooks";
 import { getPreferences, updatePreferences } from "../../data/preferences";
 import { seedDefaults } from "../../data/templates";
 import { columnNames, defaultMapping, exportSheet, importRounds, previewImport, readSheet, type Mapping, type Sheet } from "../../data/spreadsheet";
+import { useIntelligence } from "../../intelligence/ai";
+import { dismissKeyMigrationNotice, hasPendingKeyMigrationNotice } from "../../intelligence/ai/storage";
 import { Dialog, Icon, ListRow } from "../common";
 import { IntelligenceSettings } from "../focus/intelligence-settings";
 import { InsetGroup, Segmented } from "../ui/primitives";
@@ -123,6 +125,7 @@ function settingsGroup(name: string) {
 }
 
 export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: { rounds: Round[]; onPrint: () => void; theme: "light" | "dark" | null; onThemeChange: (theme: "light" | "dark" | null) => void; onInstall?: () => void }) {
+  const { settings: aiSettings } = useIntelligence();
   const [panel, setPanel] = useState<Panel>("");
   const linkedImport = useSyncExternalStore(subscribeHash, isImportLink);
   const section = linkedImport ? "Import" : panel;
@@ -154,6 +157,10 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
   }
   return <div className="page-content settings-book">
     <div className="settings-title"><h1>Settings</h1></div>
+    {hasPendingKeyMigrationNotice(aiSettings) && <div className="pin-row settings-key-migration">
+      <span role="status">Saved API keys were removed for security.</span>
+      <button type="button" className="text-button" disabled={busy} onClick={() => void run(() => dismissKeyMigrationNotice())}>Dismiss</button>
+    </div>}
     {message && <p role="status" className="notice">{message}</p>}
     <div className="settings-directory">
         <section className="settings-section">

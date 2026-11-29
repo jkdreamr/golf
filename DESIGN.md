@@ -43,6 +43,8 @@ The app is a static React + TypeScript + Vite PWA. Dexie wraps IndexedDB; all do
 
 Dexie schema versions keep migrations explicit. JSON backup versioning is independent of IndexedDB's schema version; restore validates the payload before an atomic replacement. The UI explains that clearing browser/site data can remove records and that exports are the user's portable backup.
 
+V3 uses Dexie `version(4)` (native IndexedDB version 40). V4 reserves integer Dexie versions 41–45 (native 410–450), not Dexie 4.1–4.5. Integrate migrations 41–44 before deploying version 45: a database already at 45 will not run an earlier version's upgrade callback. Keep all upgrade steps idempotent.
+
 ## Statistical contract
 
 The statistics engine aggregates numerators and observed denominators across holes; it never averages round percentages. It keeps three counts for rates: successes, outcomes recorded, and opportunities eligible. The displayed rate is only `successes / recorded`; completeness can be shown separately as `recorded / eligible`. This lets a golfer see missing data without silently counting it as a miss. Definitions, sources, and edge cases are in [STATISTICS.md](./STATISTICS.md).

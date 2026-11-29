@@ -9,7 +9,8 @@ import type {
   Preferences,
   Round,
   Setting,
-  StatTemplate
+  StatTemplate,
+  SyncChangeRecord
 } from "../domain/types";
 import { schemaV2, snapshotLegacySession } from "./schema";
 
@@ -24,6 +25,7 @@ export class PinDatabase extends Dexie {
   journalEntries!: Table<JournalEntry, string>;
   settings!: Table<Setting, string>;
   preferences!: Table<Preferences, Preferences["key"]>;
+  syncChanges!: Table<SyncChangeRecord, string>;
 
   constructor(name = "pin-local") {
     super(name);
@@ -55,12 +57,56 @@ export class PinDatabase extends Dexie {
         Object.assign(session, snapshotLegacySession(session, routines.get(session.routineId ?? "")));
       });
     });
+
     this.version(4).stores({ courseHoleNotes: "&id, courseId" });
+
+    // Workstream F assigned Dexie version (45): additive change-tracking groundwork for optional future sync.
+    this.version(45).stores({
+      syncChanges: "&id, [table+recordId], table, updatedAt, syncedAt"
+    });
   }
 }
 
 export const db = new PinDatabase();
 export const demoDb = new PinDatabase("pin-demo");
+
+export function syncChangeId(table: string, recordId: string): string {
+  return `${table}:${recordId}`;
+}
+
+export async function recordSyncChange(
+  table: string,
+  recordId: string,
+  op: SyncChangeRecord["op"],
+  database: PinDatabase = db,
+  updatedAt = new Date().toISOString()
+): Promise<SyncChangeRecord> {
+  const entry: SyncChangeRecord = {
+    id: syncChangeId(table, recordId),
+    table,
+    recordId,
+    op,
+    updatedAt,
+    syncedAt: null
+  };
+  await database.syncChanges.put(entry);
+  return entry;
+}
+
+export async function listPendingSyncChanges(database: PinDatabase = db): Promise<SyncChangeRecord[]> {
+  return (await database.syncChanges.orderBy("updatedAt").toArray()).filter((entry) => entry.syncedAt === null);
+}
+
+export async function markSyncChangesSynced(
+  ids: readonly string[],
+  syncedAt = new Date().toISOString(),
+  database: PinDatabase = db
+): Promise<void> {
+  if (!ids.length) return;
+  await database.transaction("rw", database.syncChanges, async () => {
+    await database.syncChanges.where("id").anyOf([...ids]).modify({ syncedAt });
+  });
+}
 
 export async function getStorageEstimate(): Promise<{ usage: number | null; quota: number | null }> {
   if (!navigator.storage?.estimate) return { usage: null, quota: null };

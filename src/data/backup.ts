@@ -1,3 +1,4 @@
+import Dexie, { type Table } from "dexie";
 import type { AggregateRound, BackupPayload, Course, CourseHoleNote, JournalEntry, PracticeRoutine, PracticeSession, Preferences, Round, Setting, StatTemplate } from "../domain/types";
 import { db, type PinDatabase } from "./database";
 import { courseNoteId, maxCourseNote } from "./course-notes";
@@ -5,28 +6,47 @@ import { snapshotLegacySession } from "./schema";
 
 const legacyTables = ["rounds", "courses", "templates", "routines", "practiceSessions", "journalEntries", "settings"] as const;
 const tables = [...legacyTables, "aggregateRounds", "preferences"] as const;
-const backupTables = [...tables, "courseHoleNotes"] as const;
+const coreTableSet = new Set<string>(tables);
+const knownTableSet = new Set<string>([...tables, "courseHoleNotes"]);
+const internalTables = new Set<string>(["syncChanges"]);
+const forbiddenTableKeys = new Set<string>(["__proto__", "constructor", "prototype"]);
+
+function exportableTableNames(database: PinDatabase): string[] {
+  return database.tables.map((table) => table.name).filter((name) => !internalTables.has(name));
+}
 
 export async function createBackup(database: PinDatabase = db): Promise<BackupPayload> {
-  const [rounds, courses, templates, routines, practiceSessions, journalEntries, settings, aggregateRounds, preferences, courseHoleNotes] = await database.transaction("r", backupTables.map((table) => database.table(table)), () => Promise.all([
-    database.rounds.toArray(),
-    database.courses.toArray(),
-    database.templates.toArray(),
-    database.routines.toArray(),
-    database.practiceSessions.toArray(),
-    database.journalEntries.toArray(),
-    database.settings.toArray(),
-    database.aggregateRounds.toArray(),
-    database.preferences.toArray(),
-    database.courseHoleNotes.toArray()
-  ]));
+  const tableNames = exportableTableNames(database);
+  const rowsByTable = await database.transaction("r", tableNames.map((name) => database.table(name)), async () => {
+    const entries = await Promise.all(tableNames.map(async (name) => [name, await database.table(name).toArray()] as const));
+    return Object.fromEntries(entries);
+  });
 
+  const extraTables: Record<string, unknown[]> = {};
+  for (const name of tableNames) {
+    if (knownTableSet.has(name)) continue;
+    const rows = rowsByTable[name] as unknown[];
+    if (rows.length > 0) extraTables[name] = rows;
+  }
+
+  const courseHoleNotes = (rowsByTable.courseHoleNotes ?? []) as CourseHoleNote[];
   return {
     format: "pin-local-backup",
     version: 2,
     exportedAt: new Date().toISOString(),
-    data: { rounds, aggregateRounds, courses, templates, routines, practiceSessions, journalEntries, settings, preferences,
-      ...(courseHoleNotes.length ? { courseHoleNotes } : {}) }
+    data: {
+      rounds: (rowsByTable.rounds ?? []) as Round[],
+      aggregateRounds: (rowsByTable.aggregateRounds ?? []) as AggregateRound[],
+      courses: (rowsByTable.courses ?? []) as Course[],
+      templates: (rowsByTable.templates ?? []) as StatTemplate[],
+      routines: (rowsByTable.routines ?? []) as PracticeRoutine[],
+      practiceSessions: (rowsByTable.practiceSessions ?? []) as PracticeSession[],
+      journalEntries: (rowsByTable.journalEntries ?? []) as JournalEntry[],
+      settings: (rowsByTable.settings ?? []) as Setting[],
+      preferences: (rowsByTable.preferences ?? []) as Preferences[],
+      ...(courseHoleNotes.length ? { courseHoleNotes } : {}),
+      ...extraTables
+    }
   };
 }
 
@@ -94,6 +114,22 @@ const validateRows: Record<typeof tables[number], (row: Record<string, unknown>)
     && isRecord(row.filters) && Object.values(row.filters).every(scalar)
 };
 
+function validateExtraTableKeys(table: Table, rows: unknown[]): void {
+  const { keyPath } = table.schema.primKey;
+  try {
+    if (!keyPath) throw new Error();
+    const keys = rows.map((row) => {
+      if (!isRecord(row)) throw new Error();
+      const key = Dexie.getByKeyPath(row, keyPath);
+      indexedDB.cmp(key, key);
+      return key;
+    }).sort((a, b) => indexedDB.cmp(a, b));
+    if (keys.some((key, index) => index > 0 && indexedDB.cmp(key, keys[index - 1]) === 0)) throw new Error();
+  } catch {
+    throw new Error(`The backup is missing valid ${table.name} data.`);
+  }
+}
+
 export function parseBackup(value: unknown): BackupPayload {
   if (!isRecord(value) || value.format !== "pin-local-backup" || (value.version !== 1 && value.version !== 2) || !isRecord(value.data)) {
     throw new Error("This is not a supported Pin backup.");
@@ -118,6 +154,17 @@ export function parseBackup(value: unknown): BackupPayload {
     noteIds.add(id);
     return true;
   })) throw new Error("The backup is missing valid courseHoleNotes data.");
+
+  // Generically validate any extra tables added by V4 workstreams (e.g. Dexie versions 41-44).
+  const extraData: Record<string, unknown[]> = {};
+  for (const key of Object.keys(data)) {
+    if (knownTableSet.has(key) || internalTables.has(key) || forbiddenTableKeys.has(key)) continue;
+    const rows = data[key];
+    if (rows === undefined) continue;
+    if (!isArray(rows) || !rows.every(isRecord)) throw new Error(`The backup is missing valid ${key} data.`);
+    extraData[key] = rows;
+  }
+
   const rounds = data.rounds as Round[];
   const aggregateRounds = value.version === 1 ? [] : data.aggregateRounds as AggregateRound[];
   const roundIds = new Set(rounds.map((round) => round.id));
@@ -138,26 +185,43 @@ export function parseBackup(value: unknown): BackupPayload {
       journalEntries: data.journalEntries as JournalEntry[],
       settings: data.settings as Setting[],
       preferences: value.version === 1 ? [] : data.preferences as Preferences[],
-      ...(data.courseHoleNotes === undefined ? {} : { courseHoleNotes: data.courseHoleNotes as CourseHoleNote[] })
+      ...(data.courseHoleNotes === undefined ? {} : { courseHoleNotes: data.courseHoleNotes as CourseHoleNote[] }),
+      ...extraData
     }
   };
 }
 
 export async function restoreBackup(value: unknown, database: PinDatabase = db): Promise<void> {
   const backup = parseBackup(value);
-  await database.transaction("rw", backupTables.map((table) => database.table(table)), async () => {
-    for (const table of backupTables) await database.table(table).clear();
-    await Promise.all([
-      database.rounds.bulkPut(backup.data.rounds),
-      database.aggregateRounds.bulkPut(backup.data.aggregateRounds),
-      database.courses.bulkPut(backup.data.courses),
-      database.templates.bulkPut(backup.data.templates),
-      database.routines.bulkPut(backup.data.routines),
-      database.practiceSessions.bulkPut(backup.data.practiceSessions),
-      database.journalEntries.bulkPut(backup.data.journalEntries),
-      database.settings.bulkPut(backup.data.settings),
-      database.preferences.bulkPut(backup.data.preferences),
-      database.courseHoleNotes.bulkPut(backup.data.courseHoleNotes ?? [])
-    ]);
+  const allTables = database.tables;
+  const tableByName = new Map(allTables.map((table) => [table.name, table]));
+  const extraTables = Object.entries(backup.data).filter(([name, rows]) => !knownTableSet.has(name) && Array.isArray(rows) && rows.length > 0);
+  const unknownTables = extraTables.filter(([name]) => !tableByName.has(name)).map(([name]) => name);
+  if (unknownTables.length) {
+    throw new Error(`This backup contains tables this version of Pin cannot restore: ${unknownTables.join(", ")}. No local data was changed.`);
+  }
+  for (const [name, rows] of extraTables) {
+    const table = tableByName.get(name);
+    if (table && Array.isArray(rows)) validateExtraTableKeys(table, rows);
+  }
+  await database.transaction("rw", allTables, async () => {
+    for (const table of allTables) await table.clear();
+    await Promise.all(allTables.map(async (table) => {
+      const name = table.name;
+      if (internalTables.has(name)) return;
+      if (coreTableSet.has(name)) {
+        const rows = backup.data[name as typeof tables[number]];
+        if (rows.length) await table.bulkPut(rows);
+        return;
+      }
+      if (name === "courseHoleNotes") {
+        const notes = backup.data.courseHoleNotes ?? [];
+        if (notes.length) await table.bulkPut(notes);
+        return;
+      }
+      const extraRows = backup.data[name];
+      if (!Array.isArray(extraRows) || !extraRows.length) return;
+      await table.bulkAdd(extraRows);
+    }));
   });
 }
