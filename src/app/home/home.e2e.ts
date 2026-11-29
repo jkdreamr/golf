@@ -70,7 +70,7 @@ test("Practice remembers favorites and resumes across destinations", async ({ pa
   await session.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await navigation.getByRole("link", { name: "Play", exact: true }).click();
-  await navigation.getByRole("link", { name: "History" }).click();
+  await navigation.getByRole("link", { name: "Game" }).click();
   const result = page.getByRole("button", { name: /Putting ladder/ });
   await expect(result).toContainText("1 attempt");
   await result.click();

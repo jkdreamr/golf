@@ -8,7 +8,7 @@ import { usePracticeSessions, useRounds } from "./data/hooks";
 import { seedDefaults } from "./data/templates";
 import { defaultGameFilters } from "./app/game/filters";
 import { ScoringTrendCard } from "./app/game";
-import { Dialog, EmptyState, Icon, ListRow } from "./app/common";
+import { Dialog, EmptyState, Icon } from "./app/common";
 import { Journal } from "./app/journal";
 import { RoundRecorder, RoundSetupDialog } from "./app/play";
 import { Courses } from "./app/play/courses";
@@ -17,7 +17,7 @@ import { Skeleton } from "./app/ui/primitives";
 import { Home } from "./app/home";
 import { isStandalone, routeHref, useRoute } from "./app/shell/router";
 import { requestServiceWorkerUpdate } from "./app/shell/service-worker-update";
-import { Workspace } from "./app/shell/workspace";
+import { primaryDestinations, Workspace } from "./app/shell/workspace";
 import "./styles/system.css";
 
 const Landing = lazy(() => import("./app/landing").then(({ Landing }) => ({ default: Landing })));
@@ -181,9 +181,9 @@ function App() {
       <Landing onPrint={onPrint} onInstall={() => void install()} />
     </Suspense>
       : <Workspace route={route} standalone={standalone} inspector={page === "viz" ? inspected : undefined}>{main}</Workspace>}
-    {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-      <div className="pin-group">{["Play", "Practice", "History", "Settings"].filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())).map((name) => <ListRow key={name} title={name} onClick={() => { setDialog(null); location.hash = "#" + name.toLowerCase(); }} />)}
-      {query.trim() && rounds.filter((item) => item.courseName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8).map((item) => <ListRow key={item.id} title={item.courseName} onClick={() => { setDialog(null); location.hash = routeHref("journal", { round: item.id }); }} />)}</div></Dialog>}
+    {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input name="search" type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      <div className="pin-group">{[...primaryDestinations, { id: "settings", name: "Settings" } as const].filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase())).map(({ id, name }) => <a key={id} className="pin-row" href={routeHref(id)} onClick={() => setDialog(null)}>{name}</a>)}
+      {query.trim() && rounds.filter((item) => item.courseName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8).map((item) => <a key={item.id} className="pin-row" href={routeHref("journal", { round: item.id })} onClick={() => setDialog(null)}>{item.courseName}</a>)}</div></Dialog>}
     {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item) => { setDialog(null); openRound(item); }} />}
     <Suspense fallback={null}>
       {dialog === "print" && <PrintableSheet onClose={() => setDialog(null)} />}

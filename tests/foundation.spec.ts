@@ -12,7 +12,7 @@ test("resumes the active session with the latest update, not the latest start", 
     await page.getByRole("button", { name: "Close round" }).click();
   }
   await expect(page.getByRole("heading", { name: "Newer Links" })).toBeVisible();
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
   await page.getByRole("button", { name: /Older Links/ }).click();
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("5");
   await page.getByRole("button", { name: "Close round" }).click();
@@ -23,7 +23,7 @@ test("opens the app, moves through history and inspects a source round", async (
   test.skip(Boolean(info.project.metadata.standalone), "Standalone launch has its own workflow");
   await page.goto("/#home");
   await expect(page.getByRole("heading", { name: "Play", exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link")).toHaveText(["Play", "Practice", "History"]);
+  await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link")).toHaveText(["Play", "Practice", "Game"]);
   if ((page.viewportSize()?.width ?? 0) <= 720) {
     const tabBar = page.locator(".workspace-nav");
     for (const tab of await tabBar.locator("a, button").all()) {
@@ -33,7 +33,7 @@ test("opens the app, moves through history and inspects a source round", async (
     }
     await expect(tabBar).toHaveCSS("min-height", "54px");
   }
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
   await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Play", exact: true })).toBeVisible();

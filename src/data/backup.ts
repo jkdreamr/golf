@@ -73,13 +73,23 @@ const scalar = (value: unknown) => text(value) || nullableBoolean(value) || null
 const strings = (value: unknown) => isArray(value) && value.every(text);
 const statFields = (value: unknown) => records(value, (field) => text(field.id) && text(field.label) && text(field.unit) && strings(field.choices)
   && ["number", "boolean", "category", "rating", "text"].includes(String(field.kind)) && nullableNumber(field.min) && nullableNumber(field.max));
+const count = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
+const optionalCount = (value: unknown) => value === null || count(value);
+const nullableDistance = (value: unknown) => value === null || (typeof value === "number" && Number.isFinite(value) && value >= 0);
+const recordedShots = (value: unknown) => value === undefined || records(value, (shot) => text(shot.id) && shot.id.length > 0
+  && [shot.club, shot.type, shot.startLie, shot.finishLie, shot.note].every(text)
+  && nullableDistance(shot.startYards) && nullableDistance(shot.finishYards) && optionalCount(shot.penalties));
+const validRecordingPlan = (value: unknown, holeCount: number) => value === undefined || (isRecord(value)
+  && ["full", "front", "back", "partial"].includes(String(value.layout))
+  && count(value.start) && value.start < holeCount
+  && count(value.cursor) && value.cursor < holeCount
+  && (value.limit === undefined || (count(value.limit) && value.limit > 0 && value.limit <= holeCount)));
 const holeRecords = (value: unknown) => records(value, (hole) => Number.isInteger(hole.number) && typeof hole.played === "boolean"
   && [hole.score, hole.par, hole.yardage, hole.putts, hole.penalties].every(nullableNumber) && nullableBoolean(hole.greenInRegulation)
   && isRecord(hole.customValues) && Object.values(hole.customValues).every(scalar) && text(hole.note)
   && [null, "hit", "left", "right", "short", "long", "other"].includes(hole.fairway as string | null)
-  && [null, "left", "right", "short", "long", "other"].includes(hole.approachMiss as string | null));
-const count = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
-const optionalCount = (value: unknown) => value === null || count(value);
+  && [null, "left", "right", "short", "long", "other"].includes(hole.approachMiss as string | null)
+  && recordedShots(hole.shots));
 const validTally = (value: unknown, max: number) => value === undefined || (isRecord(value) && count(value.hits) && count(value.recorded) && value.hits <= value.recorded && value.recorded <= max);
 const validAggregate = (facts: unknown, limit: number) => isRecord(facts) && count(facts.holesPlayed) && facts.holesPlayed > 0 && facts.holesPlayed <= limit
   && [facts.strokes, facts.par, facts.putts, facts.penalties].every(optionalCount) && validTally(facts.fairways, facts.holesPlayed) && validTally(facts.greens, facts.holesPlayed);
@@ -89,6 +99,9 @@ const roundHeader = (row: Record<string, unknown>) => [row.courseName, row.teeNa
   && (row.catalogCourseId === undefined || text(row.catalogCourseId))
   && (row.catalogLayout === undefined || (text(row.catalogCourseId) && ["front", "back", "full"].includes(String(row.catalogLayout))))
   && validDate(row.startedAt) && (row.completedAt === null || validDate(row.completedAt)) && (row.holeCount === 9 || row.holeCount === 18)
+  && (row.entryMode === undefined || ["hole", "table"].includes(String(row.entryMode)))
+  && (row.recordingStyle === undefined || ["pocket", "standard", "detailed"].includes(String(row.recordingStyle)))
+  && validRecordingPlan(row.recordingPlan, Number(row.holeCount))
   && ["casual", "competitive", "tournament"].includes(String(row.classification)) && ["in-progress", "complete", "abandoned"].includes(String(row.status))
   && typeof row.tournamentMode === "boolean" && statFields(row.templateFields);
 

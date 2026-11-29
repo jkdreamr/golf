@@ -3,6 +3,18 @@ export type OptionalValue = string | number | boolean | null;
 export type FairwayResult = "hit" | "left" | "right" | "short" | "long" | "other" | null;
 export type MissDirection = "left" | "right" | "short" | "long" | "other" | null;
 
+export interface RecordedShot {
+  id: string;
+  club: string;
+  type: string;
+  startYards: number | null;
+  finishYards: number | null;
+  startLie: string;
+  finishLie: string;
+  penalties: number | null;
+  note: string;
+}
+
 export interface HoleRecord {
   number: number;
   par: number | null;
@@ -16,6 +28,7 @@ export interface HoleRecord {
   penalties: number | null;
   customValues: Record<string, OptionalValue>;
   note: string;
+  shots?: RecordedShot[];
 }
 
 export interface CourseTee {
@@ -38,6 +51,13 @@ export interface Course {
 export type RoundClassification = "casual" | "competitive" | "tournament";
 export type RoundStatus = "in-progress" | "complete" | "abandoned";
 export type RoundEntryMode = "hole" | "table";
+export type RecordingStyle = "pocket" | "standard" | "detailed";
+export interface RecordingPlan {
+  layout: "full" | "front" | "back" | "partial";
+  start: number;
+  cursor: number;
+  limit?: number;
+}
 
 export interface AggregateRoundFacts {
   holesPlayed: number;
@@ -64,6 +84,8 @@ export interface Round {
   completedAt: string | null;
   status: RoundStatus;
   entryMode?: RoundEntryMode;
+  recordingStyle?: RecordingStyle;
+  recordingPlan?: RecordingPlan;
   classification: RoundClassification;
   tournamentMode: boolean;
   templateId: string;
@@ -198,6 +220,8 @@ export interface RoundStartInput {
   catalogCourseId?: string;
   catalogLayout?: CatalogLayout;
   entryMode?: RoundEntryMode;
+  recordingStyle?: RecordingStyle;
+  recordingPlan?: RecordingPlan;
   startedAt?: string;
   location?: string;
   teeName?: string;

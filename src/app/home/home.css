@@ -15,11 +15,11 @@
 .play-home__heading :is(h1, p) { color: var(--recorder-muted); font-size: .875rem; font-weight: 650; }
 .play-home__heading h2 {
   margin-block: 4px 8px;
-  max-width: 8ch;
-  font-size: clamp(3rem, 13vw, 4.25rem);
-  line-height: .94;
-  letter-spacing: -.073em;
-  overflow-wrap: anywhere;
+  max-width: 14ch;
+  font-size: clamp(2.75rem, 11vw, 4rem);
+  line-height: .96;
+  letter-spacing: -.06em;
+  overflow-wrap: break-word;
   text-wrap: balance;
 }
 .play-home .recorder-course > :is(canvas, svg) { width: min(calc(100cqw + 24px), calc(100cqh * 640 / 700)); }
@@ -68,7 +68,7 @@
     padding-inline: clamp(16px, 3vw, 56px);
   }
   .play-home__heading { align-self: end; padding: 0 0 32px; }
-  .play-home__heading h2 { font-size: clamp(4rem, 6.7vw, 7rem); }
+  .play-home__heading h2 { font-size: clamp(3rem, 5.2vw, 5.25rem); }
   .play-home__action { align-self: start; max-width: 370px; }
   .play-home .recorder-course > :is(canvas, svg) { width: min(100cqw, calc(100cqh * 640 / 730)); }
 }
