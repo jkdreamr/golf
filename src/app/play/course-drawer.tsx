@@ -27,7 +27,7 @@ export function CourseDrawer({ title, onClose, nested, tall, container, children
     snapPoints={points} fadeFromIndex={0} handleOnly shouldScaleBackground={!nested} setBackgroundColorOnScale={false}>
     <Drawer.Portal container={container}>
       <Drawer.Overlay className="course-drawer-overlay" />
-      <Drawer.Content className="course-drawer" data-tall={tall ? "" : undefined} data-expanded={snap === 1 ? "" : undefined} aria-describedby={undefined}>
+      <Drawer.Content className="course-drawer" data-nested={nested ? "" : undefined} data-tall={tall ? "" : undefined} data-expanded={snap === 1 ? "" : undefined} aria-describedby={undefined}>
         <Drawer.Handle className="course-drawer-handle" preventCycle />
         <header className="dialog__header">
           <Drawer.Title>{title}</Drawer.Title>
