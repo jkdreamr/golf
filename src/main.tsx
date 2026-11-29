@@ -16,6 +16,7 @@ import { LivingScorecard } from "./app/ui/scorecard";
 import { Skeleton } from "./app/ui/primitives";
 import { Home } from "./app/home";
 import { isStandalone, routeHref, useRoute } from "./app/shell/router";
+import { requestServiceWorkerUpdate } from "./app/shell/service-worker-update";
 import { Workspace } from "./app/shell/workspace";
 import "./styles/system.css";
 
@@ -64,7 +65,21 @@ function App() {
   const demoPractice = usePracticeSessions(page === "demo" ? "demo" : "none") ?? [];
   const round = (page === "demo" ? demoRounds : rounds).find((item) => item.id === route.recordId);
   const demoRound = page === "demo" ? round ?? demoRounds.at(-1) : undefined;
-  const { needRefresh: [needsRefresh], offlineReady: [offlineReady], updateServiceWorker } = useRegisterSW();
+  const { needRefresh: [needsRefresh, setNeedsRefresh], offlineReady: [offlineReady] } = useRegisterSW({ onNeedReload: () => {} });
+  const [updating, setUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState(false);
+
+  async function updateAndReload() {
+    setUpdating(true);
+    setUpdateError(false);
+    try {
+      if (!await requestServiceWorkerUpdate(navigator.serviceWorker, () => location.reload())) setNeedsRefresh(false);
+    } catch {
+      setUpdateError(true);
+    } finally {
+      setUpdating(false);
+    }
+  }
 
   useEffect(() => {
     function install(event: Event) { event.preventDefault(); setInstallEvent(event as InstallEvent); }
@@ -160,7 +175,7 @@ function App() {
   return <>
     <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to Content</a>
     {storageError && <p className="page-content form-error" role="alert">Storage blocked. Check browser settings and reload.</p>}
-    {needsRefresh && !round && <aside className="pwa-notice"><span>Update available.</span><button className="button button--secondary" onClick={() => void updateServiceWorker(true)}>Update & reload</button></aside>}
+    {needsRefresh && !round && <aside className="pwa-notice"><span role="status">{updateError ? "Could not update. Try again." : "Update available."}</span><button className="button button--secondary" disabled={updating} onClick={() => void updateAndReload()}>Update & reload</button></aside>}
     {offlineReady && <div className="sr-only" role="status">Ready offline.</div>}
     {page === "landing" ? <Suspense fallback={<main id="main" tabIndex={-1} className="app-main"><Skeleton label="Loading Pin" /></main>}>
       <Landing onPrint={onPrint} onInstall={() => void install()} />
