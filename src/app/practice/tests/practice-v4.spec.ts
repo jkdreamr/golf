@@ -1,6 +1,19 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+function savedPracticeSetup(page: import("@playwright/test").Page) {
+  return page.evaluate(() => new Promise<{ practiceTime?: number; practiceFacility?: string }>((resolve, reject) => {
+    const open = indexedDB.open("pin-local");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const read = db.transaction("preferences").objectStore("preferences").get("player");
+      read.onsuccess = () => { db.close(); resolve(read.result?.filters ?? {}); };
+      read.onerror = () => { db.close(); reject(read.error); };
+    };
+  }));
+}
+
 async function practiceSessions(page: import("@playwright/test").Page) {
   return page.evaluate(() => new Promise<import("../../../domain/types").PracticeSession[]>((resolve, reject) => {
     const open = indexedDB.open("pin-local");
@@ -18,6 +31,7 @@ test("compiled practice remembers setup, allows plan editing and can skip a dril
   await page.goto("/#practice");
   await page.getByRole("radio", { name: "20 min", exact: true }).check();
   await page.getByRole("radio", { name: "Full Facility", exact: true }).check();
+  await expect.poll(() => savedPracticeSetup(page)).toMatchObject({ practiceTime: 20, practiceFacility: "full" });
   await page.reload();
   await expect(page.getByRole("radio", { name: "20 min", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Full Facility", exact: true })).toBeChecked();
@@ -108,7 +122,9 @@ test("starting from Focus uses the saved time and available facility", async ({ 
   await page.goto("/#practice");
   await page.getByRole("radio", { name: "10 min", exact: true }).check();
   await page.getByRole("radio", { name: "Driving Range", exact: true }).check();
+  await expect.poll(() => savedPracticeSetup(page)).toMatchObject({ practiceTime: 10, practiceFacility: "range" });
   await page.getByRole("radio", { name: "Putting Green", exact: true }).check();
+  await expect.poll(() => savedPracticeSetup(page)).toMatchObject({ practiceTime: 10, practiceFacility: "green" });
   await page.getByRole("link", { name: "Set Goal" }).click();
   await page.getByRole("button", { name: /Hit more greens/ }).click();
   await page.getByRole("dialog", { name: "Hit more greens" }).getByRole("button", { name: "Start focus" }).click();
