@@ -2,7 +2,7 @@ import type { PracticeSession, Round } from "../domain/types";
 import { playedHoles, practiceFacts, roundFacts, type HoleFact } from "./facts";
 import { measure, outcome, type EvidenceRef, type EvidenceSample, type Measure, type Sufficiency } from "./types";
 
-const DISTANCE_BUCKETS = [
+export const DISTANCE_BUCKETS = [
   { minFeet: 0, maxFeet: 3, label: "0–3 ft" },
   { minFeet: 3, maxFeet: 6, label: "Over 3–6 ft" },
   { minFeet: 6, maxFeet: 10, label: "Over 6–10 ft" },
@@ -19,16 +19,9 @@ export interface PuttingBucket extends Measure {
   makes: number;
 }
 
-export interface PuttingModel extends EvidenceSample {
-  method: "weighted isotonic";
-  unit: "probability";
-  points: PuttingBucket[];
-}
-
 export interface PuttingProfile extends EvidenceSample {
   source: "practice" | "course";
   buckets: PuttingBucket[];
-  model: PuttingModel | null;
   sufficiency: Sufficiency;
 }
 
@@ -36,26 +29,6 @@ interface Attempt {
   distance: number;
   made: boolean | null;
   evidence: EvidenceRef;
-}
-
-function fitMonotonic(buckets: PuttingBucket[]): PuttingBucket[] {
-  const blocks: { first: number; last: number; makes: number; n: number }[] = [];
-  const observed = buckets.filter((bucket) => bucket.n > 0);
-  for (const [i, { makes, n }] of observed.entries()) {
-    blocks.push({ first: i, last: i, makes, n });
-    while (blocks.length > 1) {
-      const right = blocks[blocks.length - 1];
-      const left = blocks[blocks.length - 2];
-      if (left.makes / left.n >= right.makes / right.n) break;
-      blocks.splice(-2, 2, { first: left.first, last: right.last, makes: left.makes + right.makes, n: left.n + right.n });
-    }
-  }
-  return blocks.flatMap(({ first, last, makes, n }) => {
-    const pooled = observed.slice(first, last + 1);
-    const sample = pooled.flatMap(({ evidence }) => evidence);
-    const eligible = pooled.reduce((sum, bucket) => sum + bucket.eligible, 0);
-    return pooled.map((bucket) => ({ ...bucket, value: makes / n, makes, n, eligible, evidence: sample }));
-  });
 }
 
 function profile(source: PuttingProfile["source"], attempts: Attempt[]): PuttingProfile {
@@ -76,10 +49,7 @@ function profile(source: PuttingProfile["source"], attempts: Attempt[]): Putting
       ? `${sample.n} recorded outcomes across ${sufficientlySampledBuckets} buckets with at least 8 each`
       : `Needs 40 recorded outcomes and at least 8 outcomes in each of 3 distance buckets (${sample.n} outcomes, ${sufficientlySampledBuckets} qualifying buckets)`
   };
-  return {
-    ...sample, source, buckets, sufficiency,
-    model: sufficient ? { ...sample, unit: "probability", method: "weighted isotonic", points: fitMonotonic(buckets) } : null
-  };
+  return { ...sample, source, buckets, sufficiency };
 }
 
 export function puttingProfiles(rounds: readonly Round[], sessions: readonly PracticeSession[]): { course: PuttingProfile; practice: PuttingProfile } {

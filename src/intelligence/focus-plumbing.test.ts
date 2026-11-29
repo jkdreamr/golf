@@ -3,12 +3,12 @@ import { db } from "../data/database";
 import { DEFAULT_ROUTINES } from "../data/templates";
 import type { HoleRecord, Round } from "../domain/types";
 import {
-  activeTemporaryFields, approveScorecardRequest, declineScorecardRequest, readScorecardRequests, retireScorecardRequest,
+  activeTemporaryFields, approveScorecardRequest, declineScorecardRequest, reactivateScorecardRequest, readScorecardRequests, retireScorecardRequest,
   saveScorecardRequest, shouldRetire, suggestScorecardField
 } from "./adaptive";
 import { ASK_QUESTIONS, buildAskContext, formatAskPrompt, isTournamentRecording, type AskQuestionId } from "./ask-pin";
 import { changeFocus, completeFocus, customizeFocus, dismissFocus, readFocusState, selectFocus, type FocusState } from "./focus-store";
-import { evaluateGoal } from "./goals";
+import { DEFAULT_PRACTICE_CONTEXT, evaluateGoal, recommendFocus } from "./goals";
 import { compileFocusPractice, registerPracticeCompiler, startFocusPractice, type FocusPracticeRequest } from "./practice-bridge";
 
 const when = "2025-01-20T00:00:00.000Z";
@@ -40,7 +40,7 @@ describe("Focus persistence", () => {
       { key: "pin.focus", value: "broken {", updatedAt: when },
       { key: "unrelated", value: 123, updatedAt: when }
     ]);
-    expect(await readFocusState()).toEqual({ version: 1, active: null, history: [], dismissedSuggestions: [] });
+    expect(await readFocusState()).toEqual({ version: 1, active: null, history: [], dismissedSuggestions: [], own: null, practice: DEFAULT_PRACTICE_CONTEXT });
     await selectFocus("three-putts", 0);
     expect(await db.settings.get("unrelated")).toMatchObject({ value: 123 });
     const saved = await db.settings.get("pin.focus");
@@ -113,6 +113,20 @@ describe("Focus practice bridge", () => {
       unregister();
     }
   });
+
+  it("hands the selected time to the compiler for an active goal with the required facility", async () => {
+    const practice = { ...DEFAULT_PRACTICE_CONTEXT, minutes: 15 };
+    const goal = recommendFocus([], [], when, { practice }).selectable.find(({ id }) => id === "three-putts")!;
+    const routine = await compileFocusPractice(practiceRequest, new Date(when));
+    const compiler = vi.fn(() => routine);
+    const unregister = registerPracticeCompiler(compiler);
+    try {
+      await startFocusPractice({ ...goal.practiceRequest, focusTitle: goal.title });
+      expect(compiler).toHaveBeenCalledWith(expect.objectContaining({ minutes: 15 }));
+    } finally {
+      unregister();
+    }
+  });
 });
 
 describe("Adaptive Scorecard approvals", () => {
@@ -133,7 +147,7 @@ describe("Adaptive Scorecard approvals", () => {
       .toMatchObject({ id: "penalty-type", kind: "category" });
   });
 
-  it("exposes the field only after approval and removes it only when explicitly retired", async () => {
+  it("exposes the field only after approval or reactivation and keeps recorded history", async () => {
     const rounds = [round(1)];
     const proposal = suggestScorecardField(evaluateGoal("three-putts", rounds, [], when), rounds, [])!;
     expect(await saveScorecardRequest(proposal)).toEqual(proposal);
@@ -147,8 +161,13 @@ describe("Adaptive Scorecard approvals", () => {
     expect(shouldRetire(approved, [...completed.slice(1), { ...completed[0], status: "abandoned" }])).toBe(false);
     expect(shouldRetire(approved, completed)).toBe(true);
     expect(await activeTemporaryFields()).toEqual([proposal.field]);
+    const recorded = round(8, {}, { customValues: { [proposal.field.id]: 18 } });
+    await db.rounds.put(recorded);
     expect(await retireScorecardRequest(proposal.id)).toMatchObject({ kind: "retire-field", status: "retired" });
     expect(await activeTemporaryFields()).toEqual([]);
+    expect(await reactivateScorecardRequest(proposal.id)).toMatchObject({ id: proposal.id, field: proposal.field, status: "approved" });
+    expect(await activeTemporaryFields()).toEqual([proposal.field]);
+    expect(await db.rounds.get(recorded.id)).toEqual(recorded);
   });
 
   it("does not re-propose a declined request or let it be approved later", async () => {

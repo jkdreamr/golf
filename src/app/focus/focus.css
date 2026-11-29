@@ -1,3 +1,7 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Pin
+ * nav: workspace · signature: one practice recommendation · states: recommendation, active, own, empty, paused */
+/* Hallmark · critique: keep the next step and its edit action together; move short desktop dialogs into the working area. */
+
 .focus-page {
   margin-inline: auto;
   max-width: 720px;
@@ -17,7 +21,13 @@
 
 .focus-top-tools {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+.focus-top-tools .button {
+  padding-inline: var(--space-2);
+  white-space: nowrap;
 }
 
 .focus-note-saved { margin-block-end: var(--space-4); }
@@ -353,6 +363,19 @@
   min-height: 44px;
 }
 
+@media (min-width: 1120px) {
+  .pin-drawer.focus-sheet--upper[data-vaul-drawer] {
+    inset-block: var(--space-10) auto;
+    max-height: calc(100dvh - 2 * var(--space-10));
+    background: var(--surface);
+  }
+
+  .pin-drawer.focus-sheet--upper[data-vaul-drawer]::after,
+  .pin-drawer.focus-sheet--upper .sheet-handle {
+    display: none;
+  }
+}
+
 .focus-sheet-reading,
 .focus-target-label {
   display: grid;
@@ -555,4 +578,108 @@
     from { opacity: 0; }
     to { opacity: 1; }
   }
+}
+
+.focus-recommendation,
+.focus-own {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-block-start: 1px solid var(--line-strong);
+}
+
+.focus-recommendation h2,
+.focus-own h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.focus-why {
+  max-width: 52ch;
+  color: var(--ink);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.focus-evidence-lines {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-secondary);
+  font-size: var(--text-label);
+  line-height: 1.45;
+}
+
+.focus-recommendation-next {
+  padding-block: var(--space-3);
+  border-block: 1px solid var(--line);
+}
+
+.focus-step-time {
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
+  color: var(--accent-strong);
+}
+
+.focus-recommendation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.focus-recommendation-actions .button {
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+}
+
+.focus-recommendation-actions .button--quiet {
+  padding-inline: var(--space-1);
+  color: var(--accent-strong);
+  background: transparent;
+}
+
+.focus-recommendation h2:focus-visible,
+.focus-sheet :is(button, input, textarea):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 3px;
+}
+
+.focus-own-link {
+  min-height: 44px;
+  margin-block-start: var(--space-2);
+}
+
+.focus-places {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.focus-places legend {
+  margin-block-end: var(--space-1);
+  font-weight: 600;
+}
+
+.focus-place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.focus-place input {
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--accent);
 }

@@ -15,6 +15,7 @@ import { HoleEntry, tooManyPutts, type HolePatch } from "./hole-entry";
 import { Spreadsheet } from "./spreadsheet";
 import { RoundReview } from "./round-review";
 import { RoundSignature } from "../viz";
+import { useRecorderFields } from "../focus/use-recorder-fields";
 import type { ConfirmedCourse } from "./catalog-picker";
 import "./play.css";
 
@@ -481,6 +482,7 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
   const order = round.status === "complete" ? round.holes.map((_, index) => index) : holeOrder(round.holes.length, plan);
   const hole = round.holes[selectedHole];
   const isTournament = round.tournamentMode && round.status === "in-progress";
+  const recorderFields = useRecorderFields(round);
   const recorded = round.holes.some((item) => item.played);
   const blocked = syncState === "Could not save";
 
@@ -607,7 +609,7 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
             {[true, false].map((value) => <Tile key={String(value)} selected={hole.greenInRegulation === value} onClick={() => record({ greenInRegulation: hole.greenInRegulation === value ? null : value, approachMiss: null })}>{value ? "Yes" : "No"}</Tile>)}
           </div></div>
           {hole.greenInRegulation === false && <label className="field"><span>Approach miss</span><select aria-label="Approach miss direction" value={hole.approachMiss ?? ""} onChange={(event) => record({ approachMiss: (event.target.value || null) as MissDirection })}><option value="">Not entered</option><option value="left">Left</option><option value="right">Right</option><option value="short">Short</option><option value="long">Long</option><option value="other">Other</option></select></label>}
-          {round.templateFields.map((field) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]} onChange={(value) => record({ customValues: { ...hole.customValues, [field.id]: value } })} />)}
+          {recorderFields.map(({ field }) => <CustomFieldInput key={field.id} field={field} value={hole.customValues[field.id]} onChange={(value) => record({ customValues: { ...hole.customValues, [field.id]: value } })} />)}
           <label className="field"><span>Hole note</span><textarea rows={3} maxLength={180} value={hole.note} onChange={(event) => record({ note: event.target.value })} /></label>
         </>}
         <button className="button button--secondary" disabled={!undoState} onClick={() => { undo(); setSheet(""); }}>Undo Last Change</button>
