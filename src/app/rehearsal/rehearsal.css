@@ -1,0 +1,50 @@
+/* Hallmark: app screen; signature: Pin’s mapped diorama beside modeled range targets. */
+/* critique: place the program and start action above ornamental detail. */
+.rehearsal { max-width: 70rem; }
+.rehearsal .page-heading h1 { overflow-wrap: break-word; text-wrap: balance; }
+.rehearsal .page-heading p { margin-block: var(--space-1) 0; color: var(--ink-secondary); }
+.rehearsal-back { display: inline-flex; align-items: center; min-height: 44px; margin-inline-start: 0; padding-inline: 0; }
+.rehearsal-layout { display: grid; gap: var(--space-4); align-items: start; }
+.rehearsal-main { display: grid; gap: var(--space-3); min-width: 0; }
+.rehearsal-start .button { min-height: 44px; }
+.rehearsal-start .button:disabled { opacity: 1; background: var(--surface-muted); color: var(--ink-secondary); cursor: not-allowed; }
+.rehearsal-main p { margin: 0; color: var(--ink-secondary); font: var(--type-subheadline); }
+.rehearsal-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-3); }
+.rehearsal-layout label { display: grid; gap: var(--space-1); min-width: 0; font: var(--type-subheadline); }
+.rehearsal-layout select { width: 100%; min-height: 44px; border: 1px solid var(--ink-secondary); border-radius: var(--radius-sm); padding: var(--space-2); color: var(--ink); background: var(--canvas); font: var(--type-body); }
+.rehearsal-targets { border-block: 1px solid var(--line); list-style: none; margin: 0; padding: 0; }
+.rehearsal-targets li + li { border-top: 1px solid var(--line); }
+.rehearsal-targets button { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); text-align: start; padding: var(--space-1) var(--space-2); background: none; border: 0; color: var(--ink); cursor: pointer; }
+.rehearsal-targets button[aria-pressed="true"] { box-shadow: inset 3px 0 var(--accent-strong); color: var(--accent-strong); }
+.rehearsal-targets span { display: grid; }
+.rehearsal-targets button:active { opacity: .76; }
+.rehearsal-targets small { color: var(--ink-secondary); }
+.rehearsal-targets strong { font-variant-numeric: tabular-nums; }
+.rehearsal-layout :is(select, button, a):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.rehearsal-art { margin: 0; min-width: 0; }
+.rehearsal-art .recorder-course { height: clamp(16rem, 38vw, 32rem); }
+.rehearsal-art figcaption, .rehearsal-context p { margin: 0; color: var(--ink-secondary); font: var(--type-footnote); text-wrap: pretty; }
+.rehearsal-context { text-align: center; }
+.rehearsal-context .recorder-course { height: min(19vh, 9rem); }
+.ps-stage.ps-rehearsal-stage { grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
+.ps-rehearsal-stage .ps-target strong { font-size: clamp(48px, 10dvh, 80px); }
+.ps-rehearsal-stage .ps-compass { height: clamp(176px, 32dvh, 260px); }
+.ps-runner[aria-label$=" Rehearsal"] .ps-runner__header h1 { white-space: normal; text-wrap: balance; }
+.rehearsal-source { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.workspace.pin-app .rehearsal-entry.page-content { padding-block-start: 0; }
+.workspace.pin-app .rehearsal-entry--course.page-content { padding-block: var(--space-3); }
+.rehearsal-entry--course .button { min-height: 44px; }
+@media (min-width: 960px) {
+  .rehearsal-layout { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: var(--space-6); }
+  .rehearsal-main, .rehearsal-start { grid-column: 1; }
+  .rehearsal-art { grid-area: 1 / 2 / span 2; }
+}
+@media (max-width: 959px) {
+  .rehearsal-art .recorder-course { height: clamp(9rem, 42vw, 15rem); }
+}
+@media (max-height: 760px) {
+  .rehearsal-context .recorder-course { height: 5rem; }
+}
+@media print {
+  .rehearsal-entry { display: none; }
+}

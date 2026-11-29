@@ -1,0 +1,85 @@
+/* Hallmark: app screen; signature: one readable drill plan on open canvas. */
+/* critique: keep settings native and a single start action in the first view. */
+.ps-list .training-setup > h2 {
+  color: var(--ink);
+  font: var(--type-title-2);
+  font-weight: 650;
+  padding-inline: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.training-setup form,
+.training-benchmark { display: grid; gap: var(--space-3); }
+
+.training-setup form > .button,
+.training-benchmark > .button { justify-self: start; min-height: 44px; }
+
+.training-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.training-setup .training-fields { grid-template-columns: minmax(0, 1fr); }
+.dialog.pin-glass.training-benchmark-sheet { --glass-fill: var(--surface-raised); }
+.training-benchmark .training-fields { grid-template-columns: minmax(0, 1fr); }
+.training-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.training-options--times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.training-options legend { padding: 0; font: var(--type-subheadline); font-weight: 650; }
+
+.training-benchmark .training-fields label,
+.training-benchmark > label { display: grid; gap: var(--space-1); min-width: 0; font: var(--type-subheadline); }
+
+.training-fields select,
+.training-benchmark > label > input {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--ink-secondary);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+  color: var(--ink);
+  background: var(--canvas);
+  font: var(--type-body);
+}
+
+.training-setup summary {
+  padding-block: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.training-plan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.training-plan li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-2);
+}
+
+.training-plan small { grid-column: 1 / -1; }
+.training-plan small, .training-plan span, .training-benchmark p { color: var(--ink-secondary); font: var(--type-subheadline); }
+.training-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.training-links .text-button { display: inline-flex; align-items: center; min-height: 44px; margin-inline: 0; padding-inline: 0; padding-inline-end: var(--space-2); }
+.training-links .text-button:active, .training-setup form > .button:active { opacity: .76; }
+.training-clubs { display: grid; gap: var(--space-1); grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr)); margin: 0; border: 0; padding: 0; }
+.training-check { display: flex; align-items: center; gap: var(--space-1); min-height: 44px; }
+.training-options .training-check { cursor: pointer; }
+.training-fields select:focus-visible, .training-benchmark input:focus-visible,
+.training-setup summary:focus-visible, .training-check input:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }

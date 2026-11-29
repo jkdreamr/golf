@@ -20,7 +20,7 @@ export function parseRoute(hash: string, standalone = false): Route {
   if (round) return { page: round[1] === "record" ? "record" : "history", recordId: new URLSearchParams("id=" + round[2].replaceAll("+", "%2B")).get("id") ?? undefined };
   if (session) return { page: "practice", sessionId: new URLSearchParams("id=" + session[1].replaceAll("+", "%2B")).get("id") ?? undefined };
   const page = Object.hasOwn(aliases, path) ? aliases[path as keyof typeof aliases] : pages.find((item) => item === path) ?? (path || standalone ? "play" : "landing");
-  if (page === "yardage") return { page, catalogCourseId: params.get("course") || undefined };
+  if (page === "yardage") return { page, catalogCourseId: params.get("course") || undefined, ...(params.get("view") === "rehearsal" ? { view: "rehearsal" } : {}) };
   return { page, recordId: params.get("round") || undefined, sessionId: params.get("session") || undefined, view: params.get("view") || defaultView(path) };
 }
 

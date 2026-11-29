@@ -8,8 +8,10 @@ import { sessionMinutes } from "../../practice/session";
 import { Fullscreen, Icon } from "../common";
 import { Sheet } from "../ui/sheet";
 import { PracticePulse } from "../viz/practice-charts";
+import { RehearsalContext } from "../rehearsal/target";
 import { DrillPanel, type AttemptDraft } from "./drills";
 import { DrillResult, ProtocolNote } from "./results";
+import "./practice.css";
 
 function describeAttempt(attempt: PracticeAttempt): string {
   const m = attempt.measurements ?? {};
@@ -145,7 +147,9 @@ export function PracticeRunner({ session, routine, sessions, onSessionChange, on
       {finished ? <Completion session={session} drills={plan.drills} previous={previous} busy={busy}
         onDone={() => void done(false)} onRepeat={() => void done(true)} onUndo={lastAttempt ? () => void undo() : undefined} onNote={() => setSheet("note")} />
         : current && set ? <>
-          <main className="ps-stage" key={current.drill.id} ref={stage} tabIndex={-1} aria-label={drillTitle(current.drill)}>
+          <main className={current.drill.settings.rehearsal ? "ps-stage ps-rehearsal-stage" : "ps-stage"} key={current.drill.id} ref={stage} tabIndex={-1} aria-label={drillTitle(current.drill)}>
+            {current.drill.settings.rehearsal ? <RehearsalContext drill={current.drill} /> : null}
+            {current.drill.settings.benchmark ? <p className="ps-muted">{current.drill.settings.conditions}</p> : null}
             <DrillPanel session={session} progress={current} set={set} busy={busy} previous={previous.get(current.drill.id) ?? []}
               onSelectSet={(key) => setSetKeys((keys) => ({ ...keys, [current.drill.id]: key }))} record={(drafts) => void record(drafts)} />
           </main>

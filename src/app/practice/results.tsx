@@ -3,6 +3,7 @@ import type { DrillProgress } from "../../practice/plan";
 import { describeConfig, drillTitle, PROTOCOLS, shortSwing } from "../../practice/protocols";
 import { bestRate, clubGaps, isNewBest, rateValue, summarizeDrill, type ComparableResult, type Rate } from "../../practice/results";
 import { formatDate } from "../common";
+import { RehearsalSource } from "../rehearsal/target";
 
 const pct = (rate: Rate | null) => {
   const value = rateValue(rate);
@@ -35,6 +36,11 @@ export function DrillResult({ progress, previous, showConfig = true }: { progres
     <header>
       <h3>{drillTitle(progress.drill)}</h3>
       {showConfig && <p>{describeConfig(progress.config)}</p>}
+      {showConfig && progress.drill.settings.benchmark ? <p>{progress.drill.settings.conditions}. Repeat with the same setup.</p> : null}
+      {showConfig && progress.drill.settings.rehearsal ? <>
+        <p>{progress.drill.settings.rehearsalGeneric ? "Generic Range Targets" : `Modeled Target. ${progress.drill.settings.rehearsalDetail}`}</p>
+        <RehearsalSource drill={progress.drill} />
+      </> : null}
     </header>
     {summary.recorded === 0 ? <p className="ps-muted">No attempts recorded</p> : summary.rate ? <>
       <RateHeadline rate={summary.rate} unit={verbs[progress.drill.kind] ?? "made"} />
@@ -65,7 +71,7 @@ function WedgeTable({ progress, previous }: { progress: DrillProgress; previous?
       const cell = cells.find((item) => item.key === `${club}|${swing}`);
       const before = previous?.summary.cells.find((item) => item.key === `${club}|${swing}`);
       return <td key={swing}>{cell?.n ? <><strong>{yd(cell.mean)}</strong><small>{cell.n > 1 ? `${yd(cell.low)}–${yd(cell.high)}` : "1 shot"}</small>
-        {before?.n ? <small>was {yd(before.mean)}</small> : null}</> : <span className="ps-muted">—</span>}</td>;
+        {before?.n ? <small>was {yd(before.mean)}</small> : null}</> : <span className="ps-muted">No shots</span>}</td>;
     })}</tr>)}</tbody>
   </table>;
 }

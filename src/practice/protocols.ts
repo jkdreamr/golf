@@ -7,7 +7,7 @@ export type DrillConfig =
   | { kind: "lag-putting"; distances: number[]; reps: number; radius: number }
   | { kind: "up-and-down"; attempts: number; goal: number; lies: string[] }
   | { kind: "wedge-matrix"; clubs: string[]; swings: string[]; reps: number }
-  | { kind: "approach-random"; min: number; max: number; step: number; attempts: number; criterion: ApproachCriterion; radius: number }
+  | { kind: "approach-random"; min: number; max: number; step: number; attempts: number; criterion: ApproachCriterion; radius: number; sequence?: readonly number[] }
   | { kind: "club-gapping"; clubs: string[]; shots: number }
   | { kind: "custom"; attempts: number };
 
@@ -95,7 +95,8 @@ export function readConfig(drill: PracticeDrill): DrillConfig {
       return { kind: drill.kind, clubs: toList(s.clubs, WEDGES), swings: toList(s.swings, SWINGS).map(swingLabel), reps: toCount(s.reps, 3, 10) };
     case "approach-random": {
       const min = toCount(s.min, 80, 300), max = Math.max(min, toCount(s.max, 200, 300));
-      return { kind: drill.kind, min, max, step: toCount(s.step, 10, 50), attempts: toCount(s.attempts, 10, 50), criterion: s.criterion === "radius" ? "radius" : "green", radius: toCount(s.radius, 20, 100) };
+      const sequence = toNumbers(s.sequence, []).filter((yards) => yards >= min && yards <= max);
+      return { kind: drill.kind, min, max, step: toCount(s.step, 10, 50), attempts: toCount(s.attempts, 10, 50), criterion: s.criterion === "radius" ? "radius" : "green", radius: toCount(s.radius, 20, 100), ...(sequence.length ? { sequence } : {}) };
     }
     case "club-gapping":
       return { kind: drill.kind, clubs: toList(s.clubs, BAG), shots: toCount(s.shots, 3, 10) };
@@ -110,7 +111,7 @@ export function writeConfig(config: DrillConfig): Pick<PracticeDrill, "target" |
     case "lag-putting": return { target: config.radius, unit: "ft", settings: { distances: config.distances.join(","), reps: config.reps } };
     case "up-and-down": return { target: config.goal, unit: "saves", settings: { attempts: config.attempts, lies: config.lies.join(",") } };
     case "wedge-matrix": return { target: null, unit: "yd", settings: { clubs: config.clubs.join(","), swings: config.swings.join(","), reps: config.reps } };
-    case "approach-random": return { target: null, unit: "yd", settings: { min: config.min, max: config.max, step: config.step, attempts: config.attempts, criterion: config.criterion, radius: config.radius } };
+    case "approach-random": return { target: null, unit: "yd", settings: { min: config.min, max: config.max, step: config.step, attempts: config.attempts, criterion: config.criterion, radius: config.radius, ...(config.sequence?.length ? { sequence: config.sequence.join(",") } : {}) } };
     case "club-gapping": return { target: null, unit: "yd", settings: { clubs: config.clubs.join(","), shots: config.shots } };
     default: return { target: null, unit: "", settings: { attempts: config.attempts } };
   }
@@ -122,6 +123,7 @@ export function defaultDrill(kind: DrillKind): PracticeDrill {
 }
 
 export function drillTitle(drill: PracticeDrill): string {
+  if (drill.settings?.rehearsal && !drill.settings.rehearsalGeneric) return drill.name;
   return drill.kind === "custom" ? drill.name || PROTOCOLS.custom.label : PROTOCOLS[drill.kind]?.label ?? drill.name;
 }
 
@@ -149,6 +151,11 @@ export function plannedCount(config: DrillConfig): number {
 /** Stable identity of a protocol: same kind, targets, units and scoring means results are comparable. */
 export function comparableKey(drill: PracticeDrill): string {
   const config = readConfig(drill);
+  if (drill.settings?.benchmark) return JSON.stringify([config, drill.settings.benchmark, drill.settings.conditions]);
+  if (drill.settings?.rehearsal) {
+    const s = drill.settings;
+    return JSON.stringify([config, s.rehearsal, s.rehearsalMapped, s.rehearsalHole, s.rehearsalTeeId ?? s.rehearsalTee, s.rehearsalTarget, drill.name]);
+  }
   return JSON.stringify(config);
 }
 

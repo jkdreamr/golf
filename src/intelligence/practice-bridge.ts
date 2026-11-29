@@ -1,6 +1,9 @@
-import { startPractice } from "../data/practice";
-import { DEFAULT_ROUTINES } from "../data/templates";
-import type { PracticeRoutine } from "../domain/types";
+import { readPracticeSetup, startPractice, type PracticeSetup } from "../data/practice";
+import { db } from "../data/database";
+import { getPreferences } from "../data/preferences";
+import type { PracticeRoutine, PracticeSession } from "../domain/types";
+import { compilePractice } from "../practice/compiler";
+import { isTournamentRecording } from "./ask-pin";
 import type { PracticeRequest } from "./goals";
 
 export type FocusPracticeRequest = PracticeRequest & { focusTitle: string };
@@ -13,25 +16,24 @@ export function registerPracticeCompiler(fn: PracticeCompiler): () => void {
   return () => { if (compiler === fn) compiler = undefined; };
 }
 
-function localRoutine(request: FocusPracticeRequest, now: Date): PracticeRoutine {
-  const seed = DEFAULT_ROUTINES.flatMap(({ drills }) => drills);
-  const drills = [...new Set(request.drillKinds)].flatMap((kind) => {
-    const match = seed.find((drill) => drill.kind === kind);
-    return match ? [structuredClone(match)] : [];
-  });
-  if (!drills.length) throw new Error("No matching practice drills for this focus.");
-  const date = now.toISOString();
-  return {
-    id: `focus-${request.goalId}-${date.slice(0, 10)}`, name: `${request.focusTitle} practice`, category: "Focus",
-    description: "", drills, isSystem: false, createdAt: date, updatedAt: date
-  };
-}
-
-export async function compileFocusPractice(request: FocusPracticeRequest, now = new Date()): Promise<PracticeRoutine> {
-  return compiler ? compiler(request) : localRoutine(request, now);
+export async function compileFocusPractice(
+  request: FocusPracticeRequest, now = new Date(), sessions: readonly PracticeSession[] = [], setup?: PracticeSetup
+): Promise<PracticeRoutine> {
+  if (compiler) return compiler(request);
+  if (!request.drillKinds.length) throw new Error("No matching practice drills for this focus.");
+  if (!setup) {
+    const { filters } = await getPreferences();
+    setup = readPracticeSetup(filters);
+    if (filters.practiceTime === undefined) setup.minutes = request.minutes;
+  }
+  return compilePractice({ ...setup, now, sessions,
+    goal: { id: request.goalId, title: request.focusTitle, kinds: request.drillKinds } });
 }
 
 export async function startFocusPractice(request: FocusPracticeRequest): Promise<string> {
-  const routine = await compileFocusPractice(request);
-  return (await startPractice(routine, request.focusTitle)).id;
+  const [rounds, sessions, preferences] = await Promise.all([db.rounds.toArray(), db.practiceSessions.toArray(), getPreferences()]);
+  if (isTournamentRecording(rounds)) throw new Error("Practice planning is paused in Tournament Mode.");
+  const routine = await compileFocusPractice(request, new Date(), sessions, readPracticeSetup(preferences.filters));
+  const focus = routine.category === "Focus" || compiler ? request.focusTitle : null;
+  return (await startPractice(routine, focus)).id;
 }

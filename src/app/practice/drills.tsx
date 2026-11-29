@@ -26,10 +26,11 @@ function draft(progress: DrillProgress, set: SetProgress, made: boolean | null, 
   };
 }
 
-function isTyping(event: KeyboardEvent) {
+function shouldKeepKey(event: KeyboardEvent) {
   const target = event.target;
-  if ((event.key === "Enter" || event.key === " ") && target instanceof HTMLElement && target.closest("button, a") && !target.closest(".ps-stage")) return true;
-  return event.metaKey || event.ctrlKey || event.altKey || (target instanceof HTMLElement && !!target.closest("input, textarea, select, [contenteditable]"))
+  if ((event.key === "Enter" || event.key === " ") && target instanceof Element && target.closest("button, a, summary, [role=button]")) return true;
+  return event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey
+    || (target instanceof Element && !!target.closest("input, textarea, select, [contenteditable]"))
     || document.querySelectorAll("dialog[open]").length > 1;
 }
 
@@ -37,7 +38,7 @@ function useKeys(map: Record<string, () => void>, enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     function onKey(event: KeyboardEvent) {
-      if (event.repeat || isTyping(event)) return;
+      if (event.repeat || shouldKeepKey(event)) return;
       const action = map[event.key.toLowerCase()];
       if (action) { event.preventDefault(); action(); }
     }
@@ -246,7 +247,7 @@ function ApproachChallenge({ session, progress, set, busy, record }: PanelProps)
   const n = progress.attempts.length;
   const target = config ? approachTarget(session.id, progress.drill.id, n, config) : 0;
   const log = (direction: string) => record([draft(progress, set, direction === "hit", {
-    value: target, unit: "yd", target: `${target} yd`, measurements: { target, direction: direction === "hit" ? null : direction, criterion: config?.criterion ?? null, radius: config?.criterion === "radius" ? config.radius : null }
+    value: progress.drill.settings.rehearsal ? null : target, unit: "yd", target: `${target} yd`, measurements: { target, direction: direction === "hit" ? null : direction, criterion: config?.criterion ?? null, radius: config?.criterion === "radius" ? config.radius : null }
   })]);
   useKeys({ enter: () => log("hit"), h: () => log("hit"), arrowup: () => log("long"), arrowdown: () => log("short"), arrowleft: () => log("left"), arrowright: () => log("right") }, !busy);
   if (!config) return null;
