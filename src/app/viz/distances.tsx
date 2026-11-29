@@ -45,6 +45,37 @@ export function DistanceAtlas({ sessions, demo }: { sessions: PracticeSession[];
   const scrub = useScrub(current?.values.length ?? 0, sampleIndex, (index) => {
     if (current) setSample({ club: current.club, index });
   });
+  const panel = current && (
+    <div className="viz-distance-panel" aria-label="Selected club">
+      <h3>{current.club}</h3>
+      <p className="viz-distance-value"><strong><RollingNumber value={current.band.median} format={yd} /></strong> yd median</p>
+      <label className="viz-carry-sample">
+        <span>Recorded Carry{selectedCarry !== undefined && <> · <RollingNumber value={selectedCarry} format={yd} /> yd</>}</span>
+        <input {...scrub.range("Recorded Carry", `${yd(current.values[sampleIndex])} yd`, 1)} disabled={current.values.length < 2} />
+      </label>
+      <dl>
+        <div><dt>Middle half</dt><dd>{iqr(current.band)}</dd></div>
+        <div><dt>Recorded carries</dt><dd>{current.values.length} of {current.eligible}</dd></div>
+        {next && <div><dt>Gap to {next.row.club}</dt><dd>{yd(next.yards)} yd</dd></div>}
+        {next?.overlap && <div><dt>Middle-half overlap</dt><dd>{yd(next.overlap.high - next.overlap.low)} yd</dd></div>}
+      </dl>
+      {gaps.length > 0 && <div className="viz-atlas-pairs">
+        <table aria-label="Adjacent club gaps"><thead><tr><th scope="col">Adjacent clubs</th><th scope="col">Gap</th><th scope="col">Overlap</th></tr></thead>
+          <tbody>{gaps.map(({ previous, row, yards, overlap }) => <tr key={row.club} data-current={current.club === previous.club}>
+            <th scope="row">{previous.club} / {row.club}</th><td>{yd(yards)} yd</td>
+            <td>{overlap ? `${yd(overlap.high - overlap.low)} yd` : "—"}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+      {peers.length > 0 && <div className="viz-atlas-compare">
+        <Selector label="Compare with" value={peer?.club ?? ""} onChange={setCompare}
+          options={[["", "No comparison"], ...peers.map(({ club }): [string, string] => [club, club])]} />
+        {comparison && <p>{yd(Math.abs(comparison.yards))} yd between medians
+          {comparison.overlap && ` · ${yd(comparison.overlap.high - comparison.overlap.low)} yd middle-half overlap`}</p>}
+      </div>}
+      <PracticeSources sessions={current.sessions} demo={demo} />
+    </div>
+  );
   return <Instrument title="Distance atlas">
     {!current && <p>No carry data</p>}
     {current && <div className="viz-instrument-split viz-atlas">
@@ -57,7 +88,7 @@ export function DistanceAtlas({ sessions, demo }: { sessions: PracticeSession[];
           return <div key={club}>
             <button type="button" className="viz-atlas-row" aria-pressed={i === selected} onClick={() => setClub(club)}
               onPointerMove={(event) => {
-                if (i !== selected && event.pointerType === "mouse" && (event.movementX || event.movementY)) setClub(club);
+                if (wide && i !== selected && event.pointerType === "mouse" && (event.movementX || event.movementY)) setClub(club);
               }}
               aria-label={`${club}, ${yd(band.median)} yd median, ${values.length} shots`}>
               <span>{club}</span>
@@ -89,39 +120,12 @@ export function DistanceAtlas({ sessions, demo }: { sessions: PracticeSession[];
               </svg>
               <span>{yd(gap.yards)} yd</span>
             </div>}
+            {!wide && i === selected && panel}
           </div>;
         })}
         <div className="viz-atlas-axis"><YardAxis scale={scale} /></div>
       </div>
-      <div className="viz-distance-panel" aria-label="Selected club">
-        <h3>{current.club}</h3>
-        <p className="viz-distance-value"><strong><RollingNumber value={current.band.median} format={yd} /></strong> yd median</p>
-        <label className="viz-carry-sample">
-          <span>Recorded Carry{selectedCarry !== undefined && <> · <RollingNumber value={selectedCarry} format={yd} /> yd</>}</span>
-          <input {...scrub.range("Recorded Carry", `${yd(current.values[sampleIndex])} yd`, 1)} disabled={current.values.length < 2} />
-        </label>
-        <dl>
-          <div><dt>Middle half</dt><dd>{iqr(current.band)}</dd></div>
-          <div><dt>Recorded carries</dt><dd>{current.values.length} of {current.eligible}</dd></div>
-          {next && <div><dt>Gap to {next.row.club}</dt><dd>{yd(next.yards)} yd</dd></div>}
-          {next?.overlap && <div><dt>Middle-half overlap</dt><dd>{yd(next.overlap.high - next.overlap.low)} yd</dd></div>}
-        </dl>
-        {gaps.length > 0 && <div className="viz-atlas-pairs">
-          <table aria-label="Adjacent club gaps"><thead><tr><th scope="col">Adjacent clubs</th><th scope="col">Gap</th><th scope="col">Overlap</th></tr></thead>
-            <tbody>{gaps.map(({ previous, row, yards, overlap }) => <tr key={row.club} data-current={current.club === previous.club}>
-              <th scope="row">{previous.club} / {row.club}</th><td>{yd(yards)} yd</td>
-              <td>{overlap ? `${yd(overlap.high - overlap.low)} yd` : "—"}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>}
-        {peers.length > 0 && <div className="viz-atlas-compare">
-          <Selector label="Compare with" value={peer?.club ?? ""} onChange={setCompare}
-            options={[["", "No comparison"], ...peers.map(({ club }): [string, string] => [club, club])]} />
-          {comparison && <p>{yd(Math.abs(comparison.yards))} yd between medians
-            {comparison.overlap && ` · ${yd(comparison.overlap.high - comparison.overlap.low)} yd middle-half overlap`}</p>}
-        </div>}
-        <PracticeSources sessions={current.sessions} demo={demo} />
-      </div>
+      {wide && panel}
     </div>}
     <DataTable title="Carry data" columns={["Club", "10th (yd)", "25th", "Median", "75th", "90th", "Recorded", "Eligible"]}
       rows={rows.map(({ club, band, values, eligible }) => ({ key: club, cells: [club, ...(band ? Object.values(band).map(yd) : Array<string>(5).fill("—")), values.length, eligible] }))} />

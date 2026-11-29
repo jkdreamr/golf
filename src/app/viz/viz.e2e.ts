@@ -26,13 +26,15 @@ async function seedHistory(page: Page, sampleRounds: readonly Round[] = DEMO_ROU
   await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toBeVisible();
 }
 
-test("old chart links go to workflows without displaying sample data", async ({ page }, info) => {
+test("the old gallery redirects to personal trends without displaying sample data", async ({ page }, info) => {
+  const start = Date.now();
   await page.goto("/viz");
-  const directory = page.getByRole("navigation", { name: "Chart destinations" });
-  await expect(directory.getByRole("link")).toHaveCount(3);
-  if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath("chart-destinations.png"), animations: "disabled", scale: "css" });
-  await directory.getByRole("link", { name: /^Trends/ }).click();
+  await expect(page).toHaveURL(/\/#history\?view=trends$/);
   await expect(page.getByText("No rounds yet")).toBeVisible();
+  if (info.project.metadata.screenshots) {
+    console.log(`Legacy Viz redirect: 0 clicks / ${Date.now() - start}ms including navigation`);
+    await page.screenshot({ path: info.outputPath("viz-redirect.png"), animations: "disabled", scale: "css" });
+  }
 });
 
 test("Course Memory overlays observed results on the selected mapped hole", async ({ page, request }, info) => {
@@ -67,6 +69,7 @@ test("Course Memory overlays observed results on the selected mapped hole", asyn
     await page.screenshot({ path: info.outputPath("course-diorama.png"), animations: "disabled", scale: "css" });
   }
   await expect(page.getByRole("link", { name: "© OpenStreetMap Contributors" })).toBeVisible();
+  expect((await page.getByRole("link", { name: "© OpenStreetMap Contributors" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   const visit = page.getByRole("complementary", { name: "Selected hole" }).getByRole("link").first();
   await visit.click();
   await expect(page).toHaveURL(/#history\?round=demo-round-/);
@@ -164,8 +167,8 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   const profile = page.getByRole("region", { name: "Putting profile" });
   const distance = profile.getByRole("slider", { name: "Distance", exact: true });
   const plot = profile.getByTestId("putting-plot");
-  await expect(plot.locator(".viz-putting-curve")).toHaveAttribute("d", /^M[^C]+C/);
-  await expect(plot.locator(".viz-putting-band")).toHaveAttribute("d", /^M[^C]+C.+L[^C]+C.+Z$/);
+  await expect(plot.locator(".viz-putting-interval")).toHaveCount(await plot.locator(".viz-putting-point").count());
+  await expect(plot.locator(".viz-putting-curve, .viz-putting-band")).toHaveCount(0);
   await expect(plot.locator(".viz-putting-axis")).toContainText("14 ft");
   await distance.press("End");
   await expect(distance).toHaveAttribute("aria-valuetext", "12 ft");
@@ -198,6 +201,10 @@ test("compares distances, reads putting intervals, scrubs practice and saves a y
   await six.click();
   await expect(six).toHaveAttribute("aria-pressed", "true");
   await expect(atlas).toContainText("Gap to 7i");
+  if ((await atlas.boundingBox())!.width < 720) {
+    await expect(atlas.locator(".viz-atlas-row[aria-pressed=true] ~ .viz-distance-panel")
+      .getByRole("button", { name: "Practice Sources" })).toBeVisible();
+  }
   if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath("distance-atlas.png"), animations: "disabled", scale: "css" });
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: /^SW, Half/ }).click();

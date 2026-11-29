@@ -144,6 +144,7 @@ export function PerformanceExplorer({
   const recentAverage = weightedAverage(recentPoints);
   const previousAverage = weightedAverage(previousPoints);
   const scale = metric === "scoring" ? 18 : 1;
+  const basis = metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined;
   function period(average: number, entries: ChartPoint[]) {
     return {
       value: average, reading: unit === "percent" ? formatPercent(average) : formatNumber(average * scale, 2),
@@ -264,7 +265,7 @@ export function PerformanceExplorer({
         </Disclosure>}
     {chartPoints.length > 0 && <section aria-label="Season terrain">
       <button className="text-button game-chart-option" type="button" aria-expanded={terrain} onClick={() => setTerrain(!terrain)}>Season terrain</button>
-      {terrain && <SeasonTerrain points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title}
+      {terrain && <SeasonTerrain points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} basis={basis}
         toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage}
         activeIndex={Math.min(terrainIndex ?? chartPoints.length - 1, chartPoints.length - 1)} onActiveIndexChange={setTerrainIndex} onInspectPoint={inspectPoint}
         onOpenPoint={(id) => { const source = ranged.find((round) => round.id === id); if (source && onRound) onRound(source); else location.hash = routeHref(isDemo ? "demo" : "game", { round: id }); }} />}

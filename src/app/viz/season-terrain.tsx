@@ -91,7 +91,7 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
         </div>
         <div className="viz-terrain-dates" aria-hidden="true">{months.map(({ x, date, showYear }) =>
           <span key={date} style={{ left: `${x}%` }}>{formatDate(date, { month: "short", year: showYear ? "2-digit" : undefined, timeZone: "UTC" })}</span>)}</div>
-        <input {...scrub.range("Select Round on Chart", `${active.label}: ${label(active.value)}`)} />
+        <input {...scrub.range("Select Round on Chart", `${active.label}: ${label(active.value)}${basis ? ` ${basis.toLowerCase()}` : ""}`)} />
       </div>
       <aside className="viz-terrain-panel" aria-label="Terrain detail">
         <h2>{heading}</h2>
@@ -113,7 +113,7 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
       </aside>
     </div>
     <VizData label="Round data">
-      <table><caption>{props.basis ?? props.heading ?? "Scoring"}</caption>
+      <table><caption>{basis ?? heading}</caption>
         <thead><tr><th scope="col">Date</th><th scope="col">Course</th><th scope="col">Value</th><th scope="col">Recorded</th>
           {showAverage && <th scope="col">3-round weighted average</th>}</tr></thead>
         <tbody>{rows.map((point, i) => {

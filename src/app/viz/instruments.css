@@ -47,7 +47,7 @@
 .viz-compass-grid { fill: none; stroke: var(--line); }
 .viz-compass-grid path, .viz-compass-grid circle, .viz-compass-leader { vector-effect: non-scaling-stroke; }
 .viz-compass-grid path { stroke-dasharray: 2 5; }
-.viz-compass-grid text { fill: var(--ink-secondary); font-size: 10px; paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
+.viz-compass-grid text { fill: var(--ink-secondary); font-size: 13px; paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
 .viz-compass-sector { cursor: pointer; }
 .viz-compass-hit { fill: transparent; }
 .viz-compass-wedge {
@@ -139,16 +139,7 @@
 .viz-putting-axis .viz-putting-axis-title { fill: var(--ink); font-size: 11px; font-weight: 600; }
 .viz-putting-axis line { stroke: var(--line); stroke-dasharray: 2 4; }
 .viz-putting-cup ellipse { fill: var(--surface); stroke: var(--ink-secondary); }
-.viz-putting-band { fill: var(--chart-ink); fill-opacity: .12; }
-.viz-putting-interval { stroke: var(--line-strong); stroke-width: 3px; stroke-linecap: round; }
-.viz-putting-curve {
-  fill: none;
-  stroke: var(--chart-ink);
-  stroke-width: 2px;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  animation: viz-putting-draw 600ms var(--ease-out) both;
-}
+.viz-putting-interval { fill: none; stroke: var(--ink-secondary); stroke-width: 1.5px; stroke-linecap: round; }
 .viz-putting-point { fill: var(--chart-ink); stroke: var(--surface); stroke-width: 1.25px; }
 .viz-putting-halo { fill: var(--surface); stroke: var(--chart-ink); stroke-opacity: .35; vector-effect: non-scaling-stroke; }
 .viz-putting-cursor { fill: var(--chart-ink); stroke: var(--chart-ink); }
@@ -186,10 +177,6 @@
 .viz-putting-distances button[aria-pressed="true"] { background: var(--surface-muted); font-weight: 600; }
 .viz-putting-distances button > :nth-child(2) { font-size: var(--text-label); color: var(--ink-secondary); }
 .viz-putting-distances button > :last-child { text-align: end; }
-@keyframes viz-putting-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .viz-putting-curve { animation: none; }
-}
 .viz-atlas, .viz-wedge-layout { --chart-ink: var(--ink); align-items: start; }
 .viz-atlas-canvas { min-width: 0; --club-column: 3rem; --gap-column: 3.3rem; }
 .viz-atlas-head, .viz-atlas-row, .viz-atlas-gap, .viz-atlas-axis {
