@@ -1,4 +1,4 @@
-:is(.play-record-dialog, .play-home, .play-summary-dialog) {
+:is(.play-record-dialog, .play-home, .play-summary-dialog, .terrain-palette) {
   --recorder-sky: light-dark(#edf2ef, #101d27);
   --recorder-horizon: light-dark(#ccded5, #233b47);
   --recorder-ink: light-dark(#142a25, #f1f7f1);

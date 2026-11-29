@@ -29,6 +29,8 @@ const PrintableSheet = lazy(() => import("./app/home/settings").then(({ Printabl
 const InstallGuide = lazy(() => import("./app/home/settings").then(({ InstallGuide }) => ({ default: InstallGuide })));
 const VizGallery = lazy(() => import("./app/viz/gallery").then(({ VizGallery }) => ({ default: VizGallery })));
 const YardageBook = lazy(() => import("./app/play/yardage-book").then(({ YardageBook }) => ({ default: YardageBook })));
+const RehearsalPage = lazy(() => import("./app/rehearsal").then(({ RehearsalPage }) => ({ default: RehearsalPage })));
+const RehearsalEntry = lazy(() => import("./app/rehearsal").then(({ RehearsalEntry }) => ({ default: RehearsalEntry })));
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -153,10 +155,11 @@ function App() {
         <PerformanceExplorer rounds={complete} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} loading={!loadedRounds && !storageError} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />
         : <Journal rounds={rounds} onRound={openRound} />)}
       {page === "practice" && (route.view === "focus" ? <FocusPage rounds={rounds} sessions={practiceSessions} /> :
-        <PracticePage key={route.sessionId ?? "practice"} rounds={rounds} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />)}
+        <PracticePage key={route.sessionId ?? "practice"} rounds={rounds} planningReady={Boolean(loadedRounds)} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />)}
       {page === "settings" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
-      {page === "courses" && <Courses onRecord={onStartRound} />}
-      {page === "yardage" && <YardageBook key={route.catalogCourseId} courseId={route.catalogCourseId} />}
+      {page === "courses" && <><Courses onRecord={onStartRound} /><RehearsalEntry /></>}
+      {page === "yardage" && (route.view === "rehearsal" ? <RehearsalPage key={route.catalogCourseId} courseId={route.catalogCourseId} rounds={loadedRounds} /> :
+        <><YardageBook key={route.catalogCourseId} courseId={route.catalogCourseId} />{route.catalogCourseId && <RehearsalEntry courseId={route.catalogCourseId} />}</>)}
       {page === "viz" && <VizGallery onInspect={setInspected} />}
       {page === "demo" && (route.view === "trends" ?
         <PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo filters={demoFilters} onFiltersChange={setDemoFilters} onStartRound={onStartRound} onInspectRound={setInspected} /> :
