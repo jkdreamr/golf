@@ -19,7 +19,7 @@ STATE_NAMES = dict(zip(
     ("Alaska|Alabama|Arkansas|American Samoa|Arizona|California|Colorado|Connecticut|District of Columbia|Delaware|Florida|Georgia|Guam|Hawaii|Iowa|Idaho|Illinois|Indiana|Kansas|Kentucky|Louisiana|Massachusetts|Maryland|Maine|Michigan|Minnesota|Missouri|Northern Mariana Islands|Mississippi|Montana|North Carolina|North Dakota|Nebraska|New Hampshire|New Jersey|New Mexico|Nevada|New York|Ohio|Oklahoma|Oregon|Pennsylvania|Puerto Rico|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Virginia|U.S. Virgin Islands|Vermont|Washington|Wisconsin|West Virginia|Wyoming").split("|"),
 ))
 MAPS = {"relation-2142043": 18, "relation-3570691": 18, "way-23631855": 18, "way-309007558": 18, "way-30903221": 9, "way-16650363": 18}
-LEGACY = {row["id"]: row for row in json.loads((ROOT / "bay-area.json").read_text())["courses"]}
+LEGACY = {row["id"]: row for row in json.loads(Path(__file__).with_name("bay-area.json").read_text())["courses"]}
 FILTERED = {"node-13741758902", "way-32828211"}
 
 
@@ -95,6 +95,23 @@ def write(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace('},{"id":', '},\n{"id":') + "\n", encoding="utf-8")
 
 
+def distinguish_courses(courses):
+    groups = defaultdict(list)
+    for course in courses:
+        groups[(normalize(course["name"]), normalize(course["location"]))].append(course)
+    for matches in groups.values():
+        if len(matches) < 2:
+            continue
+        labels = defaultdict(list)
+        for course in matches:
+            source = "Yardage Hub" if course["id"].startswith("yh-") else "OSM"
+            holes = course.get("holeCount")
+            labels[f"{holes} holes · {source}" if holes else source].append(course)
+        for label, rows in labels.items():
+            for course in rows:
+                course["distinction"] = label if len(rows) == 1 else f"{label} {course['id']}"
+
+
 def main():
     folder = ROOT / "catalog" / SNAPSHOT["snapshot"]
     manifest = {"license": LICENSE, "timestamp": SNAPSHOT["snapshot"], "attribution": ATTRIBUTION, "regions": [], "mapped": [], "local": []}
@@ -148,6 +165,7 @@ def main():
         if not unique:
             continue
         courses = [course for course, _ in unique]
+        distinguish_courses(courses)
         cards = {course["id"]: card for course, card in unique if card}
         manifest["regions"].append({"id": state, "name": STATE_NAMES[state], "courses": len(courses), "scorecards": len(cards)})
         manifest["mapped"].extend(course for course in courses if course.get("mapped"))

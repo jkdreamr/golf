@@ -13,6 +13,19 @@ async function shot(page: Page, info: TestInfo, name: string) {
   if (folder) await page.screenshot({ path: `${folder}/${name}-${info.project.name.replaceAll(" ", "-")}.png`, scale: "css", animations: "disabled" });
 }
 
+function savedRounds(page: Page) {
+  return page.evaluate(() => new Promise<Round[]>((resolve, reject) => {
+    const db = indexedDB.open("pin-local");
+    db.onerror = () => reject(db.error);
+    db.onsuccess = () => {
+      const connection = db.result;
+      const request = connection.transaction("rounds").objectStore("rounds").getAll();
+      request.onerror = () => { connection.close(); reject(request.error); };
+      request.onsuccess = () => { connection.close(); resolve(request.result); };
+    };
+  }));
+}
+
 test("confirms the catalog scorecard before recording and freezes the submitted data", async ({ page }, info) => {
   await page.goto("/#play");
   await page.getByRole("button", { name: "Start round" }).click();
@@ -25,14 +38,9 @@ test("confirms the catalog scorecard before recording and freezes the submitted 
   if (info.project.name.startsWith("iPhone")) {
     const drawer = page.getByRole("dialog", { name: "Scorecard" });
     await expect(drawer).toBeVisible();
-    const handle = drawer.locator(".course-drawer-handle");
     await drawer.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)));
     expect((await drawer.boundingBox())?.y).toBeGreaterThan(340);
-    const box = (await handle.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 220, { steps: 8 });
-    await page.mouse.up();
+    await drawer.getByRole("button", { name: "Expand drawer" }).click();
     await expect(drawer).toHaveAttribute("data-expanded", "");
     await drawer.getByRole("button", { name: "Close dialog" }).click();
     await expect(search).toHaveValue("stanford");
@@ -60,19 +68,90 @@ test("confirms the catalog scorecard before recording and freezes the submitted 
   await expect(terrain).toHaveAttribute("data-mapped", "true");
   await expect(terrain.locator(".recorder-course__surface--green").first()).toBeVisible();
   await expect(terrain.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
-  const rounds = await page.evaluate(() => new Promise<Round[]>((resolve, reject) => {
-    const db = indexedDB.open("pin-local");
-    db.onerror = () => reject(db.error);
-    db.onsuccess = () => {
-      const connection = db.result;
-      const request = connection.transaction("rounds").objectStore("rounds").getAll();
-      request.onerror = () => { connection.close(); reject(request.error); };
-      request.onsuccess = () => { connection.close(); resolve(request.result); };
-    };
-  }));
+  const rounds = await savedRounds(page);
   expect(rounds).toHaveLength(1);
   expect(rounds[0]).toMatchObject({ catalogCourseId: "relation-3570691", catalogLayout: "front", courseName: stanford, teeName: "", holeCount: 9 });
   expect(rounds[0].holes[0]).toMatchObject({ par: 6, yardage: null });
+});
+
+test("persists the full verified tee yardage array", async ({ page }, info) => {
+  await page.goto("/#play");
+  await page.getByRole("button", { name: "Start round" }).click();
+  let captureTime = 0;
+  async function capture(name: string) {
+    const started = performance.now();
+    await shot(page, info, name);
+    captureTime += performance.now() - started;
+  }
+  const started = performance.now();
+  await page.getByRole("button", { name: "Find a course" }).click();
+  await page.getByRole("searchbox", { name: "Bay Area courses" }).fill("Baylands");
+  const course = page.getByRole("button", { name: /Baylands Golf Links.*Verified Scorecard.*Mapped/ });
+  await expect(course).toBeVisible();
+  await capture("course-search");
+  await course.click();
+  await page.getByRole("radio", { name: "18 holes", exact: true }).check();
+  await page.getByRole("radio", { name: "Black", exact: true }).check();
+  const useCard = page.getByRole("button", { name: "Use scorecard" });
+  await expect(useCard).toBeEnabled();
+  await capture("verified-tee");
+  await useCard.click();
+  const startRound = page.getByRole("button", { name: "Start Round", exact: true });
+  await expect(page.getByText("18 holes · Black")).toBeVisible();
+  await capture("verified-round-setup");
+  const setupTime = performance.now() - started - captureTime;
+  const inspectStarted = performance.now();
+  await page.getByText("Round options", { exact: true }).click();
+  await page.getByText("Course card", { exact: true }).click();
+  await expect(page.getByRole("spinbutton", { name: "Hole 1 yardage", exact: true })).toHaveValue("496");
+  const inspectTime = performance.now() - inspectStarted;
+  await startRound.click();
+  await expect(page.getByRole("dialog", { name: "Record round" })).toBeVisible();
+  const total = performance.now() - started - captureTime - inspectTime;
+  console.log(`[course-workflow] ${info.project.name}: find → ready ${Math.round(setupTime)} ms (5 taps + 1 search); find → recorder ${Math.round(total)} ms (6 taps + 1 search; excludes screenshots and card inspection)`);
+  const rounds = await savedRounds(page);
+  expect(rounds).toHaveLength(1);
+  expect(rounds[0]).toMatchObject({ catalogCourseId: "way-23631855", catalogLayout: "full", teeName: "Black", holeCount: 18 });
+  expect(rounds[0].holes.map(({ yardage }) => yardage)).toEqual([496, 389, 524, 184, 368, 429, 335, 233, 554, 440, 411, 153, 510, 392, 143, 377, 231, 511]);
+});
+
+test("distinguishes identical course names and tees with separate published pars", async ({ page }) => {
+  await page.goto("/#play");
+  await page.getByRole("button", { name: "Start round" }).click();
+  await page.getByRole("button", { name: "Find a course" }).click();
+  const region = page.getByRole("combobox", { name: "Region" });
+  await region.selectOption("AR");
+  const search = page.getByRole("searchbox", { name: "Find a Course" });
+  await search.fill("Centennial Valley");
+  const rows = page.getByRole("list", { name: "Matching courses" }).getByRole("button");
+  await expect(rows).toHaveCount(6);
+  const labels = await rows.allTextContents();
+  expect(new Set(labels).size).toBe(labels.length);
+
+  await region.selectOption("KY");
+  await search.fill("A. J. Jolly");
+  await page.getByRole("button", { name: /A\. J\. Jolly Golf Course/ }).click();
+  await page.getByRole("radio", { name: "Front nine", exact: true }).check();
+  const men = page.getByRole("radio", { name: "Red · Men’s", exact: true });
+  const women = page.getByRole("radio", { name: "Red · Women’s", exact: true });
+  await men.check();
+  await page.getByText("Hole Yardages", { exact: true }).click();
+  const holeNine = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "9", exact: true }) }).getByRole("cell").first();
+  await expect(holeNine).toHaveText("5");
+  await women.check();
+  await expect(holeNine).toHaveText("6");
+});
+
+test("explains when a published scorecard is not available offline", async ({ page, context }) => {
+  await page.goto("/#play");
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe("activated");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Start round" }).click();
+  await page.getByRole("button", { name: "Find a course" }).click();
+  await page.getByRole("searchbox", { name: "Bay Area courses" }).fill("Baylands");
+  await page.getByRole("button", { name: /Baylands Golf Links.*Verified Scorecard/ }).click();
+  await expect(page.getByText("Scorecard unavailable offline · Mapped Pars")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Unknown tee" })).toBeEnabled();
 });
 
 test("opens a saved pack offline, prints a hole, and keeps private prep notes", async ({ page, context }, info) => {

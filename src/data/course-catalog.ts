@@ -9,6 +9,7 @@ export type CatalogCourse = {
   holeCount?: 9 | 18;
   region?: string;
   sourceId?: string;
+  distinction?: string;
 };
 export type CatalogRegion = { id: string; name: string; courses: number; scorecards: number };
 export type CatalogTee = {

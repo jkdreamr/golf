@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
-import { catalogLayouts, getCatalogIndex, getCoursePack, getRegionalCatalog, getVerifiedScorecard, osmCopyright, scorecardPars, searchCourses, yardageHub, type CatalogCourse, type CoursePack, type VerifiedScorecard } from "../../data/course-catalog";
+import { catalogLayouts, getCatalogIndex, getCoursePack, getRegionalCatalog, getVerifiedScorecard, osmCopyright, scorecardPars, searchCourses, yardageHub, type CatalogCourse, type CatalogTee, type CoursePack, type VerifiedScorecard } from "../../data/course-catalog";
 import { db } from "../../data/database";
 import type { CatalogLayout, Round } from "../../domain/types";
 import { routeHref } from "../shell/router";
@@ -77,9 +77,10 @@ export function CourseAttribution({ catalog = false }: { catalog?: boolean }) {
     <span><a href={osmCopyright}>© OpenStreetMap contributors</a> · <a href="/course-data/README.txt">ODbL</a></span></small>;
 }
 
-export function CourseSearch({ onSelect, onRepeat }: {
+export function CourseSearch({ onSelect, onRepeat, onCustom }: {
   onSelect?: (course: CatalogCourse) => void;
   onRepeat?: (selection: ConfirmedCourse) => void;
+  onCustom?: () => void;
 }) {
   const [index, setIndex] = useState<Awaited<ReturnType<typeof getCatalogIndex>>>();
   const [bootstrapError, setBootstrapError] = useState(false);
@@ -141,6 +142,7 @@ export function CourseSearch({ onSelect, onRepeat }: {
         </select>
       </label>}
     </div>
+    {onCustom && <button type="button" className="button button--quiet course-custom" onClick={onCustom}>Enter Custom Course</button>}
     {!query.trim() && recent?.length ? <div>
       <h3>Recents</h3>
       <ul aria-label="Recent catalog courses">{recent.map((round) => {
@@ -160,8 +162,11 @@ export function CourseSearch({ onSelect, onRepeat }: {
     </div>}
     {error ? <p role="status">Catalog unavailable</p> : waitingForQuery ? <p role="status">Enter a course name or city</p>
       : !courses ? <p role="status">Loading courses…</p> : !matches.length ? <p role="status">No matching courses</p> : <>
-        <ul aria-label="Matching courses">{list.slice(0, limit).map((course) => <li key={course.id}>{row(course)}</li>)}</ul>
-        {list.length > limit && <button type="button" className="button button--quiet course-more" onClick={() => setLimit(limit + 24)}>More Courses</button>}
+        {list.length > 0 && <div>
+          {!query.trim() && Boolean(recent?.length || visibleFavorites.length) && <h3>Courses</h3>}
+          <ul aria-label="Matching courses">{list.slice(0, limit).map((course) => <li key={course.id}>{row(course)}</li>)}</ul>
+          {list.length > limit && <button type="button" className="button button--quiet course-more" onClick={() => setLimit(limit + 24)}>More Courses</button>}
+        </div>}
         {results?.scope === scope && results.incomplete && <p role="status">Some regions are unavailable</p>}
       </>}
     <CourseAttribution catalog={!!onSelect} />
@@ -170,7 +175,7 @@ export function CourseSearch({ onSelect, onRepeat }: {
 
 function CourseLabel({ course }: { course: CatalogCourse }) {
   const coverage = [course.verified && "Verified Scorecard", course.mapped && "Mapped"].filter(Boolean);
-  return <><span className="pin-row__copy"><strong>{course.name}</strong><small>{[course.location, ...(coverage.length ? coverage : ["Search Only"])].filter(Boolean).join(" · ")}</small></span>
+  return <><span className="pin-row__copy"><strong>{course.name}</strong><small>{[course.location, course.distinction, ...(coverage.length ? coverage : ["Search Only"])].filter(Boolean).join(" · ")}</small></span>
     <ChevronRight size={17} aria-hidden="true" /></>;
 }
 
@@ -181,7 +186,7 @@ export function CatalogPicker({ onConfirm, onCancel }: { onConfirm: (selection: 
   const close = () => setCourse(undefined);
   return <section ref={picker} className="course-picker" aria-label="Course catalog">
     <div hidden={!!course && !drawer}>
-      <CourseSearch onSelect={setCourse} onRepeat={onConfirm} /><button type="button" className="button button--quiet course-custom" onClick={onCancel}>Enter Custom Course</button>
+      <CourseSearch onSelect={setCourse} onRepeat={onConfirm} onCustom={onCancel} />
     </div>
     {course && (drawer
       ? <CourseDrawer title="Scorecard" onClose={close} nested tall={course.verified && course.holeCount === 18} container={picker.current?.closest("dialog")}>
@@ -189,6 +194,31 @@ export function CatalogPicker({ onConfirm, onCancel }: { onConfirm: (selection: 
       </CourseDrawer>
       : <ConfirmCard key={course.id} course={course} onConfirm={onConfirm} onBack={close} />)}
   </section>;
+}
+
+const teeAudience = (audience: string) => audience === "F" ? "Women’s" : audience === "M" ? "Men’s" : "";
+const teeYardage = (yardages: number[]) => `${yardages.reduce((total, yards) => total + yards, 0).toLocaleString()} yd`;
+const teeNameKey = (name: string) => name.trim().toLocaleLowerCase();
+
+function teeChoices(tees: CatalogTee[]) {
+  const names = tees.map(({ name }) => teeNameKey(name));
+  const choices = tees.map(({ id, name, ratings, yardages }, index) => {
+    const repeated = names.indexOf(names[index]) !== names.lastIndexOf(names[index]);
+    const audiences = [...new Set(ratings.map(({ audience }) => teeAudience(audience)).filter(Boolean))].sort();
+    const label = repeated && audiences.length ? `${name} · ${audiences.join("/")}` : name;
+    return { id, label, repeated, yardage: teeYardage(yardages), cryptic: /^(?:[ivxlcdm]{1,5}|\d+)$/i.test(name.trim()) };
+  });
+  const labels = choices.map(({ label }) => teeNameKey(label));
+  const withYardage = choices.map((choice, index) => ({
+    ...choice,
+    label: choice.cryptic || labels.indexOf(labels[index]) !== labels.lastIndexOf(labels[index])
+      ? `${choice.label} · ${choice.yardage}` : choice.label,
+  }));
+  const expandedLabels = withYardage.map(({ label }) => teeNameKey(label));
+  return withYardage.map(({ id, label, repeated }, index) => ({
+    id, repeated, label: expandedLabels.indexOf(expandedLabels[index]) === expandedLabels.lastIndexOf(expandedLabels[index]) &&
+      !["enter tee", "unknown tee"].includes(expandedLabels[index]) ? label : `${label} · ${id}`,
+  }));
 }
 
 function ConfirmCard({ course, onConfirm, onBack }: { course: CatalogCourse; onConfirm: (selection: ConfirmedCourse) => void; onBack?: () => void }) {
@@ -213,12 +243,14 @@ function ConfirmCard({ course, onConfirm, onBack }: { course: CatalogCourse; onC
   const ready = !loading && layout && (selectedTee || teeChoice === "unknown" || (teeChoice === "named" && tee.trim()));
   const count = course.holeCount ?? (pack?.holes.length === 9 ? 9 : pack?.holes.length === 18 ? 18 : undefined);
   const layouts = catalogLayouts(count);
-  const choices = [...(card?.tees.map(({ id, name }) => [`verified:${id}`, name]) ?? []), ["named", "Enter tee"], ["unknown", "Unknown tee"]];
+  const verifiedChoices = teeChoices(card?.tees ?? []);
+  const choices = [...verifiedChoices.map(({ id, label }) => [`verified:${id}`, label]), ["named", "Enter tee"], ["unknown", "Unknown tee"]];
+  const repeatedTeeLabel = verifiedChoices.find(({ id, repeated }) => repeated && id === selectedTee?.id)?.label;
   const firstHole = layout === "back" ? 9 : 0;
   const displayedYards = selectedTee?.yardages.slice(firstHole, layout === "front" ? 9 : undefined) ?? [];
   return <div className="form-stack course-confirm">
     {onBack && <button type="button" className="course-confirm-back" onClick={onBack}><ChevronLeft size={17} aria-hidden="true" /> Back to Search</button>}
-    <div className="course-confirm-title"><div><h3>{course.name}</h3><small>{course.location}</small></div><FavoriteCourse course={course} /></div>
+    <div className="course-confirm-title"><div><h3>{course.name}</h3><small>{[course.location, course.distinction].filter(Boolean).join(" · ")}</small></div><FavoriteCourse course={course} /></div>
     <fieldset className="course-segments" disabled={loading}><legend>Layout</legend><div>
       {layouts.map(([value, label]) => <label key={value}><input type="radio" name="catalog-layout" checked={layout === value} onChange={() => setLayout(value)} /><span>{label}</span></label>)}
     </div></fieldset>
@@ -227,9 +259,11 @@ function ConfirmCard({ course, onConfirm, onBack }: { course: CatalogCourse; onC
     </div></fieldset>
     {teeChoice === "named" && <label className="field"><span>Tee name</span><input value={tee} maxLength={40} onChange={(event) => setTee(event.target.value)} /></label>}
     {selectedTee && layout && <dl className="course-tee-facts">
-      <div><dt>Yardage</dt><dd>{displayedYards.reduce((total, yards) => total + yards, 0).toLocaleString()} yd</dd></div>
+      <div><dt>Yardage</dt><dd>{teeYardage(displayedYards)}</dd></div>
       {(layout === "full" || count === 9) && selectedTee.ratings.map(({ audience, rating, slope }, index) =>
-        <div key={`${audience}-${index}`}><dt>{audience === "F" ? "Women’s Rating / Slope" : audience === "M" ? "Men’s Rating / Slope" : "Rating / Slope"}</dt>
+        // The source does not specify whether these nine-hole ratings cover 18 holes.
+        count === 9 && rating !== null && rating > 40 ? null :
+        <div key={`${audience}-${index}`}><dt>{[teeAudience(audience), "Rating / Slope"].filter(Boolean).join(" ")}</dt>
           <dd>{rating?.toFixed(1) ?? "—"} / {slope ?? "—"}</dd></div>)}
     </dl>}
     {selectedTee && layout && <details className="course-hole-yardages"><summary>Hole Yardages</summary>
@@ -239,11 +273,13 @@ function ConfirmCard({ course, onConfirm, onBack }: { course: CatalogCourse; onC
         </tr>)}</tbody>
       </table>
     </details>}
-    <small>{loading ? "Loading scorecard…" : card ? <a href={card.source}>Published Scorecard</a> : pack ? "Mapped Pars" : "No Verified Scorecard"}</small>
+    <small>{loading ? "Loading scorecard…" : card ? <a href={card.source}>Published Scorecard</a>
+      : course.verified ? `Scorecard unavailable${navigator.onLine ? "" : " offline"}${pack ? " · Mapped Pars" : ""}`
+      : pack ? "Mapped Pars" : "No Verified Scorecard"}</small>
     <button type="button" className="button button--primary" disabled={!ready} onClick={() => {
       if (!ready || !layout) return;
       const holes = layout === "front" ? 9 : 18;
-      onConfirm({ course, layout, tee: selectedTee?.name ?? (teeChoice === "named" ? tee.trim() : ""),
+      onConfirm({ course, layout, tee: repeatedTeeLabel ?? selectedTee?.name ?? (teeChoice === "named" ? tee.trim() : ""),
         pars: selectedTee ? selectedTee.pars.slice(0, holes) : scorecardPars(pack, holes), yardages: selectedTee?.yardages.slice(0, holes) });
     }}>Use scorecard</button>
   </div>;

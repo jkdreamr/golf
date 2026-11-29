@@ -10,6 +10,6 @@
 {"id":"way-504327779","name":"Pinnaple Golf Course","location":"PR","region":"PR","sourceId":"a7c9738b-1919-4b4b-bfc9-9165fe6d022f"},
 {"id":"node-6032061178","name":"Punta Borinquen Golf Club","location":"Aguadilla, PR","region":"PR","sourceId":"8ec74c0a-cbfa-47b5-87de-6ae34123196f"},
 {"id":"way-191708541","name":"Ramey Golf Course","location":"PR","region":"PR","sourceId":"89773f18-262c-453e-80f6-2a6431ef4d96"},
-{"id":"way-308753982","name":"Río Bayamón Golf Course","location":"PR","region":"PR","sourceId":"0bb37e89-01e5-4e44-bf63-42ecd7c7b6ea"},
-{"id":"way-308753983","name":"Río Bayamón Golf Course","location":"PR","region":"PR","sourceId":"8e8aed75-db47-4ef8-b654-2eb736726d43"},
+{"id":"way-308753982","name":"Río Bayamón Golf Course","location":"PR","region":"PR","sourceId":"0bb37e89-01e5-4e44-bf63-42ecd7c7b6ea","distinction":"OSM way-308753982"},
+{"id":"way-308753983","name":"Río Bayamón Golf Course","location":"PR","region":"PR","sourceId":"8e8aed75-db47-4ef8-b654-2eb736726d43","distinction":"OSM way-308753983"},
 {"id":"way-319510861","name":"San Juan Golf Course","location":"PR","region":"PR","sourceId":"e07d5f8a-8e38-4b3f-bb9d-7503c55ff952"}]}

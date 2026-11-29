@@ -2,7 +2,7 @@
 :root {
   --course-font: -apple-system, BlinkMacSystemFont, system-ui, Inter, sans-serif;
   --course-blue: #007aff; --course-green: #34c759; --course-red: #ff3b30;
-  --course-target: #1c1c1e; --course-on-target: #f5f5f7; --course-target-edge: #006acb;
+  --course-target: #1c1c1e; --course-on-target: #f5f5f7;
   --course-print-paper: #fdfdfd; --course-print-ink: #181818; --course-print-secondary: #454545;
   --hole-paper: #243b28; --hole-ink: #fbf9ee; --hole-rough: #344e2e;
   --hole-wood: #172e1d; --hole-canopy: #45653a; --hole-halo: #15271b;
@@ -29,8 +29,7 @@
 .course-search-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7.75rem, .68fr); gap: .65rem; }
 .course-search-fields > :only-child { grid-column: 1 / -1; }
 .course-search h3 { margin: 0; font: 650 15px/1.35 system-ui; }
-.course-search ul { list-style: none; margin: 0; padding: 0; max-block-size: 17rem; overflow: auto; }
-.course-search--atlas ul { max-block-size: none; }
+.course-search ul { list-style: none; margin: 0; padding: 0; }
 .course-search li + li { border-top: 1px solid var(--line); }
 .course-search .pin-row { width: 100%; min-height: 48px; border-radius: 0; text-align: start; overflow-wrap: anywhere; }
 .course-search a.pin-row { text-decoration: none; }
@@ -42,7 +41,7 @@
 .round-setup-dialog:has(.course-confirm-back) { width: min(480px, calc(100% - 16px)); padding-inline: clamp(16px, 4vw, 24px); border-radius: 28px; }
 .round-setup-dialog:has(.course-confirm-back) .dialog__header { display: grid; grid-template-columns: 44px 1fr 44px; }
 .round-setup-dialog:has(.course-confirm-back) .dialog__header h2 { grid-column: 2; margin: 0; text-align: center; font-size: 1.06rem; letter-spacing: -.015em; }
-.round-setup-dialog:has(.course-confirm-back) .dialog__header .icon-button { grid-column: 3; width: 44px; height: 44px; border-radius: 50%; background: var(--tint); box-shadow: inset 0 1px 0 var(--glass-sheen); }
+.round-setup-dialog:has(.course-confirm-back) .dialog__header .icon-button { grid-column: 3; width: 44px; height: 44px; }
 .course-confirm-title { display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
 .course-confirm-title h3 { margin: 0; font-size: clamp(1.32rem, 5vw, 1.65rem); letter-spacing: -.035em; line-height: 1.2; text-wrap: balance; }
 .course-favorite, .course-confirm-back { display: inline-flex; align-items: center; justify-content: center; justify-self: start; border: 0; background: none; padding: 0; color: var(--ink-secondary); min-height: 44px; cursor: pointer; }
@@ -56,7 +55,8 @@
 .course-segments label { position: relative; flex: 1 1 0; display: grid; min-width: 0; }
 .course-segments input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .course-segments span { display: grid; min-height: 44px; place-items: center; text-align: center; padding: .25rem; border-radius: 7px; font-size: .85rem; font-weight: 600; }
-.course-tees > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); }
+.course-tees > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+.course-tees label:last-child span { white-space: nowrap; }
 .course-tee-facts { display: grid; gap: .3rem; margin: 0; font-size: .85rem; }
 .course-tee-facts > div { display: flex; justify-content: space-between; gap: .5rem; }
 .course-tee-facts dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -86,14 +86,14 @@
 .yardage-brief { margin-block: .85rem 0; }
 .yardage-brief > :not(summary) { margin-block: .75rem; }
 .yardage-brief > label { display: block; }
-.hole-strip { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hole-strip { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hole-strip-list { position: relative; display: flex; gap: 2px; padding: 2px; overflow-x: auto; scrollbar-width: none; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 24px; }
 .hole-strip button { flex: 0 0 auto; min-width: 44px; height: 44px; color: var(--ink); background: var(--surface-raised); border: 1px solid var(--line); border-radius: 22px; font-weight: 650; font-variant-numeric: tabular-nums; cursor: pointer; }
 .hole-strip-list button:not([aria-current]) { border-color: transparent; }
 .hole-strip button[aria-current] { color: var(--ink); background: var(--accent-soft); border-color: var(--line-strong); box-shadow: 0 1px 3px var(--glass-refraction); }
 .hole-strip button:disabled { opacity: .55; color: var(--ink-tertiary); cursor: not-allowed; }
 .hole-strip button:focus-visible { outline-offset: -3px; }
-.yardage-spread { display: grid; gap: .45rem clamp(14px, 2vw, 28px); min-width: 0; align-items: start; }
+.yardage-spread { display: grid; gap: 8px clamp(16px, 2vw, 32px); min-width: 0; align-items: start; }
 @media (min-width: 1000px) { .yardage-spread { grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); } }
 .hole-sheet { position: relative; margin: 0; min-width: 0; }
 .hole-credit { margin: 0; color: var(--ink-secondary); font-size: 13px; }
@@ -163,6 +163,8 @@
 .course-drawer .course-drawer-handle { width: 36px; height: 5px; flex: none; margin: 8px auto 4px; background: var(--line-strong); }
 .course-drawer .dialog__header { margin-bottom: 4px; }
 .course-drawer .dialog__header h2 { margin: 0; font-size: 22px; text-wrap: balance; }
+.course-drawer-actions { display: flex; gap: 4px; }
+.course-drawer-actions .icon-button { inline-size: 44px; block-size: 44px; }
 .course-drawer-content { overflow: auto; overscroll-behavior: contain; flex: 1; padding-bottom: calc(48dvh - var(--drawer-inset)); }
 .course-drawer[data-tall] .course-drawer-content { padding-bottom: calc(29dvh - var(--drawer-inset)); }
 .course-drawer[data-expanded] .course-drawer-content { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
@@ -185,9 +187,9 @@
   .hole-headbar { display: grid; grid-template-columns: var(--rail-width) 1fr; z-index: 2; height: var(--bar-height); inset: 0 0 auto; background: var(--surface); }
   .hole-heading-meta { display: flex; align-items: center; align-self: end; gap: 4px; height: 44px; padding-inline-start: 38px; font-size: 13px; font-weight: 600; }
   .hole-heading-meta strong { display: grid; place-items: center; width: 24px; aspect-ratio: 1; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 15px; }
-  .hole-target { display: flex; align-items: center; gap: 4px; justify-content: flex-end; align-self: end; height: 44px; position: relative; padding-right: max(52px, calc(env(safe-area-inset-right) + 45px)); background: var(--course-target); color: var(--course-on-target); font-size: 30px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
+  .hole-target { display: flex; align-items: center; gap: 4px; justify-content: flex-end; align-self: end; height: 44px; position: relative; padding-right: max(52px, calc(env(safe-area-inset-right) + 44px)); background: var(--course-target); color: var(--course-on-target); font-size: 30px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
   .hole-target small { font-size: 13px; }
-  .hole-target-mark { display: grid; place-items: center; width: 52px; aspect-ratio: 1; position: absolute; inset: 3px auto auto -8px; border: 1px solid var(--course-target-edge); border-radius: 50%; background: var(--course-blue); color: var(--course-on-target); }
+  .hole-target-mark { display: grid; place-items: center; width: 52px; aspect-ratio: 1; position: absolute; inset: 4px auto auto -8px; border: 1px solid var(--course-on-target); border-radius: 50%; background: var(--course-target); color: var(--course-on-target); }
   .yardage-book--mapped .hole-strip { z-index: 3; inset: calc(var(--map-height) - 46px) 0 auto; gap: 0; border-top: 1px solid var(--line); background: var(--surface); }
   .hole-strip-list { border: 0; border-radius: 0; padding: 0; background: transparent; }
   .hole-strip button, .hole-strip button[aria-current] { min-width: 44px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
