@@ -1,10 +1,9 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Round } from "../../domain/types";
 import { hidesUnfinishedTournamentStats } from "../../domain/round-privacy";
 import { summarizePerformance } from "../../stats/engine";
 import { formatDate } from "../common";
-import { Button } from "../ui/primitives";
 import { signatureFacts } from "./data";
 import { ShareImage } from "./share-image";
 import { svgPoint, useScrub } from "./scrub";
@@ -48,6 +47,26 @@ export function signatureSectors(round: Round) {
 
 const signed = (value: number) => value === 0 ? "Even par" : value > 0 ? `+${value} to par` : `−${-value} to par`;
 
+function ReceiptTitle({ title }: { title: string }) {
+  const ref = useRef<SVGTextElement>(null);
+  const [fitted, setFitted] = useState(title);
+  useLayoutEffect(() => {
+    const text = ref.current;
+    if (!text || text.getComputedTextLength() <= 472) return;
+    const letters = Array.from(title);
+    let min = 0, max = letters.length;
+    while (max - min > 1) {
+      const mid = (min + max) >> 1;
+      text.textContent = letters.slice(0, mid).join("") + "…";
+      if (text.getComputedTextLength() <= 472) min = mid;
+      else max = mid;
+    }
+    text.textContent = title;
+    setFitted(letters.slice(0, min).join("") + "…");
+  }, [title]);
+  return <text ref={ref} x="32" y="112" fontSize="28" fontWeight="640">{fitted}</text>;
+}
+
 function RoundReceipt({ round, sectors }: { round: Round; sectors: ReturnType<typeof signatureSectors> }) {
   const { scoring } = summarizePerformance([round]);
   return <ShareImage title="Round Receipt" filename="pin-round-receipt.png" fields={[
@@ -57,68 +76,23 @@ function RoundReceipt({ round, sectors }: { round: Round; sectors: ReturnType<ty
     { id: "signature", label: "Signature (Hole Scores, Putts and Misses)" }
   ]}>
     {(included) => <g fill="#19372d">
-      <text x="32" y="112" fontSize="28" fontWeight="640">
-        {included.has("course") ? Array.from(round.courseName).slice(0, 29).join("") +
-          (Array.from(round.courseName).length > 29 ? "…" : "") : "Golf Round"}
-      </text>
+      {included.has("course") ? <ReceiptTitle key={round.courseName} title={round.courseName} /> :
+        <text x="32" y="112" fontSize="28" fontWeight="640">Golf Round</text>}
       {included.has("date") && <text x="32" y="140" fontSize="17">{formatDate(round.startedAt)}</text>}
-      <g transform="translate(99 113) scale(.95)" fill="none">
+      {included.has("signature") && <g transform="translate(99 113) scale(.95)" fill="none">
         {sectors.map(({ number, relative, edge, spine, contours, baseline, tip }) => <g key={number}>
           <path d={baseline} stroke="#9ca99d" />
-          {included.has("signature") && <>
-            {(edge || spine) && <path d={edge ?? spine ?? undefined} strokeWidth="2.4"
-              stroke={relative === null || relative === 0 ? "#19372d" : relative < 0 ? "#1d5b87" : "#984a31"} />}
-            {contours.map((d) => <path d={d} key={d} stroke="#557565" />)}
-            {tip && <circle cx={tip[0]} cy={tip[1]} r="2" fill="#19372d" />}
-          </>}
+          {(edge || spine) && <path d={edge ?? spine ?? undefined} strokeWidth="2.4"
+            stroke={relative === null || relative === 0 ? "#19372d" : relative < 0 ? "#1d5b87" : "#984a31"} />}
+          {contours.map((d) => <path d={d} key={d} stroke="#557565" />)}
+          {tip && <circle cx={tip[0]} cy={tip[1]} r="2" fill="#19372d" />}
         </g>)}
-      </g>
+      </g>}
       <path d="M32 472H508" stroke="#6c776c" />
       <text x="32" y="510" fontSize="18">{scoring.recorded}/{round.holeCount} Holes Scored</text>
       {included.has("score") && <text x="508" y="510" fontSize="18" textAnchor="end">{scoring.total} Strokes</text>}
     </g>}
   </ShareImage>;
-}
-
-async function savePng(round: Round, sectors: ReturnType<typeof signatureSectors>) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1080;
-  const pen = canvas.getContext("2d");
-  if (!pen) throw new Error("Canvas unavailable");
-  const theme = getComputedStyle(document.documentElement);
-  const ink = theme.getPropertyValue("--ink").trim();
-  const paper = theme.getPropertyValue("--surface").trim();
-  const secondary = theme.getPropertyValue("--ink-secondary").trim();
-  const over = theme.getPropertyValue("--score-over").trim();
-  const under = theme.getPropertyValue("--score-under").trim();
-  pen.fillStyle = paper; pen.fillRect(0, 0, 1080, 1080);
-  pen.fillStyle = ink; pen.font = "600 36px system-ui";
-  pen.fillText("Pin · Round signature", 72, 99);
-  pen.save(); pen.translate(159, 142); pen.scale(762 / 360, 762 / 360);
-  for (const { relative, edge, spine, contours, baseline, tip } of sectors) {
-    pen.strokeStyle = secondary;
-    const outline = edge ?? spine;
-    pen.lineWidth = .8; pen.globalAlpha = .35; pen.stroke(new Path2D(baseline));
-    pen.globalAlpha = 1; pen.lineWidth = 2.1;
-    if (relative !== null && relative !== 0) pen.strokeStyle = relative > 0 ? over : under;
-    if (outline) pen.stroke(new Path2D(outline));
-    pen.strokeStyle = secondary;
-    pen.lineWidth = 1.2;
-    for (const contour of contours) pen.stroke(new Path2D(contour));
-    if (tip) { pen.beginPath(); pen.arc(tip[0], tip[1], 1.8, 0, tau); pen.stroke(); }
-  }
-  pen.restore();
-  const { scoring } = summarizePerformance([round]);
-  pen.font = "650 48px system-ui"; pen.fillText(round.courseName, 72, 946, 936);
-  pen.font = "500 28px system-ui";
-  pen.fillText(`${formatDate(round.startedAt)}${scoring.recorded ? ` · ${scoring.total} strokes on ${scoring.recorded} holes` : ""}`, 72, 998, 936);
-  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Canvas unavailable")), "image/png"));
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `pin-${round.courseName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "round"}-signature.png`;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 export interface RoundSignatureProps {
@@ -133,7 +107,6 @@ export interface RoundSignatureProps {
 export function RoundSignature({ round, selected, onSelect, animate = false, size = 400, decorative = false }: RoundSignatureProps) {
   const sectors = useMemo(() => signatureSectors(round), [round]);
   const [localIndex, setLocalIndex] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
   const lastKnown = sectors.reduce((last, sector, i) => sector.known ? i : last, 0);
   const index = selected !== undefined && selected >= 0 ? selected : localIndex ?? lastKnown;
   const activeIndex = Math.max(0, Math.min(index, sectors.length - 1));
@@ -183,9 +156,7 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
     <div className="viz-signature__control">{svg}<input {...scrub.range("Select signature hole", describe, 1)} /></div>
     <figcaption>
       <span><strong>{describe}</strong>{current.miss ? ` · Miss ${current.miss}` : ""}</span>
-      <Button tone="quiet" onClick={() => { setFailed(false); void savePng(round, sectors).catch(() => setFailed(true)); }}>Save PNG</Button>
     </figcaption>
-    {failed && <p role="status">Couldn’t save PNG.</p>}
     <p className="viz-legend">{scored}/{sectors.length} holes</p>
     {round.status === "complete" && <RoundReceipt key={round.id} round={round} sectors={sectors} />}
     <VizData label="Signature data">

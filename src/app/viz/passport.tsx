@@ -1,10 +1,11 @@
 import type { Round } from "../../domain/types";
+import { golfYearForDate } from "./golf-year-data";
 import { ShareImage } from "./share-image";
 
-export function passportCourses(rounds: readonly Round[]) {
+export function passportCourses(rounds: readonly Round[], year?: number) {
   const courses = new Map<string, { name: string; visits: number }>();
   for (const round of rounds) {
-    if (round.status !== "complete") continue;
+    if (round.status !== "complete" || (year !== undefined && golfYearForDate(round.startedAt) !== year)) continue;
     const name = round.courseName.trim();
     if (!name) continue;
     const key = round.catalogCourseId ? `catalog:${round.catalogCourseId}` : round.courseId
@@ -21,8 +22,8 @@ function shortName(name: string, limit: number) {
   return letters.length > limit ? letters.slice(0, limit - 1).join("") + "…" : name;
 }
 
-export function CoursePassport({ rounds }: { rounds: readonly Round[] }) {
-  const courses = passportCourses(rounds);
+export function CoursePassport({ rounds, year }: { rounds: readonly Round[]; year: number }) {
+  const courses = passportCourses(rounds, year);
   const visits = courses.reduce((total, course) => total + course.visits, 0);
   if (!courses.length) return null;
   const visible = courses.slice(0, 6);
@@ -42,7 +43,8 @@ export function CoursePassport({ rounds }: { rounds: readonly Round[] }) {
           <text x="476" y="0" textAnchor="end" fontSize="18">{visits}</text>
         </g>;
       })}
-      <text x="32" y="502" fontSize="15">{courses.length > visible.length ? "Six Most Played Courses" : "Completed Rounds by Course"}</text>
+      <text x="32" y="502" fontSize="19">{courses.length > visible.length ? "Six Most Played Courses" : "Completed Rounds by Course"}</text>
+      <text x="508" y="502" textAnchor="end" fontSize="19">{year}</text>
     </g>}
   </ShareImage>;
 }

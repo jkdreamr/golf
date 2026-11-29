@@ -24,4 +24,15 @@ describe("Course Passport", () => {
       { ...base, courseName: " " }
     ])).toEqual([{ name: "Pines", visits: 2 }]);
   });
+
+  it("counts visits only within the selected Golf Year", () => {
+    const base = { ...DEMO_ROUNDS[0], catalogCourseId: undefined, courseId: null, status: "complete" as const };
+    const rounds = [
+      { ...base, startedAt: "2025-12-31", courseName: "Pines" },
+      { ...base, startedAt: "2026-01-01", courseName: "Creek" },
+      { ...base, startedAt: "2026-01-02", courseName: "Pines" }
+    ];
+    expect(passportCourses(rounds, 2025)).toEqual([{ name: "Pines", visits: 1 }]);
+    expect(passportCourses(rounds, 2024)).toEqual([]);
+  });
 });

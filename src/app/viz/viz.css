@@ -94,7 +94,7 @@
 .viz-signature__contour { stroke-opacity: .75; stroke-width: .95; }
 .viz-signature__unpaired { stroke: var(--ink-secondary); stroke-width: 1.3; stroke-dasharray: 2 2; }
 .viz-signature__tip { fill: var(--surface); stroke: var(--ink-secondary); stroke-width: 1.1; }
-.viz-signature__art text { fill: var(--ink-secondary); font-size: 11px; }
+.viz-signature__art text { fill: var(--ink-secondary); font-size: 12px; }
 .viz-signature__art [data-selected] text, .viz-signature__center text { fill: var(--ink); font-weight: 650; }
 .viz-signature__center text:last-child { font-size: 23px; }
 .viz-signature__art[data-thumb] .viz-signature__edge { stroke-width: 8px; }
@@ -108,7 +108,6 @@
   min-height: 44px;
   font-size: var(--text-label);
 }
-.viz-signature figcaption .button { flex-shrink: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .viz-signature__art [data-reveal] :is(path, circle) { animation: viz-sector-reveal var(--duration-sheet) var(--ease-out) both; }
   .viz-signature__art [data-reveal] text { animation: viz-scorecard-fold var(--duration-sheet) var(--ease-out) both; }
@@ -163,7 +162,7 @@
 .viz-memory__recent a { display: flex; align-items: center; min-height: 44px; }
 .viz-memory-map > summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-weight: 600; }
 .viz-memory-map figure { margin: 0; }
-.viz-memory-map figure > a { font-size: var(--text-label); }
+.viz-memory-map figure > a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-label); }
 .viz-memory-map__art { position: relative; }
 .viz-memory-map .hole-diagram { height: clamp(370px, 55svh, 540px); }
 .viz-memory-map .hole-zoom { top: 12px; }
