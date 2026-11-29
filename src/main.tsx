@@ -159,7 +159,7 @@ function App() {
       {page === "settings" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
       {page === "courses" && <><Courses onRecord={onStartRound} /><RehearsalEntry /></>}
       {page === "yardage" && (route.view === "rehearsal" ? <RehearsalPage key={route.catalogCourseId} courseId={route.catalogCourseId} rounds={loadedRounds} /> :
-        <><YardageBook key={route.catalogCourseId} courseId={route.catalogCourseId} />{route.catalogCourseId && <RehearsalEntry courseId={route.catalogCourseId} />}</>)}
+        <>{route.catalogCourseId && <RehearsalEntry courseId={route.catalogCourseId} />}<YardageBook key={route.catalogCourseId} courseId={route.catalogCourseId} /></>)}
       {page === "viz" && <VizGallery onInspect={setInspected} />}
       {page === "demo" && (route.view === "trends" ?
         <PerformanceExplorer rounds={demoRounds} practiceSessions={demoPractice} isDemo filters={demoFilters} onFiltersChange={setDemoFilters} onStartRound={onStartRound} onInspectRound={setInspected} /> :
