@@ -5,6 +5,7 @@ import { Icon, SignedScore, formatDate } from "../common";
 import { Button, Segmented } from "../ui/primitives";
 import { scoreRelation } from "../ui/scorecard";
 import { RoundSignature } from "../viz";
+import { RecorderCourse, useRecorderPack } from "./recorder-course";
 
 const metrics = [
   { id: "score", label: "Score" }, { id: "putts", label: "Putts" }, { id: "gir", label: "GIR" },
@@ -57,6 +58,8 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
   const front = round.holes.slice(0, 9);
   const back = round.holes.slice(9);
   const hole = round.holes[selected];
+  const sceneHole = hole.played ? hole : round.holes.findLast((item) => item.played) ?? hole;
+  const terrainMap = useRecorderPack(complete ? round.catalogCourseId : undefined)?.holes.find((item) => item.number === sceneHole.number);
   const sections = [
     { id: "front", label: "Front nine", short: "Out", holes: front, offset: 0 },
     { id: "back", label: "Back nine", short: "In", holes: back, offset: 9 }
@@ -83,16 +86,26 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
     if (nine) onSelect(nine.offset + Math.max(0, nine.holes.findIndex((item) => item.played)));
   }
 
+  const holeDetails = <aside className="play-review__inspector" aria-label="Selected hole">
+    <div><h2>Hole {hole.number}</h2><p>{[hole.par === null ? "Par unknown" : `Par ${hole.par}`, hole.yardage === null ? null : `${hole.yardage} yd`].filter(Boolean).join(" · ")}</p></div>
+    {facts.length > 0 ? <dl>{facts.map(({ label, value }, index) => <div key={index}><dt>{label}</dt><dd>{typeof value === "boolean" ? value ? "Yes" : "No" : value}</dd></div>)}</dl>
+      : <p>{hole.played ? "No measurements entered" : "Not entered"}</p>}
+  </aside>;
+
   return <article className={`play-review ${complete ? "play-review--completion" : ""}`}>
-    <header className="play-review__header">
-      <div>{!complete && <Button tone="quiet" className="play-review__back" onClick={onBack}><Icon name="chevron" size={17} />Back</Button>}
-        <h1>{complete ? "Round complete" : round.courseName}</h1>
-        {complete && <p className="play-review__course">{round.courseName}</p>}
+    {complete ? <header className="play-summary__heading" tabIndex={-1}>
+      <p>Round complete</p>
+      <h1>{summary.scoring.recorded ? `${summary.scoring.total} Strokes` : "Strokes unknown"}</h1>
+      <p>{round.courseName}{relative !== null && <> · <SignedScore score={relative} /> to par{paired < summary.scoring.recorded ? ` across ${paired} ${paired === 1 ? "hole" : "holes"}` : ""}</>}</p>
+      <p className="play-summary__scope">{summary.holesPlayed} {summary.holesPlayed === 1 ? "hole" : "holes"} played</p>
+      {exceptional.length > 0 && <p className="play-review__highlights">{exceptional.map((entry) => <span key={entry}>{entry}</span>)}</p>}
+    </header> : <header className="play-review__header">
+      <div><Button tone="quiet" className="play-review__back" onClick={onBack}><Icon name="chevron" size={17} />Back</Button>
+        <h1>{round.courseName}</h1>
         <p>{round.teeName && `${round.teeName} · `}<time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time></p>
       </div>
-      {complete && <Button onClick={onBack}>Done</Button>}
-    </header>
-    <div className="play-review__overview">
+    </header>}
+    {complete ? <div className="play-summary__terrain"><RecorderCourse hole={{ number: sceneHole.number, par: sceneHole.par, yardage: sceneHole.yardage }} map={terrainMap} /></div> : <div className="play-review__overview">
       <section className="play-review__score" aria-label="Round summary">
         <div className="play-review__result"><strong>{summary.scoring.recorded ? summary.scoring.total : missing}</strong>
           <div><b>{summary.scoring.recorded ? "Strokes" : "Strokes unknown"}</b>
@@ -101,14 +114,13 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
         {relative !== null && <div className="play-review__relative"><strong><SignedScore score={relative} /></strong><span>To par{paired < summary.scoring.recorded ? ` across ${paired} ${paired === 1 ? "hole" : "holes"}` : ""}</span></div>}
         {exceptional.length > 0 && <p className="play-review__highlights">{exceptional.map((entry) => <span key={entry}>{entry}</span>)}</p>}
       </section>
-      {complete && <RoundSignature round={round} selected={selected} onSelect={onSelect} animate />}
-    </div>
+    </div>}
     <div className="play-review__body">
       <section className="play-card" aria-label="Living scorecard">
         <h2 className="play-card__heading">Scorecard</h2>
-        <div className="play-card__nines">
+        {!complete && <div className="play-card__nines">
           {sections.length > 1 && <Segmented label="Choose nine" options={sections.map(({ id, label }) => ({ id, label }))} value={currentNine} onChange={selectNine} />}
-        </div>
+        </div>}
         {sections.map((nine) => <div className="play-card__nine" key={nine.id} data-visible={nine.id === currentNine}>
           <h3>{nine.label}</h3>
           <div className="play-card__grid" role="group" aria-label={nine.label}>
@@ -134,16 +146,20 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
             })}
           </div>
         </div>)}
-        <dl className="play-card__totals">
+        {!complete && <dl className="play-card__totals">
           {sections.length > 1 && sections.map((nine) => <div key={nine.id}><dt>{nine.short}</dt><dd>{totals(nine.holes, metricId)}</dd></div>)}
           <div><dt>{label === "Score" ? "Strokes" : label}</dt><dd>{totals(round.holes, metricId)}</dd></div>
-        </dl>
+        </dl>}
       </section>
-      <aside className="play-review__inspector" aria-label="Selected hole">
-        <div><h2>Hole {hole.number}</h2><p>{[hole.par === null ? "Par unknown" : `Par ${hole.par}`, hole.yardage === null ? null : `${hole.yardage} yd`].filter(Boolean).join(" · ")}</p></div>
-        {facts.length > 0 ? <dl>{facts.map(({ label, value }, index) => <div key={index}><dt>{label}</dt><dd>{typeof value === "boolean" ? value ? "Yes" : "No" : value}</dd></div>)}</dl>
-          : <p>{hole.played ? "No measurements entered" : "Not entered"}</p>}
-      </aside>
+      {complete ? <dl className="play-summary__metrics">
+        <div><dt>Putts</dt><dd>{summary.putts.recorded ? summary.putts.total : missing}
+          {summary.putts.recorded > 0 && summary.putts.recorded < summary.holesPlayed &&
+            <small>{summary.putts.recorded} {summary.putts.recorded === 1 ? "hole" : "holes"}</small>}</dd></div>
+        <div><dt>Fairways</dt><dd>{summary.fairways.recorded ? summary.fairways.hits : missing}
+          {summary.fairways.recorded > 0 && <small>/ {summary.fairways.recorded}</small>}</dd></div>
+        <div><dt>Greens</dt><dd>{summary.greens.recorded ? summary.greens.hits : missing}
+          {summary.greens.recorded > 0 && <small>/ {summary.greens.recorded}</small>}</dd></div>
+      </dl> : holeDetails}
     </div>
     <details className="pin-group play-review__more">
       <summary className="pin-row"><span>More</span><Icon name="chevron" size={16} /></summary>
@@ -151,15 +167,17 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
         {allMetrics.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
       </select></label>
       {hole.note && <p className="pin-row">{hole.note}</p>}
+      {complete && <>{holeDetails}<p className="pin-row">{round.teeName && `${round.teeName} · `}<time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time></p></>}
       {!complete && <>
         <button type="button" className="pin-row" onClick={onEdit}>Edit holes</button>
         <button type="button" className="pin-row" onClick={onNotes}>Round notes</button>
         <button type="button" className="pin-row" onClick={onClassify}>{round.classification[0].toUpperCase() + round.classification.slice(1)}</button>
-        <details>
-          <summary className="pin-row">Round signature</summary>
-          <RoundSignature round={round} selected={selected} onSelect={onSelect} />
-        </details>
       </>}
+      <details>
+        <summary className="pin-row">Round signature</summary>
+        <RoundSignature round={round} selected={selected} onSelect={onSelect} />
+      </details>
     </details>
+    {complete && <footer className="play-summary__footer"><Button onClick={onBack}>Done</Button></footer>}
   </article>;
 }

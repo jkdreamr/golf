@@ -62,6 +62,9 @@
 .play-recorder__hole { grid-area: hole; display: flex; align-items: center; justify-content: space-between; padding-top: 16px; gap: 8px; }
 .play-recorder__hole h2 { font-size: clamp(3.0625rem, 13.5vw, 4.25rem); line-height: .94; font-weight: 690; letter-spacing: -.083em; text-wrap: balance; color: var(--recorder-ink); }
 .play-recorder__hole p { margin-top: 8px; }
+.play-recorder__heading { display: flex; flex-direction: column; }
+.play-recorder__hole .play-recorder__complete-label { order: -1; margin: 0 0 8px; font-weight: 650; }
+.play-recorder[data-hole-complete] .play-recorder__hole h2 { font-size: clamp(2.25rem, 11vw, 4.25rem); }
 .play-recorder__previous svg, .play-sheet__mobile-nav button:first-child svg { transform: scaleX(-1); }
 .play-recorder__fields {
   grid-area: fields;
@@ -126,7 +129,7 @@
   display: grid;
   padding-top: 8px;
 }
-.play-recorder__footer .button { min-height: 52px; border: 0; border-radius: var(--radius-xl); background: var(--recorder-primary); color: var(--recorder-primary-ink); font-weight: 680; }
+.play-recorder__footer .button { --action-hover: var(--recorder-primary); min-height: 52px; border: 0; border-radius: var(--radius-xl); background: var(--recorder-primary); color: var(--recorder-primary-ink); font-weight: 680; }
 .play-recorder .button.button--quiet, .play-recorder .icon-button { color: var(--recorder-ink); background: var(--recorder-control); }
 .play-recorder :is(button, .button):disabled {
   background: transparent;
@@ -187,23 +190,17 @@
 .recorder-course__credit { position: absolute; bottom: 2px; right: 0; font-size: .6875rem; color: var(--recorder-muted); }
 .recorder-course__selection { position: absolute; left: 0; top: 26%; color: var(--recorder-muted); font-size: .8125rem; font-weight: 650; border-bottom: 1px solid var(--recorder-line); pointer-events: none; }
 .recorder-course__medal {
-  position: absolute;
-  left: 46%;
-  top: 34%;
-  translate: -50% -50%;
-  display: grid;
-  place-items: center;
-  width: 80px;
-  aspect-ratio: 1;
-  border: 5px double var(--terrain-edge);
-  border-radius: 50%;
-  background: var(--terrain-ball);
-  color: var(--terrain-edge);
-  font-size: 2.75rem;
+  fill: var(--terrain-ball);
+  font-size: 4.5rem;
   font-weight: 680;
+  transform-box: fill-box;
+  transform-origin: center;
   animation: recorder-medal 430ms cubic-bezier(.2,.75,.25,1);
   pointer-events: none;
 }
+.recorder-course__medal-edge { fill: var(--terrain-edge); }
+.recorder-course__medal-ring { fill: none; stroke: var(--terrain-edge); stroke-opacity: .45; }
+.recorder-course__medal text { fill: var(--terrain-edge); }
 .recorder-course[data-flight] { animation: recorder-flight 620ms cubic-bezier(.19,.75,.24,1); }
 @keyframes recorder-ball-drop { from { opacity: .3; transform: translateY(-31px) scale(.78); } 66% { transform: scale(1.2); } }
 @keyframes recorder-medal { from { opacity: 0; scale: .52; } 74% { scale: 1.12; } }
@@ -226,6 +223,7 @@
   .recorder-course > :is(canvas, svg) { width: min(100cqw, 760px, calc(100cqh * 640 / 700)); top: 49%; }
   .play-recorder__hole { align-self: end; max-width: 370px; padding: 0 0 28px; }
   .play-recorder__hole h2 { font-size: clamp(4.125rem, 7.2vw, 7rem); }
+  .play-recorder[data-hole-complete] .play-recorder__hole h2 { font-size: clamp(3rem, 6vw, 6rem); }
   .play-recorder__hole p { font-size: 1.0625rem; }
   .play-recorder__fields, .play-recorder__footer, .play-recorder__holes { width: 100%; max-width: 370px; }
   .play-recorder__footer { grid-area: 5 / 1; z-index: 1; }
@@ -305,12 +303,10 @@
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.play-review--completion { padding-top: max(var(--space-5), env(safe-area-inset-top)); }
 .play-review :is(h1, h2, h3, p, dl, dd, figure) { margin: 0; }
 .play-review__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .play-review__header h1 { overflow-wrap: anywhere; font: var(--type-title-1); font-weight: 700; letter-spacing: var(--tracking-title-1); }
 .play-review__header :is(p, time) { color: var(--ink-secondary); font-size: .8125rem; }
-.play-review__header .play-review__course { color: var(--ink); font-weight: 550; font-size: .9375rem; padding-bottom: var(--space-1); }
 .play-review__header .button { flex-shrink: 0; align-self: center; }
 .play-review__header .play-review__back { white-space: nowrap; display: inline-flex; gap: var(--space-1); padding-left: 0; margin-bottom: var(--space-2); }
 .play-review__back svg { transform: scaleX(-1); }
@@ -338,8 +334,6 @@
 .play-review__relative strong { color: var(--accent-strong); font-size: 1.2rem; font-weight: 650; }
 .play-review__highlights { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding-top: var(--space-2); color: var(--ink-secondary); font-size: .8125rem; }
 .play-review__highlights span + span::before { content: "·"; padding-right: var(--space-2); }
-.play-review__overview .viz-signature { justify-self: center; }
-.play-review__overview .viz-signature__control { width: min(100%, 234px); margin-inline: auto; }
 .play-card { min-width: 0; }
 .play-review__body { padding-block: var(--space-3); }
 .play-card__heading, .play-review__inspector h2 { font: var(--type-headline); letter-spacing: var(--tracking-body); }
@@ -383,9 +377,6 @@
 @media (min-width: 720px) {
   .play-review { padding-inline: var(--space-6); }
   .play-review__overview { padding: 0 var(--space-3) 0 0; gap: var(--space-5); }
-  .play-review--completion .play-review__overview { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); }
-  .play-review__overview .viz-signature { justify-self: end; }
-  .play-review__overview .viz-signature__control { width: 100%; }
   .play-review__result > div { padding-left: var(--space-2); }
   .play-review__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(186px, .4fr); gap: var(--space-5); }
   .play-review__inspector { border: 0; border-left: 1px solid var(--line); padding: var(--space-1) 0 0 var(--space-4); }
@@ -395,5 +386,72 @@
   .play-card__nine[data-visible="false"] { display: block; }
   .play-card__nines { display: none; }
   .play-card__cell { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); align-content: center; min-height: 55px; padding-inline: var(--space-1); }
-  .play-review--completion { padding-top: max(var(--space-8), env(safe-area-inset-top)); }
+}
+
+.pin-fullscreen.play-summary-dialog {
+  background: radial-gradient(ellipse at 56% 73%, var(--recorder-horizon), transparent 65%), var(--recorder-sky);
+}
+.play-review--completion {
+  display: grid;
+  grid-template: "heading" auto "terrain" minmax(170px, 1fr) "card" auto "metrics" auto "more" auto "footer" auto / minmax(0, 1fr);
+  gap: 8px;
+  min-height: 100%;
+  max-width: 1440px;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  color: var(--recorder-ink);
+}
+.play-summary__heading { grid-area: heading; display: grid; gap: 8px; }
+.play-summary__heading[tabindex="-1"]:focus { outline: none; }
+.play-summary__heading h1 { font-size: clamp(3rem, 12vw, 4.25rem); line-height: .94; letter-spacing: -.078em; font-weight: 690; text-wrap: balance; }
+.play-summary__heading p { color: var(--recorder-muted); font-size: .875rem; font-weight: 620; }
+.play-summary__heading .play-summary__scope { font-size: .8125rem; }
+.play-summary__terrain { grid-area: terrain; min-height: 0; position: relative; }
+.play-review--completion .play-review__body { display: contents; }
+.play-summary__terrain .recorder-course > :is(canvas, svg) { width: min(100cqw, calc(100cqh * 640 / 470), 460px); scale: 1 .72; }
+.play-review--completion .play-card { grid-area: card; }
+.play-review--completion .play-card__nine[data-visible="false"] { display: block; }
+.play-review--completion .play-card__nine h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.play-review--completion .play-card__grid { grid-template-columns: repeat(9, minmax(0, 1fr)); border-color: var(--recorder-line); }
+.play-review--completion .play-card__cell {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  color: var(--recorder-ink);
+}
+.play-review--completion .play-card__cell small { color: var(--recorder-muted); }
+.play-review--completion .play-card__cell > span { min-height: 24px; padding-inline: 0; }
+.play-review--completion .play-card__cell:is(.scorecard__cell--birdie, .scorecard__cell--eagle) > span {
+  border-radius: 50%;
+  background: var(--recorder-primary);
+  color: var(--recorder-primary-ink);
+}
+.play-review--completion .play-card__cell:is(.scorecard__cell--bogey, .scorecard__cell--double) > span {
+  border: 1px solid var(--recorder-line);
+  border-radius: 4px;
+  color: var(--recorder-ink);
+}
+.play-review--completion .play-card__cell[aria-pressed="true"] { background: var(--recorder-control); }
+.play-summary__metrics { grid-area: metrics; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--recorder-line); padding-block-start: 12px; }
+.play-summary__metrics > div + div { border-inline-start: 1px solid var(--recorder-line); padding-inline-start: 12px; }
+.play-summary__metrics dt, .play-summary__metrics small { color: var(--recorder-muted); font-size: .8125rem; }
+.play-summary__metrics dd { font-size: 1.375rem; font-weight: 650; }
+.play-summary__metrics small { margin-inline-start: 4px; }
+.play-review--completion .play-review__more { grid-area: more; border: 0; background: transparent; }
+.play-review--completion .play-review__more > summary { width: fit-content; gap: 8px; min-height: 44px; padding-inline: 0; color: var(--recorder-muted); }
+.play-summary__footer { grid-area: footer; align-self: start; }
+.play-summary__footer .button { --action-hover: var(--recorder-primary); width: 100%; min-height: 52px; border: 0; border-radius: var(--radius-xl); background: var(--recorder-primary); color: var(--recorder-primary-ink); }
+@media (min-width: 940px) {
+  .play-review--completion {
+    grid-template: "heading terrain" minmax(0, 1fr) "metrics terrain" auto "footer terrain" auto "more card" minmax(0, 1fr) / minmax(300px, .74fr) minmax(0, 1.26fr);
+    column-gap: 32px;
+    padding-inline: 6.25%;
+  }
+  .play-summary__heading { align-self: end; padding-bottom: 24px; }
+  .play-summary__heading h1 { font-size: clamp(4rem, 6.5vw, 7rem); }
+  .play-summary__terrain .recorder-course > :is(canvas, svg) { width: min(100cqw, calc(100cqh * 640 / 420), 620px); }
+  .play-review--completion .play-card { width: min(100%, 500px); justify-self: center; margin-top: -32px; }
+  .play-review--completion .play-review__more { align-self: start; max-width: 370px; }
+  .play-summary__footer, .play-summary__metrics { max-width: 370px; }
 }

@@ -15,6 +15,10 @@ export function seededStrokes({ fairway, greenInRegulation, par, putts }: HoleRe
   return Math.min(99, Math.max(1, base + (putts ?? 0)));
 }
 
+const scoreNames: Record<number, string> = {
+  [-3]: "Albatross", [-2]: "Eagle", [-1]: "Birdie", 0: "Par", 1: "Bogey", 2: "Double Bogey", 3: "Triple Bogey",
+};
+
 export function HoleEntry({ round, order, index, tournament, status, canUndo, blocked, onRetry, onRecord, onSelect, onBack, onNext, onMore, onUndo }: {
   round: Round; order: number[]; index: number; tournament: boolean; status: string; canUndo: boolean; blocked: boolean;
   onRetry: () => void; onRecord: (changes: HolePatch) => void; onSelect: (index: number) => void;
@@ -33,7 +37,9 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   const map = pack?.holes.find((item) => item.number === hole.number);
   const score = hole.score ?? (!tournament && round.status === "in-progress" ? seededStrokes(hole) : null);
   const finished = complete === index && score !== null;
-  const result = finished ? (tournament || hole.par === null ? String(score) : score === hole.par ? "E" : score > hole.par ? `+${score - hole.par}` : `−${hole.par - score}`) : null;
+  const result = finished ? score : null;
+  const delta = finished && !tournament && hole.par !== null ? score - hole.par : null;
+  const resultName = delta === null ? `Hole ${hole.number}` : scoreNames[delta] ?? `${delta > 0 ? "+" : "−"}${Math.abs(delta)} to Par`;
   const position = order.indexOf(index);
   const recorded = order.filter((i) => round.holes[i].played).length;
   const next = order[position + 1];
@@ -117,7 +123,11 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
         event.stopPropagation();
       }}>
       <div className="play-recorder__hole">
-        <div><h2 className="pin-hole-label" tabIndex={-1} ref={heading}>Hole {hole.number}</h2><p>{metadata}</p></div>
+        <div className="play-recorder__heading">
+          <h2 className="pin-hole-label" tabIndex={-1} ref={heading}>{finished ? resultName : `Hole ${hole.number}`}</h2>
+          {finished && <p className="play-recorder__complete-label">Hole {hole.number} complete</p>}
+          <p>{metadata}</p>
+        </div>
         {previous !== undefined && <button type="button" className="icon-button play-recorder__previous" aria-label="Previous hole" onClick={() => move(-1)}><Icon name="chevron" size={19} /></button>}
       </div>
       <RecorderCourse hole={hole} map={map} result={result} tournament={tournament} flying={flight === index}
@@ -131,7 +141,11 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
         })}
       </div>
       <div className="play-recorder__fields">
-        {finished ? <p className="play-recorder__receipt" role="status"><strong>Hole complete</strong><span>{score} {score === 1 ? "stroke" : "strokes"}</span></p> : <>
+        {finished ? <p className="play-recorder__receipt" role="status">
+          <span className="sr-only">Hole complete{delta !== null ? `: ${resultName}` : ""}. </span>
+          <strong>{score} {score === 1 ? "Stroke" : "Strokes"}</strong>
+          {hole.putts !== null && <span>{hole.putts} {hole.putts === 1 ? "Putt" : "Putts"}</span>}
+        </p> : <>
           <div className="play-recorder__reading"><label><input type="number" min={1} max={99} inputMode="numeric" placeholder={score === null ? "–" : String(score)} aria-label="Strokes on this Hole" value={hole.score ?? (editingScore ? "" : score ?? "")}
             data-double-digit={score !== null && score >= 10 || undefined}
             onFocus={() => setEditingScore(true)} onBlur={() => setEditingScore(false)} onChange={(event) => {

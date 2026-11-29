@@ -5,6 +5,8 @@ test("Home opens import directly and demo never becomes personal history", async
   await page.goto("/#home");
   const main = page.getByRole("main");
   await expect(main.getByRole("button", { name: "Start round", exact: true })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Your next round" })).toBeVisible();
+  await expect(main.getByRole("group", { name: "Record on the course" })).toHaveCount(0);
   await expect(main.getByRole("heading", { name: "Last round" })).toBeVisible();
   if (await page.evaluate(() => /iPhone/.test(navigator.userAgent))) {
     await page.getByRole("link", { name: "Settings" }).click();
@@ -105,6 +107,7 @@ test("Home shows a partial round without implying a full scorecard", async ({ pa
   await expect(page.getByRole("status").filter({ hasText: /^Imported/ })).toBeVisible();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Play", exact: true }).click();
   const last = page.getByRole("region", { name: "Last round" });
+  await expect(page.getByRole("heading", { name: "Cedar Ridge" })).toBeVisible();
   await expect(last.getByText("Cedar Ridge", { exact: true })).toBeVisible();
   await expect(last.getByText("5", { exact: true })).toBeVisible();
   await expect(last.getByText("Strokes", { exact: true })).toBeVisible();

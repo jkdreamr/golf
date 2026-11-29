@@ -11,13 +11,12 @@ test("resumes the active session with the latest update, not the latest start", 
     await page.getByRole("button", { name: "Start Round", exact: true }).click();
     await page.getByRole("button", { name: "Close round" }).click();
   }
-  const resume = page.locator(".play-home__action");
-  await expect(resume).toHaveText(/Newer Links/);
+  await expect(page.getByRole("heading", { name: "Newer Links" })).toBeVisible();
   await page.getByRole("link", { name: "History", exact: true }).click();
   await page.getByRole("button", { name: /Older Links/ }).click();
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("5");
   await page.getByRole("button", { name: "Close round" }).click();
-  await expect(resume).toHaveText(/Older Links/);
+  await expect(page.getByRole("heading", { name: "Older Links" })).toBeVisible();
 });
 
 test("opens the app, moves through history and inspects a source round", async ({ page }, info) => {

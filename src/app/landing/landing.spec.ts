@@ -38,14 +38,17 @@ test.describe("Pin landing", () => {
       expect(await beat.locator("p").count()).toBeLessThanOrEqual(1);
     }
     for (const [i, alt] of [
-      "Pin recording a par on the first hole at Juniper Ridge.",
-      "Pin’s journal listing completed rounds.",
-      "Pin’s Game screen showing scores over time."
+      "Pin recording a birdie on the first hole at Juniper Ridge.",
+      "A completed round at Juniper Ridge with 74 strokes, a scorecard, and round stats.",
+      "Pin’s Play home showing Juniper Ridge and Start round."
     ].entries()) {
       await scrollStory(page, chapters[i].at);
       const screen = page.getByRole("img", { name: alt });
       await expect(screen).toBeInViewport();
       await expect.poll(() => screen.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(780);
+      for (const layer of await screen.locator("xpath=..").locator("[data-screen-layer]").all()) {
+        await expect.poll(() => layer.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      }
       const frame = await screen.locator("xpath=../..").evaluate((phone: HTMLElement) => ({
         width: phone.offsetWidth, height: phone.offsetHeight
       }));
@@ -68,7 +71,7 @@ test.describe("Pin landing", () => {
     }
     await scrollStory(page, .34);
     await expect(page.getByRole("heading", { name: "Read the round." })).toHaveCSS("color", "rgb(29, 29, 31)");
-    await expect(page.getByText("Your rounds in one place.")).toHaveCSS("color", "rgb(110, 110, 115)");
+    await expect(page.getByText("Your scorecard at a glance.")).toHaveCSS("color", "rgb(110, 110, 115)");
     await expect(page.locator(".yardage-stage")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   });
 

@@ -40,14 +40,16 @@ function TerrainTarget({ name, selected, shape, hit, onTap, art, children }: {
   </g>;
 }
 
-export function RecorderCourse({ hole, map, tournament, result, flying, onEdit, onRemoveLastPutt }: {
-  hole: HoleRecord; map?: HoleMap; tournament: boolean; result: string | null; flying: boolean;
-  onEdit: (patch: HolePatch) => void;
-  onRemoveLastPutt: () => void;
+export function RecorderCourse({ hole, map, tournament = false, result = null, flying, onEdit, onRemoveLastPutt }: {
+  hole: Pick<HoleRecord, "number" | "par" | "yardage"> & Partial<Pick<HoleRecord, "fairway" | "greenInRegulation" | "putts">>;
+  map?: HoleMap; tournament?: boolean; result?: number | null; flying?: boolean;
+  onEdit?: (patch: HolePatch) => void;
+  onRemoveLastPutt?: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const id = useId();
-  const { number, par, yardage, fairway, greenInRegulation: gir, putts } = hole;
+  const { number, par, yardage, fairway = null, greenInRegulation: gir = null, putts = null } = hole;
+  const interactive = result === null && onEdit;
   useLayoutEffect(() => {
     if (map) return;
     const root = document.documentElement;
@@ -104,7 +106,8 @@ export function RecorderCourse({ hole, map, tournament, result, flying, onEdit, 
 
   return <div className="recorder-course" data-flight={flying || undefined} data-mapped={!!map || undefined}>
     {!map && <canvas ref={canvas} width={1280} height={1520} aria-hidden="true" />}
-    <svg viewBox="0 0 640 760" role="group" aria-label="Record on the course">
+    <svg viewBox="0 0 640 760" role={interactive ? "group" : undefined}
+      aria-label={interactive ? "Record on the course" : undefined} aria-hidden={!interactive || undefined}>
       <defs>
         <clipPath id={id}><path d={land}/></clipPath>
         {map && <clipPath id={id + "-map"}><path d={land} transform={`scale(${1 / scale}) translate(${-x} ${-y})`}/></clipPath>}
@@ -125,7 +128,7 @@ export function RecorderCourse({ hole, map, tournament, result, flying, onEdit, 
           </g>
         </g>
       </g>}
-      {!result && !tournament && <>
+      {interactive && !tournament && <>
         {(par === 4 || par === 5) && <>
           <TerrainTarget name="Left rough" shape={map ? box(left[0]-44, fy-50, 88, 100) : leftRough}
             selected={fairway === "left"} onTap={() => onEdit({ fairway: "left" })}/>
@@ -157,21 +160,28 @@ export function RecorderCourse({ hole, map, tournament, result, flying, onEdit, 
       <g className="recorder-course__marks" aria-hidden="true">
         {dots.map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={map ? 3.5 : 5}/>)}
       </g>
-      {!result && (gir !== null || putts !== null) && count < 99 &&
+      {interactive && (gir !== null || putts !== null) && count < 99 &&
         <TerrainTarget name="Add putt on the green" shape={box(gx+13, gy-21, 74, 76)} onTap={() => onEdit({ putts: count + 1 })}>
           <g className="recorder-course__putt" aria-hidden="true" transform={`translate(${gx+48} ${gy+6})`}>
             <circle r="12"/><path d="M-5 0h10m-5-5v10"/>
           </g>
         </TerrainTarget>}
-      {!result && lastDot &&
+      {interactive && lastDot &&
         <TerrainTarget name="Remove a putt" shape={box(lastDot[0]-16, lastDot[1]-16, 32, 32)}
           onTap={() => {
             onEdit({ putts: count - 1 });
-            if (count === 1) onRemoveLastPutt();
+            if (count === 1) onRemoveLastPutt?.();
           }}/>}
+      {result !== null && <g transform={`translate(${gx - 58} ${gy - 52})`}>
+        <g className="recorder-course__medal">
+          <circle className="recorder-course__medal-edge" cy="7" r="62" />
+          <circle r="62" />
+          <circle className="recorder-course__medal-ring" r="51" />
+          <text y="5" textAnchor="middle" dominantBaseline="middle">{result}</text>
+        </g>
+      </g>}
     </svg>
-    {!result && selection && <p aria-hidden="true" className="recorder-course__selection">{selection}</p>}
-    {result && <span className="recorder-course__medal" role="status">{result}</span>}
+    {interactive && selection && <p aria-hidden="true" className="recorder-course__selection">{selection}</p>}
     {map && <a className="recorder-course__credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>}
   </div>;
 }

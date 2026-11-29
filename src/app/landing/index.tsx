@@ -4,14 +4,13 @@ import course from "./assets/hero-course.webp";
 import courseMobile from "./assets/hero-course-mobile.webp";
 import record from "./assets/phone-record.webp";
 import sheet from "./assets/phone-record-sheet.webp";
-import journal from "./assets/phone-journal.webp";
-import rowOne from "./assets/phone-journal-1.webp";
-import rowTwo from "./assets/phone-journal-2.webp";
-import rowThree from "./assets/phone-journal-3.webp";
-import rowFour from "./assets/phone-journal-4.webp";
-import trends from "./assets/phone-trends.webp";
-import gameTitle from "./assets/phone-game-title.webp";
-import gameBody from "./assets/phone-game-body.webp";
+import summary from "./assets/phone-summary.webp";
+import frontNine from "./assets/phone-summary-1.webp";
+import backNine from "./assets/phone-summary-2.webp";
+import metrics from "./assets/phone-summary-3.webp";
+import done from "./assets/phone-summary-4.webp";
+import play from "./assets/phone-play.webp";
+import playTitle from "./assets/phone-play-title.webp";
 import { chapters, useStory } from "./story";
 import "./tokens.css";
 import "./landing.css";
@@ -20,9 +19,9 @@ type LandingActions = { onInstall: () => void; onPrint: () => void };
 type Screen = { src: string; alt: string; layers: readonly { src: string; part: string }[] };
 
 const screens = [
-  { src: record, alt: "Pin recording a par on the first hole at Juniper Ridge.", layers: [{ src: sheet, part: "sheet" }] },
-  { src: journal, alt: "Pin’s journal listing completed rounds.", layers: [rowOne, rowTwo, rowThree, rowFour].map((src, i) => ({ src, part: `row-${i + 1}` })) },
-  { src: trends, alt: "Pin’s Game screen showing scores over time.", layers: [{ src: gameBody, part: "game-body" }, { src: gameTitle, part: "game-title" }] }
+  { src: record, alt: "Pin recording a birdie on the first hole at Juniper Ridge.", layers: [{ src: sheet, part: "sheet" }] },
+  { src: summary, alt: "A completed round at Juniper Ridge with 74 strokes, a scorecard, and round stats.", layers: [frontNine, backNine, metrics, done].map((src, i) => ({ src, part: `row-${i + 1}` })) },
+  { src: play, alt: "Pin’s Play home showing Juniper Ridge and Start round.", layers: [{ src: playTitle, part: "game-title" }] }
 ] satisfies Screen[];
 
 function OpenApp() {
@@ -101,8 +100,8 @@ export function Landing(_actions: LandingActions) {
         <div className="yardage-story" ref={track}>
           <div className="yardage-stage" ref={stage}>
             <Beat index={0} title={<><span>Your golf.</span>{" "}<br />In focus.</>} subtitle="A private golf journal." />
-            <Beat index={1} title="Read the round." subtitle="Your rounds in one place." />
-            <Beat index={2} title="Track your game." subtitle="Follow your scores over time." />
+            <Beat index={1} title="Read the round." subtitle="Your scorecard at a glance." />
+            <Beat index={2} title="Play it again." subtitle="Pick up where you left off." />
             <Beat index={3} title="Play the long game." />
           </div>
         </div>

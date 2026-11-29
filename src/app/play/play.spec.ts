@@ -9,9 +9,6 @@ const strokes = (page: Page) => page.getByRole("spinbutton", { name: "Strokes on
 const puttButton = (page: Page) => page.getByRole("button", { name: /add a putt$/i });
 async function capture(page: Page, info: TestInfo, surface: string) {
   if (!info.project.metadata.screenshots || !/^(iPhone 15|Desktop Safari) (light|dark)$/.test(info.project.name)) return;
-  if (surface === "completion") await page.locator("svg.play-signature__art").evaluate((svg) => {
-    (svg as SVGSVGElement).setCurrentTime(1);
-  });
   const project = info.project.name.toLowerCase().replaceAll(" ", "-");
   await page.screenshot({ path: info.outputPath(`${project}-${surface}.png`), animations: "disabled", scale: "css" });
 }
@@ -79,7 +76,10 @@ test("records terrain targets, keeps a manual score, and flies past the completi
   await expect(button(page, "Finish hole")).toBeDisabled();
   await strokes(page).fill("5");
   await button(page, "Finish hole").click();
-  await expect(recorder.getByText("Hole complete", { exact: true })).toBeVisible();
+  await expect(recorder.getByRole("heading", { name: "Bogey" })).toBeVisible();
+  await expect(recorder.getByText("Hole 1 complete", { exact: true })).toBeVisible();
+  await expect(recorder.locator(".recorder-course__medal text")).toHaveText("5");
+  await expect(recorder.getByText("2 Putts", { exact: true })).toBeVisible();
   await button(page, "Next hole").click();
   await expect(recorder.getByRole("heading", { name: "Hole 2" })).toBeFocused();
   await expect(terrain.getByRole("button", { name: "Fairway" })).toHaveCount(0);
@@ -139,10 +139,15 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   await button(page, "Finish round").click();
   const complete = page.getByRole("dialog", { name: "Round complete" });
   await expect(complete.getByText("2 holes played")).toBeVisible();
-  await expect(complete.getByRole("region", { name: "Round summary" }).getByText("17", { exact: true })).toBeVisible();
+  await expect(complete.getByRole("heading", { name: "17 Strokes" })).toBeVisible();
+  await expect(complete.getByRole("group", { name: "Front nine" })).toBeVisible();
+  await expect(complete.getByRole("group", { name: "Back nine" })).toBeVisible();
+  await expect(complete.locator(".play-summary__metrics")).toContainText("12");
+  await capture(page, info, "completion");
+  await complete.getByText("More", { exact: true }).click();
+  await complete.getByText("Round signature", { exact: true }).click();
   await expect(complete.getByLabel("Round Signature contour artwork", { exact: false })).toBeVisible();
   await expect(complete.getByRole("img", { name: /Round Signature contour artwork/ })).toHaveAttribute("width", "400");
-  await capture(page, info, "completion");
   const downloaded = page.waitForEvent("download");
   await complete.getByRole("button", { name: "Save PNG" }).click();
   const png = await downloaded;

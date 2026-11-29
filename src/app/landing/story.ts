@@ -2,8 +2,8 @@ import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 
 export const chapters = [
   { id: "start", label: "Pin", at: 0 },
-  { id: "chapter-scorecard", label: "Journal", at: .34 },
-  { id: "chapter-trends", label: "Trends", at: .67 },
+  { id: "chapter-scorecard", label: "Scorecard", at: .34 },
+  { id: "chapter-trends", label: "Play", at: .67 },
   { id: "finish", label: "Finish", at: .99 }
 ] as const;
 
@@ -48,10 +48,8 @@ function screenMotion(element: HTMLElement) {
         element.style.transform = translate((1 - progress) * 23, (1 - progress) * 34);
       } else if (part === "sheet") {
         element.style.transform = translate(0, (1 - progress) * 102);
-      } else if (part === "game-body") {
-        element.style.transform = translate(0, -2.5 * progress);
       } else {
-        element.style.transform = `${translate(140 * progress, 16 * progress)} scale(${1 - .52 * progress})`;
+        element.style.transform = `${translate(40 * progress, 16 * progress)} scale(${1 - .52 * progress})`;
       }
     },
     reset() {

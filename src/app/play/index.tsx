@@ -590,7 +590,7 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
     {mode === "table" && <Spreadsheet round={round} order={order} selected={selectedHole} tournament={isTournament} status={syncState} canUndo={!!undoState} blocked={blocked}
       onRecord={record} onSelect={selectHole} onBatch={apply} onRetry={() => void drain()} onClose={() => void close()} onHoleMode={() => switchEntryMode("hole")}
       onUndo={undo} onFinish={round.status === "in-progress" ? () => void finish() : undefined} />}
-    {mode === "finish" && <Fullscreen label="Round complete" onClose={done}>{review(true)}</Fullscreen>}
+    {mode === "finish" && <Fullscreen label="Round complete" className="play-summary-dialog" onClose={done}>{review(true)}</Fullscreen>}
     {mode === "review" && review(false)}
     {sheet && <Dialog title={sheet} className="pin-sheet" onClose={() => setSheet("")}>
       {sheet === "Edit holes" && <div className="pin-group"><ListRow title="Hole by hole" onClick={() => switchEntryMode("hole")} /><ListRow title="Spreadsheet" onClick={() => switchEntryMode("table")} /></div>}

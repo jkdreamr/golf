@@ -274,7 +274,7 @@ test("the landing keeps Open app reachable after the mobile hero", async ({ page
     const story = element.parentElement!.getBoundingClientRect();
     window.scrollTo({ top: scrollY + story.top + (story.height - element.clientHeight) * .67, behavior: "instant" });
   });
-  await expect(page.getByRole("img", { name: "Pin’s Game screen showing scores over time." })).toBeInViewport();
+  await expect(page.getByRole("img", { name: "Pin’s Play home showing Juniper Ridge and Start round." })).toBeInViewport();
   await expect(open).toBeInViewport();
   await open.click();
   await expect(page.getByRole("heading", { name: "Play", exact: true })).toBeVisible();

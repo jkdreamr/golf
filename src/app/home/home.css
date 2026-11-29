@@ -1,22 +1,73 @@
+/* Hallmark · genre: atmospheric · shape: app screen · redesign: full · theme: Course (pinned) · signature: playable terrain · posture: committed */
+.play-home {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 56% 66%, var(--recorder-horizon), transparent 65%), var(--recorder-sky);
+  color: var(--recorder-ink);
+}
 .play-home__first {
   display: grid;
-  align-content: start;
-  gap: var(--space-5);
-  min-block-size: 100svh;
-  max-inline-size: 38rem;
+  grid-template: "title" auto "terrain" minmax(220px, 1fr) "action" auto / minmax(0, 1fr);
+  min-height: max(510px, calc(100dvh - 160px));
+  max-width: 1440px;
+  margin-inline: auto;
 }
-.play-home__first .page-heading { margin: 0; }
-.play-home__action { display: grid; gap: var(--space-2); }
-.play-home__action .button { min-block-size: 56px; }
-.play-home__action small, .play-home__last small { color: var(--ink-secondary); }
-.play-home__last { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-muted); }
-.play-home__last button.pin-row { display: grid; grid-template-columns: minmax(84px, .42fr) minmax(0, 1fr) auto; gap: var(--space-3) var(--space-4); inline-size: 100%; min-block-size: 0; padding: 0; text-align: start; }
-.play-home__last h2 { margin-block: 0 var(--space-2); font: var(--type-title-2); font-weight: 700; letter-spacing: var(--tracking-title-2); }
-.play-home__last p { margin: 0; color: var(--ink-secondary); }
-.play-home__last .pin-row__copy { grid-column: 1 / -2; }
-.play-home__last .pin-row > svg:last-child { grid-column: -2; grid-row: 2; }
-.play-home__ring { inline-size: min(100%, 132px); }
-.play-home__score { display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
-.play-home__score strong { font-size: 2.125rem; line-height: 1; letter-spacing: -.04em; }
-.play-home__last .pin-row__copy strong { font-size: 1.0625rem; }
-.play-home__tools { max-inline-size: 38rem; }
+.play-home__heading { grid-area: title; min-width: 0; padding-top: 24px; }
+.play-home__heading :is(h1, p) { color: var(--recorder-muted); font-size: .875rem; font-weight: 650; }
+.play-home__heading h2 {
+  margin-block: 4px 8px;
+  max-width: 8ch;
+  font-size: clamp(3rem, 13vw, 4.25rem);
+  line-height: .94;
+  letter-spacing: -.073em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.play-home .recorder-course > :is(canvas, svg) { width: min(calc(100cqw + 24px), calc(100cqh * 640 / 700)); }
+.play-home__action { grid-area: action; min-width: 0; position: relative; }
+.play-home__action .button {
+  --action-hover: var(--recorder-primary);
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius-xl);
+  background: var(--recorder-primary);
+  color: var(--recorder-primary-ink);
+}
+.play-home__last {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--recorder-muted);
+  font-size: .8125rem;
+}
+.play-home__last h2 { flex: none; font-size: inherit; font-weight: 650; }
+.play-home__last button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.play-home__tools { max-width: 370px; }
+.play-home__tools > summary { background: transparent; color: var(--recorder-muted); padding-inline: 0; }
+.play-home :is(button, summary, a):focus-visible { outline: 2px solid var(--recorder-muted); outline-offset: 3px; }
+.play-home button:active:not(:disabled) { opacity: .85; }
+.play-home button:disabled { opacity: .55; }
+@media (min-width: 900px) {
+  .play-home__first {
+    grid-template: "title terrain" 1fr "action terrain" 1fr / minmax(260px, .8fr) minmax(0, 1.2fr);
+    align-items: center;
+    min-height: max(540px, calc(100dvh - 108px));
+    padding-inline: clamp(16px, 3vw, 56px);
+  }
+  .play-home__heading { align-self: end; padding: 0 0 32px; }
+  .play-home__heading h2 { font-size: clamp(4rem, 6.7vw, 7rem); }
+  .play-home__action { align-self: start; max-width: 370px; }
+  .play-home .recorder-course > :is(canvas, svg) { width: min(100cqw, calc(100cqh * 640 / 730)); }
+}
