@@ -58,6 +58,8 @@ export function RehearsalPage({ courseId, rounds, loadVerifiedScorecard }: {
   const targets = courseTargets({ maps, tee, history: courseRounds, sessions: sessions ?? [], teeClub: club, focus, limit: Math.min(3, Math.floor(time / 5)) });
   const selected = targets.find(({ hole }) => hole === preview) ?? targets[0];
   const map = maps.find(({ number }) => selected.hole === number) ?? (selected.type === "Generic" ? maps[0] : undefined);
+  const previewHole = map ? { number: map.number, par: map.par, yardage: map.length }
+    : selected.hole === null ? null : { number: selected.hole, par: selected.par, yardage: selected.length };
   const home = catalogId && publicCourse?.mapped ? routeHref("yardage", { course: catalogId }) : routeHref("courses");
   const paused = !rounds || isTournamentRecording(rounds);
 
@@ -101,18 +103,38 @@ export function RehearsalPage({ courseId, rounds, loadVerifiedScorecard }: {
     onSessionChange={setRunning} onPause={() => { location.hash = routeHref("practice"); }}
     onDone={() => { location.hash = routeHref("practice", { session: running.id }); }} onRepeat={(snapshot) => void begin(snapshot)} />;
 
+  const coursePicker = <label>Course<select name="course" aria-label="Course" value={course} onChange={(e) => { setCourse(e.target.value); setTeeId(""); setPreview(null); }}>
+    <option value="">{catalog ? "Choose a Course" : "Loading Courses…"}</option>
+    {(catalog ?? []).map(({ id, name }) => <option key={id} value={`catalog:${id}`}>{name}</option>)}
+    {(courses ?? []).map(({ id, name }) => <option key={id} value={`local:${id}`}>{name} (Saved)</option>)}
+  </select></label>;
   return <div className="page-content rehearsal">
     <a className="text-button rehearsal-back" href={home}>{catalogId && publicCourse?.mapped ? "Yardage Book" : "Courses"}</a>
     <header className="page-heading"><h1>Course Rehearsal</h1>{courseName && <p>{courseName}</p>}</header>
     {!rounds ? <p role="status">Loading Rehearsal…</p> : paused ? <p>Rehearsal is paused in Tournament Mode.</p> : <form className="rehearsal-layout" onSubmit={(event) => { event.preventDefault(); void begin(); }}>
+      {courseName && previewHole && <figure className="rehearsal-art terrain-palette">
+        <RecorderCourse hole={previewHole} map={map} />
+        <figcaption>{map ? <a href={pack?.source}>Hole {map.number} Map Source</a> : "Illustrated hole"}</figcaption>
+      </figure>}
       <div className="rehearsal-main">
-        <label>Course<select name="course" aria-label="Course" value={course} onChange={(e) => { setCourse(e.target.value); setTeeId(""); setPreview(null); }}>
-          <option value="">{catalog ? "Choose a Course" : "Loading Courses…"}</option>
-          {(catalog ?? []).map(({ id, name }) => <option key={id} value={`catalog:${id}`}>{name}</option>)}
-          {(courses ?? []).map(({ id, name }) => <option key={id} value={`local:${id}`}>{name} (Saved)</option>)}
-        </select></label>
+        {!courseName && coursePicker}
         {courseName && <>
-          <div className="rehearsal-fields">
+          {packPending || !sessions ? <p role="status">Finding Targets…</p> : selected.type === "Generic" ? <p>No usable hole distances for this setup. Start a generic range session.</p> : <>
+            <ul className="rehearsal-targets" aria-label="Modeled Targets">
+              {targets.map((target) => <li key={target.hole}>
+                <button type="button" aria-pressed={selected === target} onClick={() => setPreview(target.hole)}>
+                  <span>Hole {target.hole}<small>{target.type}</small></span><strong>{target.yards} yd</strong>
+                </button>
+              </li>)}
+            </ul>
+            <p><strong>Modeled Target.</strong> {selected.source}: {selected.length} yd.{selected.assumedTeeClub ? ` Assumes ${selected.assumedTeeClub} at ${selected.recordedCarry} yd carry (${selected.carrySamples} recorded).` : ""}</p>
+            {selected.recordId && <p><a href={routeHref("history", { round: selected.recordId })}>Recorded History</a>: {selected.misses} {selected.misses === 1 ? "miss" : "misses"} in {selected.opportunities} observed {selected.opportunities === 1 ? "outcome" : "outcomes"}.</p>}
+            {!tee && tees.length === 0 && <p>No verified tee distances available.</p>}
+          </>}
+          <details className="rehearsal-settings">
+            <summary>{time} min · {focuses[focus]}{tee ? ` · ${tee.name}` : ""}</summary>
+            {coursePicker}
+            <div className="rehearsal-fields">
             <label>Range Time<select name="rangeTime" aria-label="Range Time" value={time} onChange={(e) => setTime(Number(e.target.value))}>
               {PRACTICE_TIMES.map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
             </select></label>
@@ -130,24 +152,9 @@ export function RehearsalPage({ courseId, rounds, loadVerifiedScorecard }: {
               {clubs.map(({ club }) => <option key={club} value={club!}>{club}</option>)}
             </select></label>}
           </div>}
-          {packPending || !sessions ? <p role="status">Finding Targets…</p> : selected.type === "Generic" ? <p>No usable hole distances for this setup. Start a generic range session.</p> : <>
-            <ul className="rehearsal-targets" aria-label="Modeled Targets">
-              {targets.map((target) => <li key={target.hole}>
-                <button type="button" aria-pressed={selected === target} onClick={() => setPreview(target.hole)}>
-                  <span>Hole {target.hole}<small>{target.type}</small></span><strong>{target.yards} yd</strong>
-                </button>
-              </li>)}
-            </ul>
-            <p><strong>Modeled Target.</strong> {selected.source}: {selected.length} yd.{selected.assumedTeeClub ? ` Assumes ${selected.assumedTeeClub} at ${selected.recordedCarry} yd carry (${selected.carrySamples} recorded).` : ""}</p>
-            {selected.recordId && <p><a href={routeHref("history", { round: selected.recordId })}>Recorded History</a>: {selected.misses} {selected.misses === 1 ? "miss" : "misses"} in {selected.opportunities} observed {selected.opportunities === 1 ? "outcome" : "outcomes"}.</p>}
-            {!tee && tees.length === 0 && <p>No verified tee distances available.</p>}
-          </>}
+          </details>
         </>}
       </div>
-      {map && <figure className="rehearsal-art terrain-palette">
-        <RecorderCourse hole={{ number: map.number, par: map.par, yardage: map.length }} map={map} />
-        <figcaption><a href={pack?.source}>Hole {map.number} Map Source</a></figcaption>
-      </figure>}
       {courseName && <div className="rehearsal-start">
         <button type="submit" className="button button--primary" disabled={busy || packPending || !sessions}>Start Rehearsal</button>
         {error && <p role="alert" className="form-error">{error}</p>}

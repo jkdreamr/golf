@@ -20,6 +20,25 @@
 @container (min-width: 620px) {
   .viz-share__layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
+.viz-share[data-sheet] .viz-share__layout { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.viz-share[data-sheet] .viz-share__layout > .button { width: min(100%, 24rem); }
+.viz-share-sheet [role="group"] { display: grid; margin-block-end: var(--space-4); }
+.viz-share-sheet [role="group"] button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  text-align: start;
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  border-block-end: 1px solid var(--line);
+}
+.viz-share-sheet [role="group"] button span + span { color: var(--accent-strong); font-size: 1.25rem; }
+.viz-share-sheet [role="group"] button[aria-pressed="true"] { font-weight: 650; }
+.viz-share-sheet .button--primary { width: 100%; }
 .viz-terrain { container: viz-terrain / inline-size; display: grid; gap: var(--space-3); }
 .viz-terrain-layout { display: grid; gap: var(--space-3); align-items: start; }
 .viz-terrain-plot { --chart-ink: var(--ink); min-width: 0; border-radius: var(--radius-sm); padding-inline-start: 2.75rem; }

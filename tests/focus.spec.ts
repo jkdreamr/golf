@@ -87,6 +87,8 @@ test("starts a suggested focus, opens its practice session, and completes it", a
   const recommendation = page.getByRole("region", { name: "Fewer three-putts" });
   const mobile = (page.viewportSize()?.width ?? 0) <= 720;
   await expect(recommendation).toContainText("Gap to your better rounds: 0.6 strokes per 18.");
+  await expect(recommendation.getByRole("list", { name: "Evidence" })).toBeHidden();
+  await recommendation.getByText("Evidence and options", { exact: true }).click();
   await expect(recommendation.getByRole("list", { name: "Evidence" })).toContainText("Recent 1.6 per 18 · 90 holes");
   await expect(recommendation.getByRole("list", { name: "Evidence" })).toContainText("Your better rounds 1.0 per 18");
   await expect(recommendation).toContainText("Practice lag putting");
@@ -248,8 +250,10 @@ test("dismisses the recommendation, writes an own focus, and sets practice time"
   await seed(page);
   const recommendation = page.getByRole("region", { name: "Fewer three-putts" });
   const start = recommendation.getByRole("button", { name: "Start focus" });
-  const choose = recommendation.getByRole("button", { name: "Choose another" });
-  expect(Math.abs((await start.boundingBox())!.y - (await choose.boundingBox())!.y)).toBeLessThan(2);
+  const options = recommendation.getByText("Evidence and options", { exact: true });
+  await expect(start).toBeVisible();
+  await expect(recommendation.getByRole("button", { name: "Choose another" })).toBeHidden();
+  await options.click();
   const practiceAt = performance.now();
   await recommendation.getByRole("button", { name: "Edit practice" }).click();
   const sheet = page.getByRole("dialog", { name: "Practice time" });
@@ -271,6 +275,7 @@ test("dismisses the recommendation, writes an own focus, and sets practice time"
   await expect(page.getByRole("list", { name: "Choose a goal" }).getByRole("button").first()).toBeFocused();
   await page.getByRole("button", { name: "Restore suggestions" }).click();
   await expect(recommendation).toBeVisible();
+  await options.click();
   await recommendation.getByRole("button", { name: "Choose another" }).click();
   await page.getByRole("dialog", { name: "Choose a focus" }).getByRole("button", { name: "Write your own focus" }).click();
   const own = page.getByRole("dialog", { name: "Your own focus" });

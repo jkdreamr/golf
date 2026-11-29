@@ -69,7 +69,7 @@ function ReceiptTitle({ title }: { title: string }) {
 
 function RoundReceipt({ round, sectors }: { round: Round; sectors: ReturnType<typeof signatureSectors> }) {
   const { scoring } = summarizePerformance([round]);
-  return <ShareImage title="Round Receipt" filename="pin-round-receipt.png" fields={[
+  return <ShareImage title="Round Receipt" filename="pin-round-receipt.png" optionsSheet fields={[
     { id: "course", label: "Course Name" },
     { id: "date", label: "Round Date" },
     ...(scoring.recorded ? [{ id: "score", label: "Stroke Total" }] : []),
@@ -153,12 +153,12 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
   </svg>;
   if (thumb) return svg;
   return <figure className="viz-signature" style={{ maxWidth: size }}>
+    {round.status === "complete" && <RoundReceipt key={round.id} round={round} sectors={sectors} />}
     <div className="viz-signature__control">{svg}<input {...scrub.range("Select signature hole", describe, 1)} /></div>
     <figcaption>
       <span><strong>{describe}</strong>{current.miss ? ` · Miss ${current.miss}` : ""}</span>
     </figcaption>
     <p className="viz-legend">{scored}/{sectors.length} holes</p>
-    {round.status === "complete" && <RoundReceipt key={round.id} round={round} sectors={sectors} />}
     <VizData label="Signature data">
       <table><caption>{round.courseName} · {formatDate(round.startedAt)}</caption>
         <thead><tr><th scope="col">Hole</th><th scope="col">Score</th><th scope="col">Par</th><th scope="col">Putts</th><th scope="col">Miss</th></tr></thead>

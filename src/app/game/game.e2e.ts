@@ -302,7 +302,15 @@ test("downloads a Course Passport and Round Receipt with explicit privacy choice
   await expect(receipt).toContainText("9/9 Holes Scored");
   await expect(receipt).not.toContainText("Westridge");
   await expect(receipt.locator("g[transform]")).toHaveCount(0);
-  await review.getByRole("checkbox", { name: "Course Name", exact: true }).check();
+  await review.getByRole("button", { name: "Share options" }).click();
+  const receiptSheet = page.getByRole("dialog", { name: "Share Round Receipt" });
+  const courseField = receiptSheet.getByRole("button", { name: "Course Name", exact: true });
+  await expect(courseField).toHaveAttribute("aria-pressed", "false");
+  await courseField.click();
+  await expect(courseField).toHaveAttribute("aria-pressed", "true");
+  await receiptSheet.getByRole("button", { name: /Signature \(/ }).click();
+  const [receiptFile] = await Promise.all([page.waitForEvent("download"), receiptSheet.getByRole("button", { name: "Download Round Receipt" }).click()]);
+  await receiptSheet.getByRole("button", { name: "Close dialog" }).click();
   const title = receipt.getByText(/^WWW Westridge/);
   await expect(title).toHaveText(/…$/);
   expect(await title.evaluate((element) => {
@@ -310,12 +318,10 @@ test("downloads a Course Passport and Round Receipt with explicit privacy choice
     const bounds = text.getBBox();
     return bounds.x + bounds.width <= text.ownerSVGElement!.viewBox.baseVal.width - 32;
   })).toBe(true);
-  await review.getByRole("checkbox", { name: /Signature \(/ }).check();
-  const [receiptFile] = await Promise.all([page.waitForEvent("download"), review.getByRole("button", { name: "Download Round Receipt" }).click()]);
   expect(receiptFile.suggestedFilename()).toBe("pin-round-receipt.png");
   expect(await receiptFile.failure()).toBeNull();
   if (info.project.metadata.screenshots) await receiptFile.saveAs(info.outputPath("long-course-receipt-download.png"));
-  if (info.project.metadata.screenshots) console.log(`Receipt reveal → course name → signature → download: 4 actions / ${Date.now() - receiptStart}ms`);
+  if (info.project.metadata.screenshots) console.log(`Receipt reveal → share options → course name → signature → download: ${Date.now() - receiptStart}ms`);
   await receipt.scrollIntoViewIfNeeded();
   await capture("round-receipt");
 });

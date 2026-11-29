@@ -31,28 +31,32 @@ test("Pocket records in one tap, undoes, edits and recovers the cursor", async (
   await capture(page, info, "recording-setup");
   await setup(page).getByRole("button", { name: /start round/i }).click();
   const pad = recorded(page).getByRole("group", { name: "Strokes" });
-  await expect(pad.getByRole("button")).toHaveCount(15);
+  await expect(pad.getByRole("button")).toHaveCount(3);
   await expect(puttButton(page)).toHaveCount(0);
   await capture(page, info, "pocket");
   const start = performance.now();
-  await pad.getByRole("button", { name: "4", exact: true }).click();
+  await pad.getByRole("button", { name: "Record 4 strokes", exact: true }).click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeVisible();
   console.log(`Recording measurement: ${info.project.name} Pocket 1 action / ${((performance.now() - start) / 1000).toFixed(2)}s`);
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeFocused();
   await button(page, "Undo").click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 1" })).toBeVisible();
   await expect(recorded(page).getByRole("heading", { name: "Hole 1" })).toBeFocused();
-  await expect(pad.locator('[aria-pressed="true"]')).toHaveCount(0);
-  await pad.getByRole("button", { name: "15", exact: true }).click();
+  await expect(pad.getByText("Tap to score")).toBeVisible();
+  for (let value = 4; value < 15; value++) await pad.getByRole("button", { name: "Increase strokes" }).press("Enter");
+  await expect(pad.getByRole("button", { name: "Increase strokes" })).toBeDisabled();
+  await pad.getByRole("button", { name: "Record 15 strokes" }).click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeVisible();
   await expect(recorded(page).getByText("Saved on this Device")).toBeAttached();
   await page.reload();
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeVisible();
   await button(page, "Previous hole").click();
-  await expect(pad.getByRole("button", { name: "15", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await pad.getByRole("button", { name: "1", exact: true }).click();
+  await expect(pad.getByRole("button", { name: "Record 15 strokes" })).toContainText("Recorded");
+  for (let value = 15; value > 1; value--) await pad.getByRole("button", { name: "Decrease strokes" }).press("Enter");
+  await expect(pad.getByRole("button", { name: "Decrease strokes" })).toBeDisabled();
+  await pad.getByRole("button", { name: "Record 1 stroke", exact: true }).click();
   await button(page, "Previous hole").click();
-  await expect(pad.getByRole("button", { name: "1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(pad.getByRole("button", { name: "Record 1 stroke", exact: true })).toContainText("Recorded");
 });
 
 test("Pocket recovers score and advance when reload interrupts an in-flight save", async ({ page, context }, info) => {
@@ -82,14 +86,14 @@ test("Pocket recovers score and advance when reload interrupts an in-flight save
       return origPut.apply(this, args);
     };
   });
-  await pad.getByRole("button", { name: "4", exact: true }).click();
+  await pad.getByRole("button", { name: "Record 4 strokes", exact: true }).click();
   await expect(recorded(page).getByText("Saving…")).toBeAttached();
   await expect(recorded(page).getByRole("heading", { name: "Hole 1" })).toBeVisible();
   await page.reload();
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeVisible();
   await expect(recorded(page).getByText("Saved on this Device")).toBeAttached();
   await button(page, "Previous hole").click();
-  await expect(pad.getByRole("button", { name: "4", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(pad.getByRole("button", { name: "Record 4 strokes", exact: true })).toContainText("Recorded");
   const id = new URL(page.url()).hash.split("round=")[1];
   await expect.poll(() => page.evaluate((id) => new Promise((resolve, reject) => {
     const open = indexedDB.open("pin-local");
@@ -362,10 +366,13 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   await expect(complete.getByLabel("Round Signature contour artwork", { exact: false })).toBeVisible();
   await expect(complete.getByRole("img", { name: /Round Signature contour artwork/ })).toHaveAttribute("width", "400");
   await complete.locator("summary").filter({ hasText: /^Round Receipt$/ }).click();
-  await complete.getByRole("checkbox", { name: /Signature \(/ }).check();
-  const [png] = await Promise.all([page.waitForEvent("download"), complete.getByRole("button", { name: "Download Round Receipt" }).click()]);
+  await complete.getByRole("button", { name: "Share options" }).click();
+  const receipt = page.getByRole("dialog", { name: "Share Round Receipt" });
+  await receipt.getByRole("button", { name: /Signature \(/ }).click();
+  const [png] = await Promise.all([page.waitForEvent("download"), receipt.getByRole("button", { name: "Download Round Receipt" }).click()]);
   expect(png.suggestedFilename()).toBe("pin-round-receipt.png");
   expect(await png.failure()).toBeNull();
+  await receipt.getByRole("button", { name: "Close dialog" }).click();
   await button(page, "Done").click();
   if (page.viewportSize()!.width < 760) {
     const nines = page.getByRole("group", { name: "Choose nine" });

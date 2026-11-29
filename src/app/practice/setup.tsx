@@ -58,7 +58,6 @@ export function PracticePlanner({ filters, sessions, goal, hasActiveGoal, needs,
   }
 
   return <section className="training-setup" aria-label="Recommended practice">
-    <h2>Plan a Session</h2>
     <form onSubmit={(event) => { event.preventDefault(); void begin(planned); }}>
       <div className="training-fields">
         <fieldset className="training-options training-options--times">
@@ -74,17 +73,25 @@ export function PracticePlanner({ filters, sessions, goal, hasActiveGoal, needs,
           </label>)}
         </fieldset>
       </div>
+      <div className="training-session">
+        <h2>{planned.name}</h2>
+        <ol className="training-timeline" aria-label="Session timeline">
+          {planned.drills.map((drill) => <li key={drill.id} style={{ flexGrow: Number(drill.settings.plannedMinutes) || 1 }}>
+            <span>{drillTitle(drill)}</span>
+            {drill.settings.plannedMinutes ? <strong>{drill.settings.plannedMinutes}<small> min</small></strong> : null}
+          </li>)}
+        </ol>
+      </div>
+      <button type="submit" disabled={saving} className="button button--primary">Start practice</button>
       <details>
-        <summary>{planned.name}</summary>
+        <summary>Session settings</summary>
         <TrainingPlan routine={planned} />
         <button type="button" className="text-button" onClick={() => setPanel("edit")}>Edit Plan</button>
+        {(setup.facility === "range" || setup.facility === "full") && <>
+          <label className="training-check"><input type="checkbox" name="measureCarry" checked={setup.measureCarry} onChange={(e) => change({ measureCarry: e.target.checked })} /> I Can Measure Carry</label>
+          {setup.measureCarry && <ClubChecks clubs={setup.clubs} onChange={(clubs) => change({ clubs })} />}
+        </>}
       </details>
-      {(setup.facility === "range" || setup.facility === "full") && <details>
-        <summary>Equipment</summary>
-        <label className="training-check"><input type="checkbox" name="measureCarry" checked={setup.measureCarry} onChange={(e) => change({ measureCarry: e.target.checked })} /> I Can Measure Carry</label>
-        {setup.measureCarry && <ClubChecks clubs={setup.clubs} onChange={(clubs) => change({ clubs })} />}
-      </details>}
-      <button type="submit" disabled={saving} className="button button--primary">Start practice</button>
     </form>
     <div className="training-links">
       <button type="button" className="text-button" onClick={() => setPanel("benchmark")}>Benchmarks</button>

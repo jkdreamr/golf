@@ -597,6 +597,25 @@
   text-wrap: balance;
 }
 
+.focus-recommendation h2 { font: 680 clamp(1.75rem, 5vw, 3.5rem)/1.04 system-ui, sans-serif; letter-spacing: -.04em; }
+.focus-hero-reading { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; color: var(--ink-secondary); }
+.focus-hero-reading strong { font: 690 clamp(4.5rem, 14vw, 9rem)/1 system-ui, sans-serif; letter-spacing: -.045em; color: var(--ink); }
+.focus-hero-evidence { border-block-start: 1px solid var(--line); }
+.focus-hero-evidence > summary { cursor: pointer; min-height: 44px; padding-block: var(--space-2); color: var(--ink-secondary); }
+@media (min-width: 1200px) {
+  .focus-page:has(.focus-recommendation) { max-width: 1120px; }
+  .focus-recommendation {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .72fr);
+    grid-template-rows: auto auto auto auto;
+    gap: var(--space-4) var(--space-8);
+    padding-block: var(--space-8);
+    align-items: end;
+  }
+  .focus-recommendation h2, .focus-hero-evidence { grid-column: 1 / -1; }
+  .focus-hero-reading { grid-column: 1; grid-row: 2 / span 2; align-self: center; min-height: 14rem; align-content: center; flex-wrap: wrap; }
+  .focus-recommendation > :is(.focus-why, .focus-recommendation-actions) { grid-column: 2; }
+}
+
 .focus-why {
   max-width: 52ch;
   color: var(--ink);

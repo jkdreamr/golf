@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { FACILITY_LABEL, type Facility, type FocusRecommendation, type PracticeContext } from "../../intelligence/goals";
 import { Button } from "../ui/primitives";
+import { reading, readingUnit } from "./readings";
 
 function stepLine({ next }: FocusRecommendation) {
   const place = FACILITY_LABEL[next.facility].toLowerCase();
@@ -12,22 +13,31 @@ export function Recommendation({ recommendation, busy, onStart, onDismiss, onCho
   recommendation: FocusRecommendation; busy: boolean;
   onStart: () => void; onDismiss: () => void; onChoose: () => void; onPractice: () => void;
 }) {
-  const { what, why, evidence, next } = recommendation;
+  const { what, why, evidence, next, goal } = recommendation;
+  const { value, unit } = goal.recent;
   return <section className="focus-recommendation" aria-labelledby="focus-recommendation-title">
     <h2 id="focus-recommendation-title" tabIndex={-1}>{what}</h2>
+    {value !== null && <p className="focus-hero-reading">
+      <strong>{reading(value, unit, false)}</strong>{unit !== "proportion" && <span>{readingUnit(unit)}</span>}
+    </p>}
     <p className="focus-why">{why}</p>
-    <ul className="focus-evidence-lines" aria-label="Evidence">
-      {evidence.map((line) => <li key={line}>{line}</li>)}
-    </ul>
-    <div className="focus-next-row focus-recommendation-next">
-      <div><strong>{next.title}</strong><p className="focus-secondary">{next.detail}</p><p className="focus-secondary">{stepLine(recommendation)}</p></div>
-      <button type="button" className="text-button focus-step-time" onClick={onPractice}>Edit practice</button>
-    </div>
     <div className="focus-recommendation-actions">
       <Button disabled={busy} onClick={onStart}>Start focus</Button>
-      <Button tone="quiet" disabled={busy} onClick={onDismiss}>Not now</Button>
-      <Button tone="quiet" disabled={busy} onClick={onChoose}>Choose another</Button>
     </div>
+    <details className="focus-hero-evidence">
+      <summary>Evidence and options</summary>
+      <ul className="focus-evidence-lines" aria-label="Evidence">
+        {evidence.map((line) => <li key={line}>{line}</li>)}
+      </ul>
+      <div className="focus-next-row focus-recommendation-next">
+        <div><strong>{next.title}</strong><p className="focus-secondary">{next.detail}</p><p className="focus-secondary">{stepLine(recommendation)}</p></div>
+        <button type="button" className="text-button focus-step-time" onClick={onPractice}>Edit practice</button>
+      </div>
+      <div className="focus-recommendation-actions">
+        <Button tone="quiet" disabled={busy} onClick={onDismiss}>Not now</Button>
+        <Button tone="quiet" disabled={busy} onClick={onChoose}>Choose another</Button>
+      </div>
+    </details>
   </section>;
 }
 

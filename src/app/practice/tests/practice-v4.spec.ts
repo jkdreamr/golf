@@ -35,7 +35,9 @@ test("compiled practice remembers setup, allows plan editing and can skip a dril
   await page.reload();
   await expect(page.getByRole("radio", { name: "20 min", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Full Facility", exact: true })).toBeChecked();
-  await page.getByText("Practice Session", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Practice Session", exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Session timeline" })).toBeVisible();
+  await page.getByText("Session settings", { exact: true }).click();
   await expect(page.getByRole("list").filter({ hasText: /holed at each distance/ })).toContainText("Lag putting");
   await page.getByRole("button", { name: "Edit Plan" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Green Session");
@@ -72,6 +74,7 @@ test("course page opens modeled rehearsal with immediate range controls; unmappe
   await entry.click();
   await expect(page.getByRole("heading", { name: "Course Rehearsal" })).toBeVisible();
   const choices = page.getByRole("list", { name: "Modeled Targets" });
+  await expect(page.getByRole("link", { name: /Hole \d+ Map Source/ })).toBeVisible();
   await expect(choices.getByRole("button").first()).toHaveText(/Hole \d+\s*Approach\s*\d+ yd/);
   await expect(page.getByText("Modeled Target.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Start Rehearsal" }).click();
@@ -120,6 +123,7 @@ test("course page opens modeled rehearsal with immediate range controls; unmappe
 
 test("rehearsal uses a verified tee from the course catalog", async ({ page }) => {
   await page.goto("/#yardage?course=way-23631855&view=rehearsal");
+  await page.locator(".rehearsal-settings summary").click();
   const tees = page.getByLabel("Tee", { exact: true });
   await expect(tees.getByRole("option", { name: "Black", exact: true })).toBeAttached();
   await tees.selectOption({ label: "Black" });

@@ -20,6 +20,21 @@ const scoreNames: Record<number, string> = {
   [-3]: "Albatross", [-2]: "Eagle", [-1]: "Birdie", 0: "Par", 1: "Bogey", 2: "Double Bogey", 3: "Triple Bogey",
 };
 
+function PocketScore({ score, par, blocked, onScore }: { score: number | null; par: number | null; blocked: boolean; onScore: (value: number) => void }) {
+  const [draft, setDraft] = useState<number>();
+  const value = draft ?? Math.max(1, Math.min(15, score ?? par ?? 4));
+  return <div className="pocket-score" role="group" aria-label="Strokes">
+    <button type="button" className="pocket-score__reading" aria-label={`Record ${value} ${value === 1 ? "stroke" : "strokes"}`}
+      disabled={blocked} onClick={() => { setDraft(undefined); onScore(value); }}>
+      <strong>{value}</strong><span>{score === value ? "Recorded" : "Tap to score"}</span>
+    </button>
+    <div className="play-recorder__stepper">
+      <button type="button" aria-label="Decrease strokes" disabled={blocked || value <= 1} onClick={() => setDraft(value - 1)}>−</button>
+      <button type="button" aria-label="Increase strokes" disabled={blocked || value >= 15} onClick={() => setDraft(value + 1)}>+</button>
+    </div>
+  </div>;
+}
+
 export function HoleEntry({ round, order, index, tournament, status, canUndo, blocked, style, preferredFields, onPocketScore, onShots, onRetry, onRecord, onSelect, onBack, onNext, onMore, onUndo }: {
   round: Round; order: number[]; index: number; tournament: boolean; status: string; canUndo: boolean; blocked: boolean;
   onRetry: () => void; onRecord: (changes: HolePatch) => void; onSelect: (index: number) => void;
@@ -153,13 +168,10 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
         })}
       </div>
       <div className="play-recorder__fields">
-        {pocket ? <div className="pocket-scores" role="group" aria-label="Strokes">
-          {Array.from({ length: 15 }, (_, i) => i + 1).map((value) => <button key={value} type="button" disabled={blocked}
-            aria-pressed={hole.score === value} onClick={() => {
-              if (next !== undefined) setFlight(next);
-              onPocketScore(value);
-            }}>{value}</button>)}
-        </div> : finished ? <p className="play-recorder__receipt" role="status">
+        {pocket ? <PocketScore score={hole.score} par={hole.par} blocked={blocked} onScore={(value) => {
+          if (next !== undefined) setFlight(next);
+          onPocketScore(value);
+        }} /> : finished ? <p className="play-recorder__receipt" role="status">
           <span className="sr-only">Hole complete{delta !== null ? `: ${resultName}` : ""}. </span>
           <strong>{score} {score === 1 ? "Stroke" : "Strokes"}</strong>
           {hole.putts !== null && <span>{hole.putts} {hole.putts === 1 ? "Putt" : "Putts"}</span>}
