@@ -56,6 +56,7 @@ describe("Putting profile", () => {
     expect(plot.querySelectorAll(".viz-putting-point")).toHaveLength(2);
     expect(plot.querySelectorAll(".viz-putting-interval")).toHaveLength(2);
     expect(plot.querySelector(".viz-putting-curve, .viz-putting-band")).toBeNull();
+    expect(plot.querySelectorAll(".viz-putting-interval[data-current]")).toHaveLength(1);
     expect(profile.getByRole("button", { name: /≤3 ft.*n 1.*100%/ })).toBeVisible();
     expect(profile.getByRole("button", { name: /6–10 ft.*n 1.*0%/ })).toBeVisible();
     view.unmount();

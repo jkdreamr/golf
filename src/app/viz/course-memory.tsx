@@ -32,10 +32,8 @@ function MemoryDiorama({ id, hole, value }: { id: string; hole: number; value: s
   return <details className="viz-memory-map" onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
     <summary>Hole Diorama</summary>
     {opened && (geometry ? <figure>
-      <div className="viz-memory-map__art">
-        <Suspense fallback={<p>Loading Hole Diorama…</p>}><HoleDiagram key={hole} hole={geometry} /></Suspense>
-        <figcaption>Hole {hole} · {value}</figcaption>
-      </div>
+      <figcaption><strong>Hole {hole}</strong> · {value}</figcaption>
+      <Suspense fallback={<p>Loading Hole Diorama…</p>}><HoleDiagram key={hole} hole={geometry} /></Suspense>
       <a href={osmCopyright}>© OpenStreetMap Contributors</a>
     </figure> : <p>{pack || unavailable ? "No mapped geometry for this hole." : "Loading Hole Diorama…"}</p>)}
   </details>;

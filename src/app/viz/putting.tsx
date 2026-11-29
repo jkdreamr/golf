@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PracticeSession, Round } from "../../domain/types";
 import { practiceResults } from "../../stats/explorer";
 import { formatPercent } from "../common";
@@ -17,7 +17,6 @@ const interval = ({ hits, recorded }: PuttingBucket) => wilson(hits, recorded)?.
 function PuttingSurface({ rows, active, select }: {
   rows: PuttingBucket[]; active: number; select: (i: number) => void;
 }) {
-  const clipId = useId();
   const plotRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 390, height: 300 });
   useLayoutEffect(() => {
@@ -56,29 +55,21 @@ function PuttingSurface({ rows, active, select }: {
       value={active} disabled={rows.length < 2} aria-valuetext={current.label}
       onChange={(event) => select(event.currentTarget.valueAsNumber)} />
     <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true" data-testid="putting-plot" {...pointer}>
-      <defs>
-        <clipPath id={clipId}><rect x={left} y={top} width={right - left} height={bottom - top} rx="10" /></clipPath>
-      </defs>
-      <rect className="viz-putting-green" x={left} y={top} width={right - left} height={bottom - top} rx="10" />
-      <g className="viz-putting-arcs" clipPath={`url(#${clipId})`}>
-        {marks.slice(1).map((feet) => <circle key={feet} cx={left} cy={bottom} r={x(feet) - left} />)}
-      </g>
       <g className="viz-putting-axis">
         <text className="viz-putting-axis-title" x={left} y={top - 11}>Make rate</text>
         {rates.map((fraction) => <g key={fraction}>
           <line x1={left} x2={right} y1={y(fraction)} y2={y(fraction)} />
           <text x={left - 10} y={y(fraction)} dy=".32em" textAnchor="end">{formatPercent(fraction)}</text>
         </g>)}
-        {marks.filter((feet) => right - x(feet) > 34).map((feet) => <text key={feet} x={x(feet)} y={bottom + 19}
-          textAnchor="middle">{feet}</text>)}
+        {marks.filter((feet) => right - x(feet) > 34).map((feet) => <g key={feet}>
+          <line x1={x(feet)} x2={x(feet)} y1={top} y2={bottom} />
+          <text x={x(feet)} y={bottom + 19} textAnchor="middle">{feet}</text>
+        </g>)}
         <text x={right} y={bottom + 19} textAnchor="end">{maxFeet} ft</text>
-      </g>
-      <g className="viz-putting-cup">
-        <ellipse cx={left} cy={bottom} rx="6" ry="3" />
       </g>
       {plot.map(({ key, feet, bounds }) => {
         const at = x(feet), low = y(bounds[0]), high = y(bounds[1]);
-        return <path key={key} className="viz-putting-interval"
+        return <path key={key} className="viz-putting-interval" data-current={key === current.key || undefined}
           d={`M${at} ${high}V${low}M${at - 4} ${low}h8M${at - 4} ${high}h8`} />;
       })}
       {cursor !== null && <g className="viz-putting-cursor">

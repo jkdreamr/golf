@@ -27,6 +27,7 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
     onInspectPoint?.(row.point.id);
   });
   const average = weightedAverage(points);
+  const singleRound = rows.length === 1;
   const value = aggregate === undefined ? active?.value : aggregate;
   const readingBasis = aggregate === undefined ? basis : averageBasis ?? basis;
   const label = (value: number, digits = 2) => {
@@ -65,15 +66,15 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
     }
   }
   const axisLabel = (tick: number) => unit === "percent" ? formatPercent(tick) : label(tick / displayScale, Number.isInteger(tick) ? 0 : 1);
-  return <div className="viz-terrain">
+  return <div className="viz-terrain" data-single-round={singleRound || undefined}>
     <div className="viz-terrain-layout">
       <div className="viz-terrain-plot">
         <div className="viz-terrain-axes" aria-hidden="true">
           {terrainTicks(low, high).map((tick) => <span key={tick} style={{ top: `${y(tick)}%` }}>{axisLabel(tick)}</span>)}
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" {...scrub.surface((event) => {
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" {...(!singleRound && scrub.surface((event) => {
             const p = svgPoint(event);
             return p ? positions.reduce((best, _, i) => Math.abs(x(i) - p.x) < Math.abs(x(best) - p.x) ? i : best, index) : null;
-          })}>
+          }))}>
             {terrainTicks(low, high).map((tick) => <path key={tick} className="viz-terrain-level" d={`M0 ${y(tick)}H100`} />)}
             {months.map(({ x, date }) => <path key={date} className="viz-terrain-level" d={`M${x} 94v3`} />)}
             {target !== null && <path className="chart-target" d={`M0 ${y(target * displayScale)}H100`} />}
@@ -85,13 +86,15 @@ export function SeasonTerrain(props: SeasonTerrainProps) {
               </g>;
             })}
             {rows.map((point, i) => <path key={point.id} className="viz-terrain-point" d={`M${x(i)},${y(point.value * displayScale)}h.001`} />)}
-            <path className="viz-terrain-cursor" d={`M${x(index)},4V94`} />
+            {!singleRound && <path className="viz-terrain-cursor"
+              d={`M${x(index)},4V94M0,${y(active.value * displayScale)}H${x(index)}`} />}
             <path className="viz-terrain-point" data-current="true" d={`M${x(index)},${y(active.value * displayScale)}h.001`} />
           </svg>
         </div>
-        <div className="viz-terrain-dates" aria-hidden="true">{months.map(({ x, date, showYear }) =>
-          <span key={date} style={{ left: `${x}%` }}>{formatDate(date, { month: "short", year: showYear ? "2-digit" : undefined, timeZone: "UTC" })}</span>)}</div>
-        <input {...scrub.range("Select Round on Chart", `${active.label}: ${label(active.value)}${basis ? ` ${basis.toLowerCase()}` : ""}`)} />
+        {months.length > 0 && <div className="viz-terrain-dates" aria-hidden="true">{months.map(({ x, date, showYear }) =>
+          <span key={date} style={{ left: `${x}%` }}>{formatDate(date, { month: "short", year: showYear ? "2-digit" : undefined, timeZone: "UTC" })}</span>)}</div>}
+        <input {...scrub.range("Select Round on Chart", `${active.label}: ${label(active.value)}${basis ? ` ${basis.toLowerCase()}` : ""}`)}
+          {...(singleRound && { disabled: true, className: "sr-only" })} />
       </div>
       <aside className="viz-terrain-panel" aria-label="Terrain detail">
         <h2>{heading}</h2>

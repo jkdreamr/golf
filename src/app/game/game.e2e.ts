@@ -94,6 +94,7 @@ test("labels nine-hole normalization and displays only measured putting distance
   await expect(profile.getByRole("slider")).toHaveAttribute("aria-valuetext", "12 ft");
   if (info.project.metadata.screenshots) {
     console.log(`Putting Profile → measured distance: 2 actions / ${Date.now() - puttingStart}ms`);
+    await expect(profile.locator(".viz-putting-reading strong [aria-hidden=true]")).toHaveText("0%");
     await plot.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath("sparse-putting-profile.png"), animations: "disabled", scale: "css" });
   }
@@ -263,6 +264,10 @@ test("downloads a Course Passport and Round Receipt with explicit privacy choice
   await page.locator("summary").filter({ hasText: /^Course Passport$/ }).click();
   const passport = page.getByRole("img", { name: "Course Passport preview" });
   await expect(passport).toContainText("Course 1");
+  expect(await passport.evaluate((element) => {
+    const { width, height } = (element as unknown as SVGSVGElement).viewBox.baseVal;
+    return height < width;
+  })).toBe(true);
   await expect(passport).not.toContainText("Laurel Ridge");
   await page.getByRole("checkbox", { name: "Course Names" }).check();
   await expect(passport).toContainText("Laurel Ridge");

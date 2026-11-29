@@ -39,6 +39,8 @@ describe("Season terrain", () => {
       expect(detail.getAllByText("—")).toHaveLength(2);
       expect(view.getByRole("slider")).toHaveAttribute("max", "0");
       expect(view.getByRole("slider")).toHaveValue("0");
+      expect(view.getByRole("slider")).toBeDisabled();
+      expect(view.container.querySelector(".viz-terrain-cursor")).toBeNull();
       expect(view.container.querySelector(".viz-terrain-surface")).toBeNull();
     } finally {
       vi.unstubAllGlobals();

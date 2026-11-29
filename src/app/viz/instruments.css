@@ -44,10 +44,10 @@
 }
 .viz-compass-plot svg { display: block; width: 100%; max-width: 500px; touch-action: pan-y; }
 .viz-compass-plot svg:not([aria-hidden]) { cursor: crosshair; }
-.viz-compass-grid { fill: none; stroke: var(--line); }
+.viz-compass-grid { fill: none; stroke: var(--line-strong); }
 .viz-compass-grid path, .viz-compass-grid circle, .viz-compass-leader { vector-effect: non-scaling-stroke; }
 .viz-compass-grid path { stroke-dasharray: 2 5; }
-.viz-compass-grid text { fill: var(--ink-secondary); font-size: 13px; paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
+.viz-compass-grid text { fill: var(--ink-secondary); font-size: 14px; paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
 .viz-compass-sector { cursor: pointer; }
 .viz-compass-hit { fill: transparent; }
 .viz-compass-wedge {
@@ -131,15 +131,13 @@
 .viz-compact-segments .segment { min-height: 44px; padding-inline: var(--space-3); font-size: var(--text-label); }
 .viz-putting-plot { position: relative; min-width: 0; height: 300px; }
 .viz-putting-plot svg { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: ew-resize; }
-.viz-putting-green { fill: var(--surface-muted); fill-opacity: .32; }
-.viz-putting-arcs { fill: none; stroke: var(--line); }
-.viz-putting-arcs circle, .viz-putting-axis line, .viz-putting-interval, .viz-putting-cursor line,
+.viz-putting-axis line, .viz-putting-interval, .viz-putting-cursor line,
 .viz-putting-point { vector-effect: non-scaling-stroke; }
 .viz-putting-axis text { fill: var(--ink-secondary); font-size: 12px; }
 .viz-putting-axis .viz-putting-axis-title { fill: var(--ink); font-size: 11px; font-weight: 600; }
 .viz-putting-axis line { stroke: var(--line); stroke-dasharray: 2 4; }
-.viz-putting-cup ellipse { fill: var(--surface); stroke: var(--ink-secondary); }
 .viz-putting-interval { fill: none; stroke: var(--ink-secondary); stroke-width: 1.5px; stroke-linecap: round; }
+.viz-putting-interval[data-current] { stroke: var(--chart-ink); stroke-width: 2px; }
 .viz-putting-point { fill: var(--chart-ink); stroke: var(--surface); stroke-width: 1.25px; }
 .viz-putting-halo { fill: var(--surface); stroke: var(--chart-ink); stroke-opacity: .35; vector-effect: non-scaling-stroke; }
 .viz-putting-cursor { fill: var(--chart-ink); stroke: var(--chart-ink); }
@@ -189,7 +187,7 @@
   width: 100%; min-height: 44px; padding: 0; text-align: start; cursor: pointer; border: 0;
   border-radius: var(--radius-sm); color: var(--ink); background: transparent; font: inherit;
 }
-.viz-atlas-row[aria-pressed="true"] { background: var(--surface-muted); }
+.viz-atlas-row[aria-pressed="true"] { background: var(--surface-muted); box-shadow: inset 0 -1px var(--line-strong); }
 .viz-atlas-row > span { padding-inline-start: 3px; font-weight: 600; overflow-wrap: anywhere; font-size: var(--text-label); }
 .viz-atlas-row svg, .viz-atlas-gap svg { display: block; width: 100%; }
 .viz-atlas-row svg { height: 42px; }
@@ -218,6 +216,11 @@
 @keyframes viz-ridge-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @media (prefers-reduced-motion: reduce) { .viz-atlas-ridge { animation: none; } }
 .viz-distance-panel { min-width: 0; border-block-start: 1px solid var(--line); padding-block: var(--space-3); }
+.viz-atlas-row[aria-pressed="true"] ~ .viz-distance-panel {
+  border-block: 0 1px solid var(--line);
+  padding-inline: var(--space-2);
+  margin-block-end: var(--space-2);
+}
 .viz-distance-panel h3, .viz-distance-panel p, .viz-distance-panel dl, .viz-distance-panel dd { margin: 0; }
 .viz-distance-panel h3 { font-size: 1rem; }
 .viz-distance-panel p, .viz-distance-panel dt { color: var(--ink-secondary); font-size: var(--text-label); }

@@ -6,19 +6,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-.viz-share { min-width: 0; border-block: 1px solid var(--line); margin-block: var(--space-3); }
+.viz-share { min-width: 0; container: viz-share / inline-size; border-block: 1px solid var(--line); margin-block: var(--space-3); }
 .viz-share > summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-weight: 650; }
 .viz-share :is(summary, button, input):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
-.viz-share__layout { display: grid; align-items: start; gap: var(--space-3); padding-bottom: var(--space-3); }
-.viz-share__preview { display: block; width: 100%; max-width: 540px; height: auto; }
+.viz-share__layout { display: grid; align-items: start; gap: var(--space-4); padding-bottom: var(--space-4); }
+.viz-share__preview { display: block; width: 100%; max-width: 420px; height: auto; }
 .viz-share__controls { min-width: 0; }
 .viz-share__controls fieldset { border: 0; margin: 0 0 var(--space-2); padding: 0; min-inline-size: 0; }
 .viz-share__controls legend { font-weight: 600; }
 .viz-share__controls label { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
 .viz-share__controls label input { flex: 0 0 auto; }
-.journal-passport { container-type: inline-size; }
-@container (min-width: 620px) {
-  .viz-share__layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.viz-share__controls > button { width: 100%; }
+@container viz-share (min-width: 560px) {
+  .viz-share__layout { grid-template-columns: minmax(0, 420px) minmax(0, 260px); gap: var(--space-6); }
+  .viz-share__controls > button { width: auto; }
 }
 .viz-terrain { container: viz-terrain / inline-size; display: grid; gap: var(--space-3); }
 .viz-terrain-layout { display: grid; gap: var(--space-3); align-items: start; }
@@ -33,7 +34,8 @@
 .viz-terrain-ridge { stroke: var(--chart-ink); stroke-width: 1.5px; }
 .viz-terrain-point { stroke: var(--ink-secondary); stroke-width: 5px; stroke-linecap: round; }
 .viz-terrain-point[data-current="true"] { stroke: var(--chart-ink); stroke-width: 10px; }
-.viz-terrain-cursor { stroke: var(--line-strong); }
+.viz-terrain-cursor { stroke: var(--ink-secondary); stroke-dasharray: 3 4; opacity: .6; }
+[data-single-round] .viz-terrain-axes svg { height: clamp(140px, 23cqi, 205px); cursor: default; }
 .viz-terrain-panel { border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
 .viz-terrain-panel :is(h2, p, dl, dd) { margin: 0; }
 .viz-terrain-panel h2 { font-size: var(--text-body); letter-spacing: 0; }
@@ -81,8 +83,8 @@
 
 .viz-signature { width: 100%; margin: 0; align-self: start; }
 .viz-signature__art { display: block; max-width: 100%; height: auto; }
-.viz-signature__control { cursor: crosshair; border-radius: var(--radius-md); }
-.viz-signature__control .viz-signature__art { width: 100%; touch-action: pan-y; user-select: none; }
+.viz-signature__control { margin: 0; border-radius: var(--radius-md); }
+.viz-signature__control .viz-signature__art { width: 100%; cursor: crosshair; touch-action: pan-y; user-select: none; }
 .viz-signature__art path { fill: none; }
 .viz-signature__art .viz-signature__selection { fill: var(--accent-soft); }
 .viz-signature__baseline { stroke: var(--line-strong); stroke-width: .8; stroke-dasharray: 2 2; }
@@ -163,13 +165,12 @@
 .viz-memory-map > summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-weight: 600; }
 .viz-memory-map figure { margin: 0; }
 .viz-memory-map figure > a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-label); }
-.viz-memory-map__art { position: relative; }
-.viz-memory-map .hole-diagram { height: clamp(370px, 55svh, 540px); }
+.viz-memory-map .hole-diagram { height: clamp(315px, 53svh, 520px); }
 .viz-memory-map .hole-zoom { top: 12px; }
-.viz-memory-map figcaption { position: absolute; top: 12px; left: 64px; max-width: calc(100% - 128px); margin: 0; padding: 4px 8px; background: var(--surface); color: var(--ink); pointer-events: none; }
+.viz-memory-map figcaption { margin-block-end: var(--space-2); color: var(--ink-secondary); font-size: var(--text-label); }
+.viz-memory-map figcaption strong { color: var(--ink); }
 @media (max-width: 760px) {
   .viz-memory-map .hole-zoom { top: auto; bottom: 12px; }
-  .viz-memory-map figcaption { left: 12px; max-width: calc(100% - 24px); }
 }
 @container viz-memory (min-width: 720px) {
   .viz-memory__layout { grid-template-columns: minmax(0, 13fr) minmax(0, 7fr); }

@@ -152,11 +152,13 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
     </g>}
   </svg>;
   if (thumb) return svg;
-  return <figure className="viz-signature" style={{ maxWidth: size }}>
-    <div className="viz-signature__control">{svg}<input {...scrub.range("Select signature hole", describe, 1)} /></div>
-    <figcaption>
-      <span><strong>{describe}</strong>{current.miss ? ` · Miss ${current.miss}` : ""}</span>
-    </figcaption>
+  return <div className="viz-signature">
+    <figure className="viz-signature__control" style={{ maxWidth: size }}>
+      {svg}<input {...scrub.range("Select signature hole", describe, 1)} />
+      <figcaption>
+        <span><strong>{describe}</strong>{current.miss ? ` · Miss ${current.miss}` : ""}</span>
+      </figcaption>
+    </figure>
     <p className="viz-legend">{scored}/{sectors.length} holes</p>
     {round.status === "complete" && <RoundReceipt key={round.id} round={round} sectors={sectors} />}
     <VizData label="Signature data">
@@ -167,5 +169,5 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
         </tr>)}</tbody>
       </table>
     </VizData>
-  </figure>;
+  </div>;
 }

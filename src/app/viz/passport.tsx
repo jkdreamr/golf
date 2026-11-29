@@ -27,7 +27,8 @@ export function CoursePassport({ rounds, year }: { rounds: readonly Round[]; yea
   const visits = courses.reduce((total, course) => total + course.visits, 0);
   if (!courses.length) return null;
   const visible = courses.slice(0, 6);
-  return <ShareImage title="Course Passport" filename="pin-course-passport.png"
+  const height = 328 + (visible.length - 1) * 41;
+  return <ShareImage title="Course Passport" filename="pin-course-passport.png" height={height}
     fields={[{ id: "courses", label: "Course Names" }]}>
     {(included) => <g fill="#19372d">
       <text x="32" y="145" fontSize="54" fontWeight="650">{courses.length}</text>
@@ -43,8 +44,9 @@ export function CoursePassport({ rounds, year }: { rounds: readonly Round[]; yea
           <text x="476" y="0" textAnchor="end" fontSize="18">{visits}</text>
         </g>;
       })}
-      <text x="32" y="502" fontSize="19">{courses.length > visible.length ? "Six Most Played Courses" : "Completed Rounds by Course"}</text>
-      <text x="508" y="502" textAnchor="end" fontSize="19">{year}</text>
+      <path d={`M32 ${height - 64}H508`} stroke="#6c776c" />
+      <text x="32" y={height - 30} fontSize="19">{courses.length > visible.length ? "Six Most Played Courses" : "Completed Rounds by Course"}</text>
+      <text x="508" y={height - 30} textAnchor="end" fontSize="19">{year}</text>
     </g>}
   </ShareImage>;
 }
