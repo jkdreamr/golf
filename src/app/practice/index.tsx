@@ -6,18 +6,17 @@ import { finishPractice, startPractice } from "../../data/practice";
 import { updatePreferences } from "../../data/preferences";
 import { suggestGoals } from "../../intelligence/goals";
 import { isTournamentRecording } from "../../intelligence/ask-pin";
-import { startFocusPractice } from "../../intelligence/practice-bridge";
 import { sessionPlan } from "../../practice/plan";
 import { describeConfig, drillTitle, PROTOCOLS, readConfig } from "../../practice/protocols";
 import { bestRate, comparableResults, personalBests, rateValue, sessionHeadline } from "../../practice/results";
 import { canResume, sessionMinutes, sessionRoutine } from "../../practice/session";
-import { EmptyState, formatDate, Icon } from "../common";
+import { formatDate, Icon } from "../common";
 import { Skeleton } from "../ui/primitives";
-import { routeHref } from "../shell/router";
 import { useFocusState } from "../focus/use-focus-state";
 import { RoutineEditor } from "./editor";
 import { DrillResult } from "./results";
 import { AttemptLog, PracticeRunner } from "./runner";
+import { PracticePlanner } from "./setup";
 import "./practice.css";
 
 type Selection = { kind: "routine"; id: string } | { kind: "session"; id: string } | null;
@@ -42,7 +41,7 @@ function routineSummary(routine: PracticeRoutine): string {
   return `${routine.category} · ${routine.drills.length} ${routine.drills.length === 1 ? "drill" : "drills"}`;
 }
 
-export function PracticePage({ rounds, resumeId, onResumeExit }: { rounds: readonly Round[]; resumeId?: string; onResumeExit?: () => void }) {
+export function PracticePage({ rounds, planningReady = true, resumeId, onResumeExit }: { rounds: readonly Round[]; planningReady?: boolean; resumeId?: string; onResumeExit?: () => void }) {
   const storedRoutines = usePracticeRoutines();
   const storedSessions = usePracticeSessions();
   const preferences = usePreferences();
@@ -92,11 +91,13 @@ export function PracticePage({ rounds, resumeId, onResumeExit }: { rounds: reado
   const active = selection;
   const selectedRoutine = active?.kind === "routine" ? routines.find((item) => item.id === active.id) : undefined;
   const selectedSession = active?.kind === "session" ? sessions.find((item) => item.id === active.id) : undefined;
-  const goals = useMemo(() => focus && !isTournamentRecording(rounds) ? suggestGoals(rounds, sessions, new Date()) : null, [focus, rounds, sessions]);
+  const goals = useMemo(() => planningReady && focus && !isTournamentRecording(rounds) ? suggestGoals(rounds, sessions, new Date()) : null, [focus, planningReady, rounds, sessions]);
   const suggested = goals?.suggested.filter(({ goal }) => !focus?.dismissedSuggestions.includes(goal.id));
   const focusGoal = focus?.active ? [...(goals?.suggested.map(({ goal }) => goal) ?? []), ...(goals?.selectable ?? [])].find((goal) => goal.id === focus.active?.goalId) : suggested?.[0]?.goal;
-  const recommendation = ordered.find((routine) => favorites.includes(routine.id)) ?? ordered.find((routine) => routine.id === "routine-putting-ladder") ?? ordered[0];
-  const resumable = [...unfinished].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).find(canResume);
+  const tournament = isTournamentRecording(rounds);
+  const trainingGoal = focusGoal?.practiceRequest.drillKinds.length ? { id: focusGoal.id, title: focusGoal.title, kinds: focusGoal.practiceRequest.drillKinds } : undefined;
+  const canRun = (session: PracticeSession) => canResume(session) && (!tournament || !session.focus && session.routineSnapshot?.category !== "Rehearsal" && !session.routineSnapshot?.drills.some((drill) => drill.settings.compiled));
+  const resumable = [...unfinished].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).find(canRun);
 
   function select(next: Selection) {
     if (!wide && next && !selection) history.pushState({ practice: true }, "");
@@ -104,22 +105,12 @@ export function PracticePage({ rounds, resumeId, onResumeExit }: { rounds: reado
   }
   function back() { if ((history.state as { practice?: unknown } | null)?.practice) history.back(); else setSelection(null); }
 
-  async function begin(routine: PracticeRoutine) {
+  async function begin(routine: PracticeRoutine, focusTitle: string | null = null) {
     if (starting.current) return;
     starting.current = true;
     setError("");
-    try { setRunning(await startPractice(routine)); }
+    try { setRunning(await startPractice(routine, focusTitle)); }
     catch { setError("Practice could not start. Check storage and try again."); }
-    finally { starting.current = false; }
-  }
-  async function beginFocus() {
-    if (!focusGoal || starting.current) return;
-    starting.current = true;
-    setError("");
-    try {
-      const id = await startFocusPractice({ ...focusGoal.practiceRequest, focusTitle: focusGoal.title });
-      location.hash = routeHref("practice", { session: id });
-    } catch { setError("Practice could not start."); }
     finally { starting.current = false; }
   }
   async function toggleFavorite(id: string) {
@@ -131,26 +122,30 @@ export function PracticePage({ rounds, resumeId, onResumeExit }: { rounds: reado
 
   if (running) {
     const routine = sessionRoutine(running);
-    if (routine) return <PracticeRunner key={running.id} session={running} routine={routine} sessions={sessions} onSessionChange={setRunning}
+    if (routine && (!tournament || !running.focus && routine.category !== "Rehearsal" && !routine.drills.some((drill) => drill.settings.compiled))) return <PracticeRunner key={running.id} session={running} routine={routine} sessions={tournament ? [] : sessions} onSessionChange={setRunning}
       onPause={() => { setRunning(null); onResumeExit?.(); }}
       onDone={() => { const id = running.id; setRunning(null); onResumeExit?.(); select({ kind: "session", id }); }}
-      onRepeat={(snapshot) => void begin(snapshot)} />;
+      onRepeat={(snapshot) => void begin(snapshot, running.focus)} />;
   }
 
   const loading = !storedRoutines || !storedSessions;
-  const nextSession = resumable?.routineName ?? focusGoal?.title ?? recommendation?.name;
   const list = <div className="ps-list">
-    <section className="ps-recommended" aria-label={resumable ? "In progress" : "Recommended practice"}>
-      <h2>{nextSession ?? "Next session"}</h2>
-      {(resumable || focusGoal || recommendation) && <button type="button" className="button button--primary" onClick={() => resumable ? setRunning(resumable) : focusGoal ? void beginFocus() : recommendation && void begin(recommendation)}>{resumable ? "Resume practice" : "Start practice"}</button>}
-      <a className="text-button" href={routeHref("practice", { view: "focus" })}>{focus?.active ? "Practice goal" : "Set goal"}</a>
-    </section>
+    {resumable ? <section className="ps-recommended" aria-label="In progress">
+      <h2>{resumable.routineName}</h2>
+      <button type="button" className="button button--primary" onClick={() => setRunning(resumable)}>Resume practice</button>
+      {!tournament && planningReady && preferences && <details><summary>Plan Another Session</summary>
+        <PracticePlanner filters={preferences.filters} sessions={sessions} goal={trainingGoal} hasActiveGoal={Boolean(focus?.active)}
+          needs={suggested?.flatMap(({ goal }) => goal.practiceRequest.drillKinds)} onStart={begin} />
+      </details>}
+    </section> : tournament ? <p>Practice planning is paused in Tournament Mode.</p>
+      : planningReady && preferences && storedSessions ? <PracticePlanner filters={preferences.filters} sessions={sessions} goal={trainingGoal} hasActiveGoal={Boolean(focus?.active)}
+        needs={suggested?.flatMap(({ goal }) => goal.practiceRequest.drillKinds)} onStart={begin} /> : <Skeleton label="Loading practice setup" />}
     {unfinished.some((session) => session !== resumable) && <section aria-labelledby="ps-active">
       <h2 id="ps-active">In progress</h2>
       <div className="pin-group">{unfinished.filter((session) => session !== resumable).map((session) => {
         const routine = sessionRoutine(session);
         const plan = routine ? sessionPlan(routine, session) : null;
-        return canResume(session) ? <button key={session.id} type="button" className="pin-row ps-resume" onClick={() => setRunning(session)}>
+        return canResume(session) && !canRun(session) ? <p key={session.id}>{session.routineName}: Paused in Tournament Mode.</p> : canRun(session) ? <button key={session.id} type="button" className="pin-row ps-resume" onClick={() => setRunning(session)}>
           <span className="pin-row__copy"><strong>{session.routineName}</strong><small>{plan ? `${plan.recorded} of ${plan.planned} attempts · started ${shortDate(session.startedAt)}` : ""}</small></span>
           <span className="ps-resume__go">Resume</span>
         </button> : <div key={session.id} className="pin-row">
@@ -196,14 +191,13 @@ export function PracticePage({ rounds, resumeId, onResumeExit }: { rounds: reado
     onDelete={async () => { await db.routines.delete(selectedRoutine.id); if (favorites.includes(selectedRoutine.id)) await toggleFavorite(selectedRoutine.id); setSelection(null); }}
     onSession={(id) => setSelection({ kind: "session", id })} />
     : selectedSession ? <SessionDetail session={selectedSession} sessions={sessions} onBack={back}
-      onResume={canResume(selectedSession) ? () => setRunning(selectedSession) : undefined}
-      onRepeat={sessionRoutine(selectedSession) ? () => void begin(sessionRoutine(selectedSession)!) : undefined} /> : null;
+      onResume={canRun(selectedSession) ? () => setRunning(selectedSession) : undefined}
+      onRepeat={!tournament && sessionRoutine(selectedSession) ? () => void begin(sessionRoutine(selectedSession)!, selectedSession.focus) : undefined} /> : null;
 
   return <div ref={root} className="page-content ps-library" data-wide={wide || undefined} data-detail={!wide && detail ? "" : undefined}>
     {(wide || !detail) && <header className="page-heading"><h1>Practice</h1></header>}
     {error && <p className="form-error" role="alert">{error}</p>}
-    {!loading && !routines.length && !sessions.length ? <EmptyState title="No routines yet" action={<button type="button" className="button button--primary" onClick={() => setEditor({})}>New routine</button>} />
-      : wide && detail ? <div className="ps-columns">{list}<div className="ps-inspector" aria-label="Practice details" role="region">{detail}</div></div>
+    {wide && detail ? <div className="ps-columns">{list}<div className="ps-inspector" aria-label="Practice details" role="region">{detail}</div></div>
         : detail ?? list}
     {editor && <RoutineEditor routine={editor.routine} onClose={() => setEditor(null)} onSaved={(routine) => { setEditor(null); setSelection({ kind: "routine", id: routine.id }); }} />}
   </div>;

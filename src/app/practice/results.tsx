@@ -3,6 +3,7 @@ import type { DrillProgress } from "../../practice/plan";
 import { describeConfig, drillTitle, PROTOCOLS, shortSwing } from "../../practice/protocols";
 import { bestRate, clubGaps, isNewBest, rateValue, summarizeDrill, type ComparableResult, type Rate } from "../../practice/results";
 import { formatDate } from "../common";
+import { RehearsalSource } from "../rehearsal/target";
 
 const pct = (rate: Rate | null) => {
   const value = rateValue(rate);
@@ -35,6 +36,11 @@ export function DrillResult({ progress, previous, showConfig = true }: { progres
     <header>
       <h3>{drillTitle(progress.drill)}</h3>
       {showConfig && <p>{describeConfig(progress.config)}</p>}
+      {showConfig && progress.drill.settings.benchmark ? <p>{progress.drill.settings.conditions}. Repeat with the same setup.</p> : null}
+      {showConfig && progress.drill.settings.rehearsal ? <>
+        <p>{progress.drill.settings.rehearsalGeneric ? "Generic Range Targets" : `Modeled Target. ${progress.drill.settings.rehearsalDetail}`}</p>
+        <RehearsalSource drill={progress.drill} />
+      </> : null}
     </header>
     {summary.recorded === 0 ? <p className="ps-muted">No attempts recorded</p> : summary.rate ? <>
       <RateHeadline rate={summary.rate} unit={verbs[progress.drill.kind] ?? "made"} />

@@ -246,7 +246,7 @@ function ApproachChallenge({ session, progress, set, busy, record }: PanelProps)
   const n = progress.attempts.length;
   const target = config ? approachTarget(session.id, progress.drill.id, n, config) : 0;
   const log = (direction: string) => record([draft(progress, set, direction === "hit", {
-    value: target, unit: "yd", target: `${target} yd`, measurements: { target, direction: direction === "hit" ? null : direction, criterion: config?.criterion ?? null, radius: config?.criterion === "radius" ? config.radius : null }
+    value: progress.drill.settings.rehearsal ? null : target, unit: "yd", target: `${target} yd`, measurements: { target, direction: direction === "hit" ? null : direction, criterion: config?.criterion ?? null, radius: config?.criterion === "radius" ? config.radius : null }
   })]);
   useKeys({ enter: () => log("hit"), h: () => log("hit"), arrowup: () => log("long"), arrowdown: () => log("short"), arrowleft: () => log("left"), arrowright: () => log("right") }, !busy);
   if (!config) return null;

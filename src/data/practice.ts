@@ -1,5 +1,33 @@
 import type { PracticeAttempt, PracticeCursor, PracticeRoutine, PracticeSession } from "../domain/types";
+import { isTournamentRecording } from "../intelligence/ask-pin";
+import { FACILITIES, PRACTICE_TIMES, type Facility } from "../practice/compiler";
 import { db } from "./database";
+import { getPreferences } from "./preferences";
+
+export interface PracticeSetup {
+  minutes: number;
+  facility: Facility;
+  clubs: string[];
+  measureCarry: boolean;
+}
+
+export function readPracticeSetup(filters: Awaited<ReturnType<typeof getPreferences>>["filters"] = {}): PracticeSetup {
+  const { practiceTime, practiceFacility, practiceClubs, practiceCarry } = filters;
+  return {
+    minutes: PRACTICE_TIMES.find((minutes) => minutes === practiceTime) ?? 10,
+    facility: typeof practiceFacility === "string" && Object.hasOwn(FACILITIES, practiceFacility) ? practiceFacility as Facility : "green",
+    clubs: typeof practiceClubs === "string" ? practiceClubs.split(",").filter(Boolean) : [],
+    measureCarry: practiceCarry === true
+  };
+}
+
+export function savePracticeSetup(setup: PracticeSetup) {
+  return db.transaction("rw", db.preferences, async () => {
+    const previous = await getPreferences();
+    await db.preferences.put({ ...previous, filters: { ...previous.filters, practiceTime: setup.minutes, practiceFacility: setup.facility,
+      practiceClubs: setup.clubs.join(","), practiceCarry: setup.measureCarry } });
+  });
+}
 
 function id(): string {
   return crypto.randomUUID();
@@ -28,7 +56,11 @@ export async function startPractice(routine: PracticeRoutine, focus: string | nu
     createdAt: now,
     updatedAt: now
   };
-  await db.practiceSessions.add(session);
+  await db.transaction("rw", db.rounds, db.practiceSessions, async () => {
+    if ((focus || routine.category === "Rehearsal" || routine.drills.some((drill) => drill.settings.compiled)) &&
+      isTournamentRecording(await db.rounds.toArray())) throw new Error("Practice planning is paused in Tournament Mode.");
+    await db.practiceSessions.add(session);
+  });
   return session;
 }
 

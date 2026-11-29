@@ -1,4 +1,94 @@
+import type { HoleMap } from "../data/course-catalog";
+import type { CourseTee, PracticeSession, Round } from "../domain/types";
+import { carryDistributions } from "./clubs";
+import type { GoalId } from "./goals";
 import type { EvidenceSample, Measure } from "./types";
+
+export type RehearsalFocus = "greens" | "fairways" | "wedge-distance" | "scrambling";
+export type RehearsalLengthSource = "Verified Scorecard" | "Saved Tee" | "Recorded Scorecard" | "Mapped Estimate";
+export type RehearsalTee = Pick<CourseTee, "id" | "name" | "pars" | "yardages"> & { source: RehearsalLengthSource };
+export interface RehearsalTarget {
+  hole: number | null;
+  par: number | null;
+  yards: number | null;
+  length: number | null;
+  source: RehearsalLengthSource | null;
+  type: "Tee Shot" | "Approach" | "Generic";
+  assumedTeeClub: string | null;
+  recordedCarry: number | null;
+  carrySamples: number;
+  misses: number;
+  opportunities: number;
+  recordId: string | null;
+}
+
+export function rehearsalFocus(goal?: GoalId): RehearsalFocus {
+  if (goal === "fairways" || goal === "wedge-distance" || goal === "scrambling") return goal;
+  return "greens";
+}
+
+export function recordedTees(history: readonly Round[]): RehearsalTee[] {
+  const byTee = new Map<string, RehearsalTee>();
+  for (const round of [...history].sort((a, b) => b.startedAt.localeCompare(a.startedAt))) {
+    if (round.status !== "complete" || !round.teeName.trim() || !round.holes.some(({ yardage }) => validYards(yardage))) continue;
+    const id = round.teeId ?? round.teeName.trim().toLowerCase();
+    const tee = byTee.get(id) ?? { id, name: round.teeName, source: "Recorded Scorecard", pars: [], yardages: [] };
+    for (const hole of round.holes) {
+      const i = hole.number - 1;
+      tee.yardages[i] ??= validYards(hole.yardage) ? hole.yardage : null;
+      tee.pars[i] ??= hole.par;
+    }
+    byTee.set(id, tee);
+  }
+  return [...byTee.values()];
+}
+
+const validYards = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
+
+export function measuredClubs(sessions: readonly PracticeSession[]) {
+  return carryDistributions(sessions.filter(({ routineSnapshotSource }) => routineSnapshotSource === "recorded"))
+    .filter((d) => d.kind === "club-gapping" && d.club && validYards(d.median) && d.n > 0);
+}
+
+export function courseTargets({ maps, tee, history, sessions, teeClub, focus, limit = 3 }: {
+  maps: readonly HoleMap[]; tee?: RehearsalTee; history: readonly Round[]; sessions: readonly PracticeSession[];
+  teeClub: string; focus: RehearsalFocus; limit?: number;
+}): RehearsalTarget[] {
+  const carries = measuredClubs(sessions);
+  const carry = carries.find((item) => item.club === teeClub);
+  const wedge = carries.filter((item) => ["PW", "GW", "SW", "LW"].includes(item.club!));
+  const wedgeRange = wedge.length ? Math.max(...wedge.map((item) => item.median!)) : null;
+  const courseRounds = [...history].filter(({ status, teeName }) => status === "complete" && (!tee || teeName.trim().toLowerCase() === tee.name.trim().toLowerCase()))
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const holes = [...new Set([...maps.map(({ number }) => number), ...(tee?.yardages.map((_, i) => i + 1) ?? []).filter(Boolean)])].sort((a, b) => a - b);
+  const targets = holes.flatMap((number): RehearsalTarget[] => {
+    const map = maps.find((item) => item.number === number);
+    const teeLength = tee?.yardages[number - 1];
+    const length = validYards(teeLength) ? teeLength : map?.length;
+    const source = validYards(teeLength) ? tee!.source : "Mapped Estimate";
+    const par = tee?.pars[number - 1] ?? map?.par ?? null;
+    if (!validYards(length) || (par !== 3 && par !== 4 && par !== 5)) return [];
+    const teeShot = focus === "fairways" && par > 3;
+    const median = carry?.median ?? null;
+    const yards = teeShot ? median : par === 3 ? length : median === null ? null : length - median;
+    if (!validYards(yards) || yards > 300 || (focus === "wedge-distance" && wedgeRange !== null && yards > wedgeRange)) return [];
+    const observations = courseRounds.flatMap((round) => {
+      const hole = round.holes.find((h) => h.number === number && h.played);
+      if (!hole) return [];
+      const observed = teeShot ? hole.fairway === null ? null : hole.fairway === "hit"
+        : focus === "scrambling" ? hole.greenInRegulation === false && hole.score !== null && hole.par !== null ? hole.score <= hole.par : null
+          : hole.greenInRegulation;
+      return observed === null ? [] : [{ observed, id: round.id }];
+    });
+    return [{ hole: number, par, yards: Math.round(yards), length: Math.round(length), source,
+      type: teeShot ? "Tee Shot" : "Approach", assumedTeeClub: par > 3 ? teeClub : null,
+      recordedCarry: par > 3 ? median : null, carrySamples: par > 3 ? carry?.n ?? 0 : 0,
+      misses: observations.filter(({ observed }) => !observed).length, opportunities: observations.length, recordId: observations[0]?.id ?? null }];
+  }).sort((a, b) => b.misses - a.misses || b.opportunities - a.opportunities || (a.hole ?? 0) - (b.hole ?? 0)).slice(0, limit);
+  if (targets.length) return targets;
+  return [{ hole: null, par: null, yards: null, length: null, source: null, type: "Generic",
+    assumedTeeClub: null, recordedCarry: null, carrySamples: 0, misses: 0, opportunities: 0, recordId: null }];
+}
 
 export interface ThreePuttScenario extends EvidenceSample {
   strokesPer18: number | null;

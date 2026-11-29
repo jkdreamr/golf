@@ -97,7 +97,8 @@ function hash(text: string): number {
 }
 
 /** Deterministic target for shot n so a resumed or undone session shows the same target. */
-export function approachTarget(sessionId: string, drillId: string, shot: number, config: { min: number; max: number; step: number }): number {
+export function approachTarget(sessionId: string, drillId: string, shot: number, config: { min: number; max: number; step: number; sequence?: readonly number[] }): number {
+  if (config.sequence?.length) return config.sequence[shot % config.sequence.length];
   const steps = Math.floor((config.max - config.min) / config.step) + 1;
   let previous: number | null = null;
   let value = config.min;

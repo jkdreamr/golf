@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { DrillKind, PracticeDrill, PracticeRoutine } from "../../domain/types";
 import { db } from "../../data/database";
 import { createRoutine } from "../../data/practice";
+import { withPracticeEstimate } from "../../practice/compiler";
 import { BAG, defaultDrill, describeConfig, drillTitle, LIES, PROTOCOLS, readConfig, writeConfig, type DrillConfig } from "../../practice/protocols";
 import { Icon } from "../common";
 import { Sheet } from "../ui/sheet";
@@ -18,7 +19,7 @@ function categoryFor(drills: PracticeDrill[]): string {
   return kind === "putting-ladder" || kind === "lag-putting" ? "Putting" : kind === "up-and-down" ? "Short game" : kind === "wedge-matrix" ? "Wedges" : kind === "approach-random" ? "Approach" : kind === "club-gapping" ? "Bag" : "Custom";
 }
 
-export function RoutineEditor({ routine, onClose, onSaved }: { routine?: PracticeRoutine; onClose: () => void; onSaved: (routine: PracticeRoutine) => void }) {
+export function RoutineEditor({ routine, draft = false, onClose, onSaved }: { routine?: PracticeRoutine; draft?: boolean; onClose: () => void; onSaved: (routine: PracticeRoutine) => void }) {
   const copy = !routine || routine.isSystem;
   const [name, setName] = useState(routine ? routine.isSystem ? `My ${routine.name.toLowerCase()}` : routine.name : "");
   const [drills, setDrills] = useState<PracticeDrill[]>(() => routine ? structuredClone(routine.drills) : []);
@@ -36,7 +37,10 @@ export function RoutineEditor({ routine, onClose, onSaved }: { routine?: Practic
     if (!drills.length) { setError("Add at least one drill."); return; }
     const changes = { name: name.trim().slice(0, 60), category: categoryFor(drills), description: routine?.isSystem ? "" : routine?.description ?? "", drills: drills.map((drill) => ({ ...drill, name: drill.kind === "custom" ? drill.name : drillTitle(drill) })) };
     try {
-      if (!copy && routine) {
+      if (draft && routine) {
+        onSaved({ ...routine, ...changes, category: routine.category,
+          drills: changes.drills.map((drill) => withPracticeEstimate({ ...drill, settings: { ...drill.settings, compiled: true } })) });
+      } else if (!copy && routine) {
         const updated = { ...routine, ...changes, updatedAt: new Date().toISOString() };
         await db.routines.put(updated);
         onSaved(updated);
@@ -64,7 +68,7 @@ export function RoutineEditor({ routine, onClose, onSaved }: { routine?: Practic
     <button type="button" className="button button--primary ps-wide" onClick={() => setOpen(null)}>Done</button>
   </Sheet>;
 
-  return <Sheet title={copy ? "New routine" : "Edit routine"} className="pin-sheet ps-sheet" onClose={onClose}>
+  return <Sheet title={draft ? "Edit Plan" : copy ? "New routine" : "Edit routine"} className="pin-sheet ps-sheet" onClose={onClose}>
     <form className="ps-editor" onSubmit={(event) => void submit(event)}>
       <label className="field"><span>Name</span><input name="routineName" value={name} maxLength={60} autoComplete="off" onChange={(event) => setName(event.target.value)} /></label>
       <div className="ps-editor__drills">
@@ -77,7 +81,7 @@ export function RoutineEditor({ routine, onClose, onSaved }: { routine?: Practic
         <button type="button" className="button button--quiet ps-wide" onClick={() => setOpen("add")}><Icon name="plus" size={18} />Add drill</button>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog__actions ps-editor__actions"><button type="button" className="button button--quiet" onClick={onClose}>Cancel</button><button type="submit" className="button button--primary">Save routine</button></div>
+      <div className="dialog__actions ps-editor__actions"><button type="button" className="button button--quiet" onClick={onClose}>Cancel</button><button type="submit" className="button button--primary">{draft ? "Use Plan" : "Save routine"}</button></div>
     </form>
   </Sheet>;
 }
