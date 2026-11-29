@@ -4,6 +4,30 @@ export type Layout = RecordingPlan["layout"];
 export type RoundPlan = RecordingPlan;
 
 const planKey = (id: string) => "pin.play.plan." + id;
+const pendingCursorKey = (id: string) => "pin.play.pending-cursor." + id;
+type PendingCursor = { cursor: number; token: string };
+
+export function readPendingCursor(id: string): PendingCursor | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(pendingCursorKey(id)) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+export function rememberPendingCursor(id: string, cursor: number): PendingCursor {
+  const pending = { cursor, token: crypto.randomUUID() };
+  try {
+    sessionStorage.setItem(pendingCursorKey(id), JSON.stringify(pending));
+  } catch {}
+  return pending;
+}
+
+export function clearPendingCursor(id: string, pending: PendingCursor) {
+  try {
+    if (readPendingCursor(id)?.token === pending.token) sessionStorage.removeItem(pendingCursorKey(id));
+  } catch {}
+}
 
 export function holeOrder(count: number, { layout, start, limit }: Omit<RoundPlan, "cursor">): number[] {
   const first = layout === "back" ? 9 : 0;
@@ -26,13 +50,16 @@ export function readPlan(round: Round): RoundPlan {
     start,
     cursor: cursor ?? start
   };
+  let plan = fallback;
   try {
-    const plan: RoundPlan | null = round.recordingPlan ?? JSON.parse(localStorage.getItem(planKey(round.id)) ?? "null");
-    if (!plan || !["full", "front", "back", "partial"].includes(plan.layout)) return fallback;
-    const order = holeOrder(round.holes.length, plan);
-    if (!order.includes(plan.start) || !order.includes(plan.cursor)) return fallback;
-    return plan;
-  } catch {
-    return fallback;
-  }
+    const saved: RoundPlan | null = round.recordingPlan ?? JSON.parse(localStorage.getItem(planKey(round.id)) ?? "null");
+    if (saved && ["full", "front", "back", "partial"].includes(saved.layout)) {
+      const order = holeOrder(round.holes.length, saved);
+      if (order.includes(saved.start) && order.includes(saved.cursor)) plan = saved;
+    }
+  } catch {}
+  const pending = round.status === "in-progress" ? readPendingCursor(round.id) : null;
+  return pending && holeOrder(round.holes.length, plan).includes(pending.cursor)
+    ? { ...plan, cursor: pending.cursor }
+    : plan;
 }

@@ -4,7 +4,7 @@ import { db } from "../../data/database";
 import { createAggregateRound, createRound, saveHole, updateRoundDetails } from "../../data/rounds";
 import type { RecordedShot } from "../../domain/types";
 import { getScoreToPar, summarizePerformance } from "../../stats/engine";
-import { readPlan } from "./round-plan";
+import { clearPendingCursor, readPendingCursor, readPlan, rememberPendingCursor } from "./round-plan";
 import { shotMismatches } from "./shots";
 
 beforeEach(async () => { await db.open(); });
@@ -31,6 +31,22 @@ describe("V4 recording", () => {
     expect(stored.holes[9]).toMatchObject({ score: 15, putts: null, shots: [shot] });
     expect(stored.recordingStyle).toBe("pocket");
     expect(readPlan(stored).cursor).toBe(10);
+  });
+
+  it("recovers the latest manual cursor before its queued database write commits", async () => {
+    const round = await createRound({ courseName: "Partial round", holeCount: 18,
+      recordingPlan: { layout: "partial", start: 16, cursor: 16, limit: 3 } });
+    const first = rememberPendingCursor(round.id, 17);
+    const second = rememberPendingCursor(round.id, 0);
+    const latest = rememberPendingCursor(round.id, 17);
+    clearPendingCursor(round.id, first);
+    clearPendingCursor(round.id, second);
+    expect(readPlan(round).cursor).toBe(17);
+    expect(readPlan({ ...round, status: "complete" }).cursor).toBe(16);
+    await updateRoundDetails(round.id, { recordingPlan: { layout: "partial", start: 16, cursor: 17, limit: 3 } });
+    clearPendingCursor(round.id, latest);
+    expect(readPendingCursor(round.id)).toBeNull();
+    expect(readPlan((await db.rounds.get(round.id))!).cursor).toBe(17);
   });
 
   it("uses observed totals without adding a hole score, putt, or par", async () => {

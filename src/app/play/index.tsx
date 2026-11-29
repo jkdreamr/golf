@@ -10,7 +10,7 @@ import { applyHoleChanges, createRound, finishRound as finishRoundRecord, saveHo
 import { getScoreToPar } from "../../stats/engine";
 import { Dialog, Fullscreen, Icon, InlineNotice, ListRow, SignedScore } from "../common";
 import { Button, Tile } from "../ui/primitives";
-import { holeOrder, readPlan, type Layout, type RoundPlan } from "./round-plan";
+import { clearPendingCursor, holeOrder, readPendingCursor, readPlan, rememberPendingCursor, type Layout, type RoundPlan } from "./round-plan";
 import { HoleEntry, tooManyPutts, type HolePatch } from "./hole-entry";
 import { Spreadsheet } from "./spreadsheet";
 import { RoundReview } from "./round-review";
@@ -503,9 +503,24 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
   const recorded = round.holes.some((item) => item.played);
   const blocked = syncState === "Could not save";
 
+  useEffect(() => {
+    const pending = initialRound.status === "in-progress" ? readPendingCursor(initialRound.id) : null;
+    if (pending && pending.cursor === plan.cursor) {
+      save(async () => {
+        await updateRoundDetails(initialRound.id, { recordingPlan: plan });
+        clearPendingCursor(initialRound.id, pending);
+      });
+    }
+  }, [initialRound.id, initialRound.status, plan]);
+
   function selectHole(index: number) {
     setSelectedHole(index);
-    if (round.status === "in-progress") save(() => updateRoundDetails(round.id, { recordingPlan: { ...plan, cursor: index } }));
+    if (round.status !== "in-progress") return;
+    const pending = rememberPendingCursor(round.id, index);
+    save(async () => {
+      await updateRoundDetails(round.id, { recordingPlan: { ...plan, cursor: index } });
+      clearPendingCursor(round.id, pending);
+    });
   }
   function drain() {
     if (writeInFlight.current) return writeInFlight.current;
