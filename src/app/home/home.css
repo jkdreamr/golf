@@ -55,7 +55,8 @@
   text-overflow: ellipsis;
 }
 .play-home__tools { max-width: 370px; }
-.play-home__tools > summary { background: transparent; color: var(--recorder-muted); padding-inline: 0; }
+.play-home__tools > summary { width: fit-content; gap: 8px; padding-inline: 0; color: var(--recorder-muted); cursor: pointer; }
+.play-home__tools > summary > svg { color: inherit; }
 .play-home :is(button, summary, a):focus-visible { outline: 2px solid var(--recorder-muted); outline-offset: 3px; }
 .play-home button:active:not(:disabled) { opacity: .85; }
 .play-home button:disabled { opacity: .55; }

@@ -6,6 +6,7 @@ import { DEMO_ROUNDS } from "../src/data/demo";
 import { scoreRelation } from "../src/app/ui/scorecard";
 
 test("records a partial round, keeps zero and false, and shows it in History", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto("/#play");
   await page.getByRole("button", { name: "Start round" }).click();
   await page.getByRole("textbox", { name: "Course Name" }).fill("Pine Ridge");

@@ -43,12 +43,14 @@ export function Home({ rounds, onStart, onRound }: {
         </section>
       </div>
     </div>
-    <details className="play-home__tools pin-group">
-      <summary className="pin-row">More</summary>
-      {active && <button className="pin-row" onClick={onStart}>Start another round</button>}
-      <a className="pin-row" href={routeHref("courses")}>Courses</a>
-      <a className="pin-row" href={routeHref("settings", { section: "import" })}>Import</a>
-      <a className="pin-row" href={routeHref("demo")}>View demo</a>
+    <details className="play-home__tools">
+      <summary className="pin-row"><span>More</span><Icon name="chevron" size={16} /></summary>
+      <div className="pin-group">
+        {active && <button className="pin-row" onClick={onStart}>Start another round</button>}
+        <a className="pin-row" href={routeHref("courses")}>Courses</a>
+        <a className="pin-row" href={routeHref("settings", { section: "import" })}>Import</a>
+        <a className="pin-row" href={routeHref("demo")}>View demo</a>
+      </div>
     </details>
   </div>;
 }
