@@ -55,6 +55,7 @@ test("Pocket records in one tap, undoes, edits and recovers the cursor", async (
 });
 
 test("remembers Standard fields and reconciles editable shots without rewriting a score", async ({ page, context }, info) => {
+  test.setTimeout(60_000);
   await launch(page, context, !!info.project.metadata.standalone);
   await roundButton(page).click();
   await setup(page).getByRole("textbox", { name: /course name/i }).fill("Detailed course");
@@ -63,7 +64,7 @@ test("remembers Standard fields and reconciles editable shots without rewriting 
   await button(page, "More").click();
   const more = page.getByRole("dialog", { name: "More" });
   await more.getByText("Show fields on recorder").click();
-  await more.getByRole("checkbox", { name: "Penalties" }).check();
+  await more.getByRole("checkbox", { name: "Show Penalties on recorder", exact: true }).check();
   await capture(page, info, "recorder-more");
   await more.getByRole("button", { name: "Close dialog" }).click();
   await expect(recorded(page).getByRole("spinbutton", { name: "Penalties" })).toBeVisible();

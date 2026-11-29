@@ -672,7 +672,7 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
           {preferredFields.map(({ node }) => node)}
           <details className="course-details"><summary>Show fields on recorder</summary>
             {preferredFields.map(({ id, label }) => <label className="pin-row" key={id}><span>{label}</span>
-              <input type="checkbox" checked={pinned(id)} onChange={(event) => pinField(id, event.target.checked)} />
+              <input type="checkbox" aria-label={`Show ${label} on recorder`} checked={pinned(id)} onChange={(event) => pinField(id, event.target.checked)} />
             </label>)}
           </details>
           <label className="field"><span>Hole note</span><textarea rows={3} maxLength={180} value={hole.note} onChange={(event) => record({ note: event.target.value })} /></label>
