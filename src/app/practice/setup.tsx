@@ -109,19 +109,21 @@ function BenchmarkSetup({ clubs: remembered, saving, error, onStart, onClose }: 
   clubs: string[]; saving: boolean; error: string; onStart: (routine: PracticeRoutine) => void; onClose: () => void;
 }) {
   const [kind, setKind] = useState<(typeof benchmarkKinds)[number]>("putting-ladder");
-  const [condition, setCondition] = useState<string>(benchmarkConditions[0]);
+  const [surface, setSurface] = useState("");
   const [clubs, setClubs] = useState(remembered);
   const [name, setName] = useState("");
   const [now] = useState(() => new Date());
+  const surfaces = benchmarkConditions[kind];
+  const condition = surfaces.includes(surface) ? surface : surfaces[0];
   const benchmark = buildBenchmark(kind, condition, now, clubs, name);
-  return <Sheet title="Benchmarks" className="pin-sheet ps-sheet" onClose={onClose}>
+  return <Sheet title="Benchmarks" className="pin-sheet ps-sheet training-benchmark-sheet" onClose={onClose}>
     <form className="training-benchmark" onSubmit={(e) => { e.preventDefault(); if (benchmark) onStart(benchmark); }}>
       <div className="training-fields">
         <label>Protocol<select name="protocol" aria-label="Protocol" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
           {benchmarkKinds.map((key) => <option key={key} value={key}>{PROTOCOLS[key].label}</option>)}
         </select></label>
-        <label>Surface<select name="surface" aria-label="Surface" value={condition} onChange={(e) => setCondition(e.target.value)}>
-          {benchmarkConditions.map((item) => <option key={item}>{item}</option>)}
+        <label>Surface<select name="surface" aria-label="Surface" value={condition} onChange={(e) => setSurface(e.target.value)}>
+          {surfaces.map((item) => <option key={item}>{item}</option>)}
         </select></label>
       </div>
       <label>Setup Name<input name="setupName" autoComplete="off" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} required /></label>

@@ -4,7 +4,7 @@ import { useCourses, usePracticeSessions } from "../../data/hooks";
 import { startPractice } from "../../data/practice";
 import type { PracticeRoutine, PracticeSession, Round } from "../../domain/types";
 import { isTournamentRecording } from "../../intelligence/ask-pin";
-import { courseTargets, measuredClubs, recordedTees, rehearsalFocus, type RehearsalFocus, type RehearsalTee } from "../../intelligence/scenarios";
+import { catalogTees, courseTargets, measuredClubs, rehearsalFocus, type RehearsalFocus, type RehearsalScorecard, type RehearsalTee } from "../../intelligence/scenarios";
 import { PRACTICE_TIMES } from "../../practice/compiler";
 import { sessionRoutine } from "../../practice/session";
 import { useFocusState } from "../focus/use-focus-state";
@@ -18,12 +18,15 @@ const focuses: Record<RehearsalFocus, string> = { greens: "Approaches", fairways
 const rehearsalHref = (course?: string) => routeHref("yardage", { view: "rehearsal", ...(course ? { course } : {}) });
 
 export function RehearsalEntry({ courseId }: { courseId?: string }) {
-  return <div className="page-content rehearsal-entry">
+  return <div className={courseId ? "page-content rehearsal-entry rehearsal-entry--course" : "page-content rehearsal-entry"}>
     <a className="button button--secondary" href={rehearsalHref(courseId)}>Course Rehearsal</a>
   </div>;
 }
 
-export function RehearsalPage({ courseId, rounds }: { courseId?: string; rounds: readonly Round[] | undefined }) {
+export function RehearsalPage({ courseId, rounds, loadVerifiedScorecard }: {
+  courseId?: string; rounds: readonly Round[] | undefined;
+  loadVerifiedScorecard?: (course: CatalogCourse) => Promise<RehearsalScorecard | undefined>;
+}) {
   const courses = useCourses();
   const sessions = usePracticeSessions();
   const activeFocus = useFocusState();
@@ -31,6 +34,7 @@ export function RehearsalPage({ courseId, rounds }: { courseId?: string; rounds:
   const [course, setCourse] = useState(() => courseId ? `catalog:${courseId}` : "");
   const [pack, setPack] = useState<CoursePack>();
   const [packPending, setPackPending] = useState(false);
+  const [verified, setVerified] = useState<{ id: string; scorecard?: RehearsalScorecard }>();
   const [time, setTime] = useState(30);
   const [teeId, setTeeId] = useState("");
   const [club, setClub] = useState("");
@@ -46,7 +50,8 @@ export function RehearsalPage({ courseId, rounds }: { courseId?: string; rounds:
   const focus = focusChoice ?? rehearsalFocus(activeFocus?.active?.goalId);
   const courseRounds = useMemo(() => rounds?.filter((round) => catalogId ? round.catalogCourseId === catalogId
     : localCourse ? round.courseId === localCourse.id : false) ?? [], [rounds, localCourse, catalogId]);
-  const tees: RehearsalTee[] = localCourse?.tees.length ? localCourse.tees.map((tee) => ({ ...tee, source: "Saved Tee" })) : recordedTees(courseRounds);
+  const tees: RehearsalTee[] = localCourse?.tees.length ? localCourse.tees.map((tee) => ({ ...tee, source: "Saved Tee" }))
+    : catalogTees(verified?.id === catalogId ? verified?.scorecard : undefined, courseRounds);
   const tee = tees.find(({ id }) => id === teeId);
   const clubs = useMemo(() => measuredClubs(sessions ?? []), [sessions]);
   const maps = pack?.id === catalogId ? pack?.holes ?? [] : [];
@@ -70,12 +75,21 @@ export function RehearsalPage({ courseId, rounds }: { courseId?: string; rounds:
     return () => { live = false; };
   }, [catalogId, publicCourse?.mapped]);
 
+  useEffect(() => {
+    if (!publicCourse || !loadVerifiedScorecard) return;
+    let live = true;
+    void loadVerifiedScorecard(publicCourse).then((scorecard) => {
+      if (live) setVerified({ id: publicCourse.id, scorecard });
+    }, () => { if (live) setVerified({ id: publicCourse.id }); });
+    return () => { live = false; };
+  }, [publicCourse, loadVerifiedScorecard]);
+
   async function begin(repeat?: PracticeRoutine) {
     if (busy || paused || !courseName || !sessions) return;
     setBusy(true);
     setError("");
     try {
-      const routine = repeat ?? makeRehearsal({ courseId: catalogId, localCourseId: localCourse?.id, courseName, teeName: tee?.name,
+      const routine = repeat ?? makeRehearsal({ courseId: catalogId, localCourseId: localCourse?.id, courseName, teeId: tee?.id, teeName: tee?.name,
         targets, minutes: time, now: new Date() });
       setRunning(await startPractice(routine, focuses[focus]));
     } catch { setError("Could Not Start Rehearsal. Try Again."); }
@@ -112,8 +126,8 @@ export function RehearsalPage({ courseId, rounds }: { courseId?: string; rounds:
               {tees.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select></label>}
             {clubs.length > 0 && <label>Tee Club<select name="teeClub" aria-label="Tee Club" value={club} onChange={(e) => { setClub(e.target.value); setPreview(null); }}>
-              <option value="">No Club Assumed</option>
-              {clubs.map(({ club, median }) => <option key={club} value={club!}>{club} ({median} yd carry)</option>)}
+              <option value="">None</option>
+              {clubs.map(({ club }) => <option key={club} value={club!}>{club}</option>)}
             </select></label>}
           </div>}
           {packPending || !sessions ? <p role="status">Finding Targets…</p> : selected.type === "Generic" ? <p>No usable hole distances for this setup. Start a generic range session.</p> : <>
@@ -125,17 +139,19 @@ export function RehearsalPage({ courseId, rounds }: { courseId?: string; rounds:
               </li>)}
             </ul>
             <p><strong>Modeled Target.</strong> {selected.source}: {selected.length} yd.{selected.assumedTeeClub ? ` Assumes ${selected.assumedTeeClub} at ${selected.recordedCarry} yd carry (${selected.carrySamples} recorded).` : ""}</p>
-            {selected.recordId && <p><a href={routeHref("history", { round: selected.recordId })}>Recorded History</a>: {selected.misses} misses in {selected.opportunities} observed outcomes.</p>}
+            {selected.recordId && <p><a href={routeHref("history", { round: selected.recordId })}>Recorded History</a>: {selected.misses} {selected.misses === 1 ? "miss" : "misses"} in {selected.opportunities} observed {selected.opportunities === 1 ? "outcome" : "outcomes"}.</p>}
             {!tee && tees.length === 0 && <p>No verified tee distances available.</p>}
           </>}
-          <button type="submit" className="button button--primary" disabled={busy || packPending || !sessions}>Start Rehearsal</button>
-          {error && <p role="alert" className="form-error">{error}</p>}
         </>}
       </div>
       {map && <figure className="rehearsal-art terrain-palette">
         <RecorderCourse hole={{ number: map.number, par: map.par, yardage: map.length }} map={map} />
         <figcaption><a href={pack?.source}>Hole {map.number} Map Source</a></figcaption>
       </figure>}
+      {courseName && <div className="rehearsal-start">
+        <button type="submit" className="button button--primary" disabled={busy || packPending || !sessions}>Start Rehearsal</button>
+        {error && <p role="alert" className="form-error">{error}</p>}
+      </div>}
     </form>}
   </div>;
 }

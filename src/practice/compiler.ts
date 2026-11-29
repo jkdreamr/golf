@@ -103,7 +103,7 @@ export function compilePractice(input: PracticeInput): PracticeRoutine {
     return drill;
   });
   return {
-    id: input.goal ? `focus-${input.goal.id}-${date.slice(0, 10)}` : `compiled-${input.facility}-${minutes}`,
+    id: input.goal && requested.length ? `focus-${input.goal.id}-${date.slice(0, 10)}` : `compiled-${input.facility}-${minutes}`,
     name: input.goal && requested.length ? `${input.goal.title} practice` : drills.length === 1 ? drills[0].name : "Practice Session",
     category: input.goal && requested.length ? "Focus" : "Practice", description: "", drills,
     isSystem: false, createdAt: date, updatedAt: date
@@ -111,7 +111,13 @@ export function compilePractice(input: PracticeInput): PracticeRoutine {
 }
 
 export const benchmarkKinds = skills;
-export const benchmarkConditions = ["Outdoor · Turf", "Outdoor · Mat", "Indoor · Mat", "Indoor · Putting Surface"] as const;
+const puttingConditions = ["Outdoor · Putting Green", "Indoor · Putting Surface"];
+const rangeConditions = ["Outdoor · Turf", "Outdoor · Mat", "Indoor · Mat"];
+export const benchmarkConditions: Record<Skill, readonly string[]> = {
+  "putting-ladder": puttingConditions, "lag-putting": puttingConditions,
+  "up-and-down": ["Outdoor · Turf"],
+  "wedge-matrix": rangeConditions, "approach-random": rangeConditions, "club-gapping": rangeConditions
+};
 
 export function buildBenchmark(kind: Skill, condition: string, now: Date, clubs: readonly string[], setup = ""): PracticeRoutine | null {
   const selected = [...new Set(clubs)];
@@ -124,7 +130,8 @@ export function buildBenchmark(kind: Skill, condition: string, now: Date, clubs:
     "approach-random": { kind: "approach-random", min: 80, max: 160, step: 20, attempts: 10, criterion: "radius", radius: 30, sequence: [80, 120, 160, 100, 140] },
     "club-gapping": { kind: "club-gapping", clubs: selected, shots: 5 }
   };
-  if ((kind === "wedge-matrix" && !wedges.length) || (kind === "club-gapping" && selected.length < 2) || !setup.trim()) return null;
+  if (!benchmarkConditions[kind].includes(condition) || !setup.trim()
+    || (kind === "wedge-matrix" && !wedges.length) || (kind === "club-gapping" && selected.length < 2)) return null;
   const date = now.toISOString();
   const config = definitions[kind];
   const drill = makeDrill(`benchmark-${kind}`, config, estimate(kind, plannedCount(config)));

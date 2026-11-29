@@ -152,7 +152,10 @@ export function plannedCount(config: DrillConfig): number {
 export function comparableKey(drill: PracticeDrill): string {
   const config = readConfig(drill);
   if (drill.settings?.benchmark) return JSON.stringify([config, drill.settings.benchmark, drill.settings.conditions]);
-  if (drill.settings?.rehearsal) return JSON.stringify([config, drill.settings.rehearsal, drill.settings.rehearsalTarget]);
+  if (drill.settings?.rehearsal) {
+    const s = drill.settings;
+    return JSON.stringify([config, s.rehearsal, s.rehearsalMapped, s.rehearsalHole, s.rehearsalTeeId ?? s.rehearsalTee, s.rehearsalTarget, drill.name]);
+  }
   return JSON.stringify(config);
 }
 

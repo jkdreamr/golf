@@ -105,7 +105,9 @@
 .ps-strip b { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform var(--duration-quick) var(--ease-out); }
 .ps-strip [data-state="done"] b { background: var(--positive); }
 .ps-strip [data-state="skipped"] span { text-decoration: line-through; }
-.ps-stage { grid-area: stage; min-height: 0; display: grid; outline: none; }
+.ps-stage { grid-area: stage; min-height: 0; display: grid; }
+/* The stage is a programmatic focus target; its controls keep their own focus rings. */
+.ps-stage:focus { outline: none; }
 .ps-side { display: none; }
 .ps-runner__footer { grid-area: footer; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .ps-runner__footer > div { display: flex; align-items: center; gap: var(--space-2); }

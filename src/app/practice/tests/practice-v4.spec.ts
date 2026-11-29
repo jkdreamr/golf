@@ -1,4 +1,18 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+async function practiceSessions(page: import("@playwright/test").Page) {
+  return page.evaluate(() => new Promise<import("../../../domain/types").PracticeSession[]>((resolve, reject) => {
+    const open = indexedDB.open("pin-local");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const read = db.transaction("practiceSessions").objectStore("practiceSessions").getAll();
+      read.onsuccess = () => { db.close(); resolve(read.result); };
+      read.onerror = () => { db.close(); reject(read.error); };
+    };
+  }));
+}
 
 test("compiled practice remembers setup, allows plan editing and can skip a drill", async ({ page }) => {
   await page.goto("/#practice");
@@ -23,6 +37,10 @@ test("benchmark freezes the setup when repeated", async ({ page }) => {
   await page.goto("/#practice");
   await page.getByRole("button", { name: "Benchmarks", exact: true }).click();
   const setup = page.getByRole("dialog", { name: "Benchmarks" });
+  await setup.getByLabel("Protocol").selectOption("wedge-matrix");
+  await expect(setup.getByLabel("Surface").locator("option")).toHaveText(["Outdoor · Turf", "Outdoor · Mat", "Indoor · Mat"]);
+  await setup.getByLabel("Protocol").selectOption("putting-ladder");
+  await expect(setup.getByLabel("Surface").locator("option")).toHaveText(["Outdoor · Putting Green", "Indoor · Putting Surface"]);
   await setup.getByLabel("Setup Name").fill("Practice Green with My Ball");
   await setup.getByRole("button", { name: "Start Benchmark" }).click();
   const runner = page.getByRole("dialog", { name: "Putting ladder Benchmark" });
@@ -35,7 +53,9 @@ test("benchmark freezes the setup when repeated", async ({ page }) => {
 test("course page opens modeled rehearsal with immediate range controls; unmapped courses still work", async ({ page }) => {
   await page.goto("/#yardage?course=relation-3570691");
   await expect(page.getByRole("heading", { name: "Stanford University Golf Course" })).toBeVisible();
-  await page.getByRole("link", { name: "Course Rehearsal", exact: true }).click();
+  const entry = page.getByRole("link", { name: "Course Rehearsal", exact: true });
+  await expect(entry).toBeInViewport();
+  await entry.click();
   await expect(page.getByRole("heading", { name: "Course Rehearsal" })).toBeVisible();
   const choices = page.getByRole("list", { name: "Modeled Targets" });
   await expect(choices.getByRole("button").first()).toHaveText(/Hole \d+\s*Approach\s*\d+ yd/);
@@ -43,16 +63,60 @@ test("course page opens modeled rehearsal with immediate range controls; unmappe
   await page.getByRole("button", { name: "Start Rehearsal" }).click();
   const runner = page.getByRole("dialog", { name: "Stanford University Golf Course Rehearsal" });
   await expect(runner.getByText("Modeled Target.")).toBeVisible();
-  await runner.getByRole("button", { name: "Hit", exact: true }).click();
+  const compass = runner.getByRole("group", { name: "Where did it finish?" });
+  const hit = compass.getByRole("button", { name: "Hit", exact: true });
+  await expect(compass).toHaveCSS("display", "grid");
+  await expect(compass.getByRole("button")).toHaveCount(9);
+  await expect(runner.getByRole("list", { name: "0 hits from 0 shots" })).toHaveCSS("list-style-type", "none");
+  const bounds = await hit.boundingBox();
+  expect(Math.min(bounds?.width ?? 0, bounds?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  const axe = await new AxeBuilder({ page }).include(".ps-runner").withRules(["color-contrast"]).analyze();
+  expect(axe.violations).toEqual([]);
+
+  const left = compass.getByRole("button", { name: "Left", exact: true });
+  await left.focus();
+  await expect(left).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(runner.getByRole("status")).toHaveText("Saved");
+  const [firstSession] = await practiceSessions(page);
+  expect(firstSession.attempts).toMatchObject([{ made: false, value: null, measurements: { direction: "left" } }]);
   await runner.getByRole("button", { name: "Pause practice" }).click();
   await page.getByRole("button", { name: "Resume practice" }).click();
   await expect(runner.getByText("Shot 2 of", { exact: false })).toBeVisible();
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("pin-local");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const date = new Date().toISOString();
+      const transaction = db.transaction("courses", "readwrite");
+      transaction.objectStore("courses").put({ id: "rehearsal-test-course", name: "Unmapped Test Course",
+        normalizedName: "unmapped test course", location: "", tees: [], createdAt: date, updatedAt: date });
+      transaction.oncomplete = () => { db.close(); resolve(); };
+      transaction.onerror = () => { db.close(); reject(transaction.error); };
+    };
+  }));
   await page.goto("/#yardage?view=rehearsal");
-  await page.getByLabel("Course", { exact: true }).selectOption({ label: "Golden Gate Park Golf Course" });
+  await page.reload();
+  await page.getByLabel("Course", { exact: true }).selectOption({ label: "Unmapped Test Course (Saved)" });
   await expect(page.getByText(/Start a generic range session/)).toBeVisible();
   await page.getByRole("button", { name: "Start Rehearsal" }).click();
   await expect(page.getByText("Generic Range Targets", { exact: true })).toBeVisible();
+});
+
+test("starting from Focus uses the saved time and available facility", async ({ page }) => {
+  await page.goto("/#practice");
+  await page.getByRole("radio", { name: "10 min", exact: true }).check();
+  await page.getByRole("radio", { name: "Driving Range", exact: true }).check();
+  await page.getByRole("radio", { name: "Putting Green", exact: true }).check();
+  await page.getByRole("link", { name: "Set Goal" }).click();
+  await page.getByRole("button", { name: /Hit more greens/ }).click();
+  await page.getByRole("dialog", { name: "Hit more greens" }).getByRole("button", { name: "Start focus" }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.getByRole("dialog", { name: "Putting ladder" })).toBeVisible();
+  const [session] = await practiceSessions(page);
+  expect(session.focus).toBeNull();
+  expect(session.routineSnapshot?.drills.map(({ kind, settings }) => [kind, settings.plannedMinutes])).toEqual([["putting-ladder", 8]]);
 });
 
 test("Tournament Mode suppresses generated practice and rehearsal", async ({ page }) => {

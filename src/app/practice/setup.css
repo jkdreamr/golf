@@ -23,6 +23,8 @@
 }
 
 .training-setup .training-fields { grid-template-columns: minmax(0, 1fr); }
+.dialog.pin-glass.training-benchmark-sheet { --glass-fill: var(--surface-raised); }
+.training-benchmark .training-fields { grid-template-columns: minmax(0, 1fr); }
 .training-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,5 +1,6 @@
-import { startPractice } from "../data/practice";
+import { readPracticeSetup, startPractice, type PracticeSetup } from "../data/practice";
 import { db } from "../data/database";
+import { getPreferences } from "../data/preferences";
 import type { PracticeRoutine, PracticeSession } from "../domain/types";
 import { compilePractice } from "../practice/compiler";
 import { isTournamentRecording } from "./ask-pin";
@@ -15,18 +16,24 @@ export function registerPracticeCompiler(fn: PracticeCompiler): () => void {
   return () => { if (compiler === fn) compiler = undefined; };
 }
 
-export async function compileFocusPractice(request: FocusPracticeRequest, now = new Date(), sessions: readonly PracticeSession[] = []): Promise<PracticeRoutine> {
+export async function compileFocusPractice(
+  request: FocusPracticeRequest, now = new Date(), sessions: readonly PracticeSession[] = [], setup?: PracticeSetup
+): Promise<PracticeRoutine> {
   if (compiler) return compiler(request);
   if (!request.drillKinds.length) throw new Error("No matching practice drills for this focus.");
-  const clubs = [...new Set(sessions.filter((s) => s.routineSnapshotSource === "recorded").flatMap((s) =>
-    s.attempts.flatMap(({ measurements }) => typeof measurements?.club === "string" && typeof measurements?.carry === "number" ? [measurements.club] : [])))];
-  return compilePractice({ now, minutes: request.minutes, facility: "full", clubs, measureCarry: clubs.length > 0, sessions,
+  if (!setup) {
+    const { filters } = await getPreferences();
+    setup = readPracticeSetup(filters);
+    if (filters.practiceTime === undefined) setup.minutes = request.minutes;
+  }
+  return compilePractice({ ...setup, now, sessions,
     goal: { id: request.goalId, title: request.focusTitle, kinds: request.drillKinds } });
 }
 
 export async function startFocusPractice(request: FocusPracticeRequest): Promise<string> {
-  const [rounds, sessions] = await Promise.all([db.rounds.toArray(), db.practiceSessions.toArray()]);
+  const [rounds, sessions, preferences] = await Promise.all([db.rounds.toArray(), db.practiceSessions.toArray(), getPreferences()]);
   if (isTournamentRecording(rounds)) throw new Error("Practice planning is paused in Tournament Mode.");
-  const routine = await compileFocusPractice(request, new Date(), sessions);
-  return (await startPractice(routine, request.focusTitle)).id;
+  const routine = await compileFocusPractice(request, new Date(), sessions, readPracticeSetup(preferences.filters));
+  const focus = routine.category === "Focus" || compiler ? request.focusTitle : null;
+  return (await startPractice(routine, focus)).id;
 }

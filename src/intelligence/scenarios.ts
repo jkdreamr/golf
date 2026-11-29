@@ -7,6 +7,7 @@ import type { EvidenceSample, Measure } from "./types";
 export type RehearsalFocus = "greens" | "fairways" | "wedge-distance" | "scrambling";
 export type RehearsalLengthSource = "Verified Scorecard" | "Saved Tee" | "Recorded Scorecard" | "Mapped Estimate";
 export type RehearsalTee = Pick<CourseTee, "id" | "name" | "pars" | "yardages"> & { source: RehearsalLengthSource };
+export type RehearsalScorecard = { tees: readonly Omit<RehearsalTee, "source">[] };
 export interface RehearsalTarget {
   hole: number | null;
   par: number | null;
@@ -43,11 +44,33 @@ export function recordedTees(history: readonly Round[]): RehearsalTee[] {
   return [...byTee.values()];
 }
 
+export function catalogTees(scorecard: RehearsalScorecard | undefined, history: readonly Round[]): RehearsalTee[] {
+  const verified = scorecard?.tees ?? [];
+  const tees: RehearsalTee[] = verified.map((tee) => ({ ...tee, source: "Verified Scorecard" }));
+  return [...tees, ...recordedTees(history).filter(({ id }) => !verified.some((tee) => tee.id === id))];
+}
+
 const validYards = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
 
 export function measuredClubs(sessions: readonly PracticeSession[]) {
-  return carryDistributions(sessions.filter(({ routineSnapshotSource }) => routineSnapshotSource === "recorded"))
-    .filter((d) => d.kind === "club-gapping" && d.club && validYards(d.median) && d.n > 0);
+  const setups = new Map<string, PracticeSession[]>();
+  for (const session of [...sessions].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
+    if (session.routineSnapshotSource !== "recorded" || !session.routineSnapshot) continue;
+    for (const drill of session.routineSnapshot.drills) {
+      if (drill.kind !== "club-gapping") continue;
+      const { conditions, benchmark } = drill.settings;
+      // Without recorded conditions, only shots from the same drill are known to share a setup.
+      const key = conditions ? JSON.stringify([benchmark, conditions]) : JSON.stringify([session.id, drill.id]);
+      const cohort = setups.get(key) ?? [];
+      cohort.push({ ...session, routineSnapshot: { ...session.routineSnapshot, drills: [drill] },
+        attempts: session.attempts.filter((a) => a.drillId === drill.id) });
+      setups.set(key, cohort);
+    }
+  }
+  const clubs = [...setups.values()].flatMap(carryDistributions)
+    .filter((d) => d.club && validYards(d.median) && d.n > 0)
+    .sort((a, b) => (b.latestDate ?? "").localeCompare(a.latestDate ?? ""));
+  return clubs.filter(({ club }, i) => clubs.findIndex((d) => d.club?.toLowerCase() === club?.toLowerCase()) === i);
 }
 
 export function courseTargets({ maps, tee, history, sessions, teeClub, focus, limit = 3 }: {
@@ -58,7 +81,8 @@ export function courseTargets({ maps, tee, history, sessions, teeClub, focus, li
   const carry = carries.find((item) => item.club === teeClub);
   const wedge = carries.filter((item) => ["PW", "GW", "SW", "LW"].includes(item.club!));
   const wedgeRange = wedge.length ? Math.max(...wedge.map((item) => item.median!)) : null;
-  const courseRounds = [...history].filter(({ status, teeName }) => status === "complete" && (!tee || teeName.trim().toLowerCase() === tee.name.trim().toLowerCase()))
+  const courseRounds = [...history].filter(({ status, teeName, teeId }) => status === "complete" &&
+    (!tee || (teeId ? teeId === tee.id : teeName.trim().toLowerCase() === tee.name.trim().toLowerCase())))
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   const holes = [...new Set([...maps.map(({ number }) => number), ...(tee?.yardages.map((_, i) => i + 1) ?? []).filter(Boolean)])].sort((a, b) => a - b);
   const targets = holes.flatMap((number): RehearsalTarget[] => {

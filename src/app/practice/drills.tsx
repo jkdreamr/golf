@@ -26,10 +26,11 @@ function draft(progress: DrillProgress, set: SetProgress, made: boolean | null, 
   };
 }
 
-function isTyping(event: KeyboardEvent) {
+function shouldKeepKey(event: KeyboardEvent) {
   const target = event.target;
-  if ((event.key === "Enter" || event.key === " ") && target instanceof HTMLElement && target.closest("button, a") && !target.closest(".ps-stage")) return true;
-  return event.metaKey || event.ctrlKey || event.altKey || (target instanceof HTMLElement && !!target.closest("input, textarea, select, [contenteditable]"))
+  if ((event.key === "Enter" || event.key === " ") && target instanceof Element && target.closest("button, a, summary, [role=button]")) return true;
+  return event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey
+    || (target instanceof Element && !!target.closest("input, textarea, select, [contenteditable]"))
     || document.querySelectorAll("dialog[open]").length > 1;
 }
 
@@ -37,7 +38,7 @@ function useKeys(map: Record<string, () => void>, enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     function onKey(event: KeyboardEvent) {
-      if (event.repeat || isTyping(event)) return;
+      if (event.repeat || shouldKeepKey(event)) return;
       const action = map[event.key.toLowerCase()];
       if (action) { event.preventDefault(); action(); }
     }

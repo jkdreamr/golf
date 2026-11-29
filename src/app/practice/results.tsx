@@ -71,7 +71,7 @@ function WedgeTable({ progress, previous }: { progress: DrillProgress; previous?
       const cell = cells.find((item) => item.key === `${club}|${swing}`);
       const before = previous?.summary.cells.find((item) => item.key === `${club}|${swing}`);
       return <td key={swing}>{cell?.n ? <><strong>{yd(cell.mean)}</strong><small>{cell.n > 1 ? `${yd(cell.low)}–${yd(cell.high)}` : "1 shot"}</small>
-        {before?.n ? <small>was {yd(before.mean)}</small> : null}</> : <span className="ps-muted">—</span>}</td>;
+        {before?.n ? <small>was {yd(before.mean)}</small> : null}</> : <span className="ps-muted">No shots</span>}</td>;
     })}</tr>)}</tbody>
   </table>;
 }

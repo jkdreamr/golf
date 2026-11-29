@@ -2,8 +2,9 @@ import type { PracticeRoutine } from "../../domain/types";
 import type { RehearsalTarget } from "../../intelligence/scenarios";
 import { compilePractice, makeDrill, withPracticeEstimate } from "../../practice/compiler";
 
-export function makeRehearsal({ courseId, localCourseId, courseName, teeName, targets, minutes, now }: {
-  courseId?: string; localCourseId?: string; courseName: string; teeName?: string; targets: readonly RehearsalTarget[]; minutes: number; now: Date;
+export function makeRehearsal({ courseId, localCourseId, courseName, teeId, teeName, targets, minutes, now }: {
+  courseId?: string; localCourseId?: string; courseName: string; teeId?: string; teeName?: string;
+  targets: readonly RehearsalTarget[]; minutes: number; now: Date;
 }): PracticeRoutine {
   const name = `${courseName} Rehearsal`;
   const generic = targets[0]?.type === "Generic";
@@ -23,6 +24,7 @@ export function makeRehearsal({ courseId, localCourseId, courseName, teeName, ta
     drill.settings.rehearsal = courseId ?? localCourseId ?? "generic";
     drill.settings.rehearsalGeneric = generic;
     drill.settings.rehearsalMapped = Boolean(courseId);
+    if (teeId) drill.settings.rehearsalTeeId = teeId;
     if (teeName) drill.settings.rehearsalTee = teeName;
   }
   const date = now.toISOString();

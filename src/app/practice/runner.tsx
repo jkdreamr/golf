@@ -11,6 +11,7 @@ import { PracticePulse } from "../viz/practice-charts";
 import { RehearsalContext } from "../rehearsal/target";
 import { DrillPanel, type AttemptDraft } from "./drills";
 import { DrillResult, ProtocolNote } from "./results";
+import "./practice.css";
 
 function describeAttempt(attempt: PracticeAttempt): string {
   const m = attempt.measurements ?? {};

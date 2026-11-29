@@ -49,10 +49,11 @@ describe("practice compiler", () => {
 
   it("version-locks all six benchmarks, separates conditions, and repeats one approach sequence", () => {
     for (const kind of benchmarkKinds) {
-      const [turf, mat] = benchmarkConditions;
+      const [turf, mat] = benchmarkConditions[kind];
       const drill = buildBenchmark(kind, turf, now, clubs, "My Course and Ball")!.drills[0];
       expect(comparableKey(drill)).toBe(comparableKey(buildBenchmark(kind, turf, new Date(), clubs, "My Course and Ball")!.drills[0]));
-      expect(comparableKey(drill)).not.toBe(comparableKey(buildBenchmark(kind, mat, now, clubs, "My Course and Ball")!.drills[0]));
+      expect(comparableKey(drill)).not.toBe(comparableKey(buildBenchmark(kind, turf, now, clubs, "Other Ball")!.drills[0]));
+      if (mat) expect(comparableKey(drill)).not.toBe(comparableKey(buildBenchmark(kind, mat, now, clubs, "My Course and Ball")!.drills[0]));
       expect(comparableKey(drill)).not.toBe(comparableKey({ ...drill, settings: { ...drill.settings, benchmark: null } }));
       const config = readConfig(drill);
       if (config.kind === "approach-random") {
@@ -60,5 +61,11 @@ describe("practice compiler", () => {
         expect(approachTarget("new session", drill.id, 0, config)).toBe(80);
       }
     }
+  });
+
+  it("rejects surfaces that do not support the protocol", () => {
+    expect(buildBenchmark("club-gapping", "Indoor · Putting Surface", now, clubs, "My Setup")).toBeNull();
+    expect(buildBenchmark("up-and-down", "Indoor · Mat", now, clubs, "My Setup")).toBeNull();
+    expect(buildBenchmark("lag-putting", "Outdoor · Mat", now, clubs, "My Setup")).toBeNull();
   });
 });
