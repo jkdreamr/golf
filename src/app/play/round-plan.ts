@@ -1,7 +1,7 @@
-import type { Round } from "../../domain/types";
+import type { RecordingPlan, Round } from "../../domain/types";
 
-export type Layout = "full" | "front" | "back" | "partial";
-export type RoundPlan = { layout: Layout; start: number; cursor: number; limit?: number };
+export type Layout = RecordingPlan["layout"];
+export type RoundPlan = RecordingPlan;
 
 const planKey = (id: string) => "pin.play.plan." + id;
 
@@ -27,7 +27,7 @@ export function readPlan(round: Round): RoundPlan {
     cursor: cursor ?? start
   };
   try {
-    const plan: RoundPlan | null = JSON.parse(localStorage.getItem(planKey(round.id)) ?? "null");
+    const plan: RoundPlan | null = round.recordingPlan ?? JSON.parse(localStorage.getItem(planKey(round.id)) ?? "null");
     if (!plan || !["full", "front", "back", "partial"].includes(plan.layout)) return fallback;
     const order = holeOrder(round.holes.length, plan);
     if (!order.includes(plan.start) || !order.includes(plan.cursor)) return fallback;
@@ -35,9 +35,4 @@ export function readPlan(round: Round): RoundPlan {
   } catch {
     return fallback;
   }
-}
-
-export function writePlan(id: string, plan: RoundPlan): void {
-  try { localStorage.setItem(planKey(id), JSON.stringify(plan)); }
-  catch { /* Round data is still saved in IndexedDB. */ }
 }

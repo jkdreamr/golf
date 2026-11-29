@@ -1,4 +1,4 @@
-import type { AggregateRound, FairwayResult, HoleRecord, MissDirection, Round, RoundStartInput } from "../domain/types";
+import type { AggregateRound, FairwayResult, HoleRecord, MissDirection, Round, RoundClassification, RoundStartInput } from "../domain/types";
 import { db } from "./database";
 
 function createId(): string {
@@ -96,6 +96,8 @@ export async function createRound(input: RoundStartInput): Promise<Round> {
     completedAt: null,
     status: "in-progress",
     entryMode: input.entryMode ?? "hole",
+    ...(input.recordingStyle ? { recordingStyle: input.recordingStyle } : {}),
+    ...(input.recordingPlan ? { recordingPlan: input.recordingPlan } : {}),
     classification: input.classification ?? "casual",
     tournamentMode: input.tournamentMode ?? false,
     templateId: input.templateId ?? "essential",
@@ -136,6 +138,25 @@ export async function saveRound(round: Round): Promise<Round> {
   return updated;
 }
 
+export async function createAggregateRound(input: {
+  courseName: string; startedAt: string; holeCount: 9 | 18; strokes: number;
+  putts: number | null; penalties: number | null; par: number | null; classification: RoundClassification;
+}): Promise<Round> {
+  const { courseName, startedAt, holeCount, strokes, putts, penalties, par, classification } = input;
+  if (!courseName.trim() || !Number.isFinite(Date.parse(startedAt))) throw new Error("Enter a course and valid date.");
+  if ((holeCount !== 9 && holeCount !== 18) || !Number.isInteger(strokes) || strokes < holeCount ||
+    [putts, penalties].some((value) => value !== null && (!Number.isInteger(value) || value < 0 || value > strokes)) ||
+    (putts ?? 0) + (penalties ?? 0) > strokes ||
+    (par !== null && (!Number.isInteger(par) || par < 1))) throw new Error("Check the round totals.");
+  const now = new Date().toISOString();
+  return saveRound({
+    id: createId(), courseName: courseName.trim(), courseId: null, teeName: "", teeId: null,
+    startedAt, completedAt: startedAt, holeCount, status: "complete", classification, tournamentMode: false,
+    templateId: "essential", templateName: "Essential", templateFields: [], holes: [],
+    aggregate: { holesPlayed: holeCount, strokes, putts, penalties, par }, notes: "", tags: [], createdAt: now, updatedAt: now
+  });
+}
+
 export function applyHoleChanges(hole: HoleRecord, changes: Partial<Omit<HoleRecord, "number">>): HoleRecord {
   const next = { ...hole, ...changes, number: hole.number };
   const count = (value: number | null, min: number) => value === null || !Number.isFinite(value) ? null : Math.max(min, Math.trunc(value));
@@ -155,7 +176,7 @@ export function applyHoleChanges(hole: HoleRecord, changes: Partial<Omit<HoleRec
   return { ...next, played: changes.played ?? hasEnteredValue };
 }
 
-export async function updateRoundDetails(roundId: string, changes: Partial<Pick<Round, "notes" | "classification" | "entryMode">>): Promise<void> {
+export async function updateRoundDetails(roundId: string, changes: Partial<Pick<Round, "notes" | "classification" | "entryMode" | "recordingStyle" | "recordingPlan">>): Promise<void> {
   await db.rounds.update(roundId, { ...changes, updatedAt: new Date().toISOString() });
 }
 

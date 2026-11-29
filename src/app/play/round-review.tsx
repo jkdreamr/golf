@@ -51,9 +51,10 @@ function sourceFacts(hole: HoleRecord, round: Round) {
   ].filter(({ value }) => value !== null && value !== undefined && value !== "");
 }
 
-export function RoundReview({ round, selected, onSelect, complete, onBack, onEdit, onNotes, onClassify }: {
+export function RoundReview({ round, selected, onSelect, complete, onBack, onEdit, onNotes, onClassify, onShots }: {
   round: Round; selected: number; onSelect: (index: number) => void; complete: boolean;
   onBack: () => void; onEdit: () => void; onNotes: () => void; onClassify: () => void;
+  onShots: () => void;
 }) {
   const front = round.holes.slice(0, 9);
   const back = round.holes.slice(9);
@@ -90,6 +91,7 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
     <div><h2>Hole {hole.number}</h2><p>{[hole.par === null ? "Par unknown" : `Par ${hole.par}`, hole.yardage === null ? null : `${hole.yardage} yd`].filter(Boolean).join(" · ")}</p></div>
     {facts.length > 0 ? <dl>{facts.map(({ label, value }, index) => <div key={index}><dt>{label}</dt><dd>{typeof value === "boolean" ? value ? "Yes" : "No" : value}</dd></div>)}</dl>
       : <p>{hole.played ? "No measurements entered" : "Not entered"}</p>}
+    {!complete && <Button tone="secondary" onClick={onShots}>Shots{hole.shots?.length ? ` (${hole.shots.length})` : ""}</Button>}
   </aside>;
 
   return <article className={`play-review ${complete ? "play-review--completion" : ""}`}>

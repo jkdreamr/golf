@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Ellipsis, Undo2 } from "lucide-react";
-import type { HoleRecord, Round } from "../../domain/types";
+import type { HoleRecord, RecordingStyle, Round } from "../../domain/types";
 import { Icon, SignedScore } from "../common";
 import { Button } from "../ui/primitives";
 import { getScoreToPar } from "../../stats/engine";
 import { RecorderCourse, useRecorderPack } from "./recorder-course";
+import { ShotWarnings } from "./shots";
 
 export type HolePatch = Partial<Omit<HoleRecord, "number">>;
 export const tooManyPutts = ({ putts, score }: HoleRecord) => putts !== null && score !== null && putts > score;
@@ -19,10 +20,12 @@ const scoreNames: Record<number, string> = {
   [-3]: "Albatross", [-2]: "Eagle", [-1]: "Birdie", 0: "Par", 1: "Bogey", 2: "Double Bogey", 3: "Triple Bogey",
 };
 
-export function HoleEntry({ round, order, index, tournament, status, canUndo, blocked, onRetry, onRecord, onSelect, onBack, onNext, onMore, onUndo }: {
+export function HoleEntry({ round, order, index, tournament, status, canUndo, blocked, style, preferredFields, onPocketScore, onShots, onRetry, onRecord, onSelect, onBack, onNext, onMore, onUndo }: {
   round: Round; order: number[]; index: number; tournament: boolean; status: string; canUndo: boolean; blocked: boolean;
   onRetry: () => void; onRecord: (changes: HolePatch) => void; onSelect: (index: number) => void;
   onBack: () => void; onNext: () => void; onMore: () => void; onUndo: () => void;
+  style: RecordingStyle; preferredFields: ReactNode[]; onPocketScore: (score: number) => void;
+  onShots: () => void;
 }) {
   const gesture = useRef<{ x: number; y: number } | null>(null);
   const swallowClick = useRef(false);
@@ -33,9 +36,10 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   const [editingScore, setEditingScore] = useState(false);
   const pack = useRecorderPack(round.catalogCourseId);
   const hole = round.holes[index];
+  const pocket = style === "pocket";
   const puttLabel = hole.putts === null ? "1 Putt" : `${hole.putts} ${hole.putts === 1 ? "Putt" : "Putts"}`;
   const map = pack?.holes.find((item) => item.number === hole.number);
-  const score = hole.score ?? (!tournament && round.status === "in-progress" ? seededStrokes(hole) : null);
+  const score = hole.score ?? (!pocket && !tournament && round.status === "in-progress" ? seededStrokes(hole) : null);
   const finished = complete === index && score !== null;
   const result = finished ? score : null;
   const delta = finished && !tournament && hole.par !== null ? score - hole.par : null;
@@ -45,7 +49,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   const next = order[position + 1];
   const previous = order[position - 1];
   const running = tournament ? null : getScoreToPar(round);
-  const roundMetadata = [round.teeName, tournament ? "Tournament mode" : null].filter(Boolean).join(" · ");
+  const roundMetadata = [round.teeName, tournament ? "Tournament mode" : null, pocket ? "Pocket" : style === "detailed" ? "Detailed" : null].filter(Boolean).join(" · ");
   const metadata = [hole.par === null ? "Par unknown" : `Par ${hole.par}`, hole.yardage === null ? null : `${hole.yardage} yd`].filter(Boolean).join(" · ");
   useEffect(() => {
     if (flight === index) heading.current?.focus({ preventScroll: true });
@@ -78,13 +82,14 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
 
   function undo() {
     setComplete(undefined);
+    setFlight(undefined);
     onUndo();
   }
 
   const invalidPutts = tooManyPutts({ ...hole, score });
   const finishAllowed = round.status === "in-progress" && score !== null;
   const primary = finished || !finishAllowed ? next !== undefined ? "Next hole" : round.status === "complete" ? "Done" : "Finish round" : "Finish hole";
-  return <div className="play-recorder" data-hole-complete={finished || undefined}
+  return <div className="play-recorder" data-hole-complete={finished || undefined} data-style={style}
     onKeyDown={(event) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey
         || (event.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
@@ -131,7 +136,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
         {previous !== undefined && <button type="button" className="icon-button play-recorder__previous" aria-label="Previous hole" onClick={() => move(-1)}><Icon name="chevron" size={19} /></button>}
       </div>
       <RecorderCourse hole={hole} map={map} result={result} tournament={tournament} flying={flight === index}
-        onEdit={onRecord} onRemoveLastPutt={() => puttControl.current?.focus({ preventScroll: true })}/>
+        onEdit={pocket ? undefined : onRecord} onRemoveLastPutt={() => puttControl.current?.focus({ preventScroll: true })}/>
       <div className="play-recorder__holes" role="group" aria-label="Holes">
         {order.map((i) => {
           const item = round.holes[i];
@@ -141,7 +146,13 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
         })}
       </div>
       <div className="play-recorder__fields">
-        {finished ? <p className="play-recorder__receipt" role="status">
+        {pocket ? <div className="pocket-scores" role="group" aria-label="Strokes">
+          {Array.from({ length: 15 }, (_, i) => i + 1).map((value) => <button key={value} type="button" disabled={blocked}
+            aria-pressed={hole.score === value} onClick={() => {
+              if (next !== undefined) setFlight(next);
+              onPocketScore(value);
+            }}>{value}</button>)}
+        </div> : finished ? <p className="play-recorder__receipt" role="status">
           <span className="sr-only">Hole complete{delta !== null ? `: ${resultName}` : ""}. </span>
           <strong>{score} {score === 1 ? "Stroke" : "Strokes"}</strong>
           {hole.putts !== null && <span>{hole.putts} {hole.putts === 1 ? "Putt" : "Putts"}</span>}
@@ -160,6 +171,13 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
             onClick={() => onRecord({ putts: (hole.putts ?? 0) + 1 })}><span aria-hidden="true">+</span> {puttLabel}</button>
         </>}
         {invalidPutts && <span className="form-error play-recorder__putt-error" role="status">Putts exceed strokes</span>}
+        {!pocket && !finished && (preferredFields.length > 0 || style === "detailed") && <div className="play-recorder__preferred">
+          {style === "detailed" && <>
+            <Button tone="secondary" onClick={onShots}>Shots{hole.shots?.length ? ` (${hole.shots.length})` : ""}</Button>
+            {!tournament && <ShotWarnings hole={hole} />}
+          </>}
+          {preferredFields}
+        </div>}
       </div>
     </div>
     <aside className="play-recorder__inspector" aria-label="Round progress">
@@ -183,8 +201,10 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
     <div className={blocked ? "play-recorder__error" : "sr-only"}><span role="status">{status}</span>
       {blocked && <Button tone="quiet" onClick={onRetry}>Retry save</Button>}
     </div>
-    <footer className="play-recorder__footer">
+    {(!pocket || next === undefined) && <footer className="play-recorder__footer">
+      {pocket ? <Button onClick={onNext} disabled={blocked || !recorded || invalidPutts}>Finish round</Button> :
       <Button onClick={advance} disabled={blocked || (!finished && finishAllowed && invalidPutts) || (next === undefined && round.status !== "complete" && !recorded)}>{primary}</Button>
-    </footer>
+      }
+    </footer>}
   </div>;
 }
