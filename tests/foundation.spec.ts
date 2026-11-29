@@ -33,7 +33,7 @@ test("opens the app, moves through history and inspects a source round", async (
     }
     await expect(tabBar).toHaveCSS("min-height", "54px");
   }
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
   await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Play", exact: true })).toBeVisible();

@@ -97,7 +97,7 @@ test("keeps unfinished tournament results private outside the recorder", async (
   await expect(page.getByText("Saved on this Device", { exact: true })).toBeAttached();
   await button(page, "Close round").click();
   await expect(button(page, "Resume round")).toBeVisible();
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
   await expect(page.getByText(/In progress/)).toBeVisible();
   await expect(page.locator(".journal-activity-score")).toHaveCount(0);
 });
@@ -260,7 +260,7 @@ test("the demo scorecard and chart use isolated sample data", async ({ page, isM
   await page.getByRole("checkbox", { name: "Moving average" }).check();
   await page.getByRole("dialog", { name: "More metrics" }).getByRole("button", { name: "Close dialog" }).click();
   await expect(svg.locator(".chart-average")).toBeVisible();
-  await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("link", { name: "Game" }).click();
   await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
 });
 
@@ -290,7 +290,7 @@ test("Game compares equivalent scoring windows and does not render stat tiles", 
   });
   await button(page, "Import Rounds").click();
   await expect(page.getByText("Imported 10 rounds; skipped 0 duplicates.")).toBeVisible();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Game", exact: true }).click();
   const trend = page.getByRole("link", { name: /^Scoring trend\b/ });
   await expect(trend).toContainText("To par per 18");
   await expect(trend.getByRole("img", { name: "Recent scoring history" })).toBeVisible();
@@ -326,7 +326,7 @@ test("keeps Game filters when returning from a source scorecard", async ({ page 
   });
   await page.getByRole("button", { name: "Import Rounds" }).click();
   await expect(page.getByText("Imported 1 rounds; skipped 0 duplicates.")).toBeVisible();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Game", exact: true }).click();
   const trend = page.getByRole("link", { name: /^Scoring trend\b/ });
   await expect(trend).toContainText("1 scored");
   await expect(trend.getByRole("img")).toHaveCount(0);
@@ -410,7 +410,7 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   await button(page, "Finish round").click();
   await button(page, "Done").click();
   await expect(page.getByRole("heading", { name: "Juniper Live" })).toBeVisible();
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
   await expect(page.getByText("9 scored · casual")).toBeVisible();
   await button(page, /Juniper Live/).click();
   await expect(button(page, /Hole 1, Score: 4/)).toBeVisible();
@@ -576,7 +576,7 @@ test("template changes do not rename historical statistics", async ({ page }) =>
   await button(page, "Save Template").click();
   await expect(page.getByRole("dialog", { name: "Stat template" })).not.toBeVisible();
   await page.getByRole("dialog", { name: "Templates", exact: true }).getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
   await button(page, /Historical Course/).click();
   await page.locator("summary").filter({ hasText: /^More$/ }).click();
   await button(page, "Edit holes").click();
