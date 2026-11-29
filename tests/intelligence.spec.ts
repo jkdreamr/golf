@@ -135,7 +135,7 @@ test("persists on-device opt-in when the browser supports the model", async ({ p
 
 test("migrates legacy stored API keys safely and shows a one-time notice", async ({ page }, info) => {
   await setModelAvailability(page, "unavailable");
-  await page.goto("/#home");
+  await page.goto("/");
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
       const del = indexedDB.deleteDatabase("pin-intelligence");
