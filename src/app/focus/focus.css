@@ -556,3 +556,92 @@
     to { opacity: 1; }
   }
 }
+
+.focus-recommendation,
+.focus-own {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-block-start: 1px solid var(--line-strong);
+}
+
+.focus-recommendation h2,
+.focus-own h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.focus-why {
+  max-width: 52ch;
+  color: var(--ink);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.focus-evidence-lines {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-secondary);
+  font-size: var(--text-label);
+  line-height: 1.45;
+}
+
+.focus-recommendation-next {
+  padding-block: var(--space-3);
+  border-block: 1px solid var(--line);
+}
+
+.focus-step-time {
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.focus-recommendation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.focus-recommendation-actions .button {
+  min-height: 44px;
+}
+
+.focus-own-link {
+  min-height: 44px;
+  margin-block-start: var(--space-2);
+}
+
+.focus-places {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.focus-places legend {
+  margin-block-end: var(--space-1);
+  font-weight: 600;
+}
+
+.focus-place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.focus-place input {
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--accent);
+}

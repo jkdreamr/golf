@@ -32,8 +32,10 @@ function roundsForFocus(): Round[] {
   });
 }
 
-async function seed(page: Page, tournament = false) {
+async function seed(page: Page, tournament = false, live = false) {
   const rounds = roundsForFocus();
+  if (live) rounds.push({ ...rounds[6], id: "live-round", status: "in-progress", completedAt: null, startedAt: "2025-07-01T11:00:00.000Z",
+    holes: rounds[6].holes.map((hole) => ({ ...hole, score: null, putts: null })) });
   const exportedAt = "2025-07-01T12:00:00.000Z";
   if (tournament) rounds.push({
     ...rounds[6], id: "tournament-round", status: "in-progress", classification: "tournament", tournamentMode: true,
@@ -60,7 +62,7 @@ async function seed(page: Page, tournament = false) {
   await page.goto("/#focus");
 }
 
-async function capture(page: Page, info: TestInfo, state: "goals" | "active") {
+async function capture(page: Page, info: TestInfo, state: "goals" | "active" | "own" | "recorder") {
   const dir = process.env.PIN_FOCUS_SCREENSHOTS;
   const resolution = info.project.name.startsWith("iPhone 15 ") ? "390x844"
     : info.project.name.startsWith("Desktop Safari ") ? "1440x950" : null;
@@ -71,7 +73,7 @@ async function capture(page: Page, info: TestInfo, state: "goals" | "active") {
 }
 
 async function startFocus(page: Page) {
-  await page.getByRole("button", { name: /Fewer three-putts/ }).click();
+  await page.getByRole("region", { name: "Fewer three-putts" }).getByRole("button", { name: "Start focus" }).click();
   const dialog = page.getByRole("dialog", { name: "Fewer three-putts" });
   await expect(dialog.getByText("1 per 18 holes")).toBeVisible();
   await dialog.getByRole("button", { name: "Start focus" }).click();
@@ -82,9 +84,13 @@ test("starts a suggested focus, opens its practice session, and completes it", a
   await seed(page);
   await page.goto("/#practice");
   await page.getByRole("link", { name: "Set goal" }).click();
-  const suggested = page.getByRole("list", { name: "Suggested from your records" });
+  const recommendation = page.getByRole("region", { name: "Fewer three-putts" });
   const mobile = (page.viewportSize()?.width ?? 0) <= 720;
-  await expect(suggested.getByRole("button", { name: /Fewer three-putts/ })).toContainText("8 three-putts in your last 90 recorded holes");
+  await expect(recommendation).toContainText("Worth about 0.6 strokes per 18 compared with your better rounds.");
+  await expect(recommendation.getByRole("list", { name: "Evidence" })).toContainText("Recent 1.6 per 18 across 90 holes");
+  await expect(recommendation.getByRole("list", { name: "Evidence" })).toContainText("Your better rounds 1.0 per 18");
+  await expect(recommendation).toContainText("Practice lag putting");
+  await expect(page.getByRole("region")).toHaveCount(1);
   if (mobile) {
     const title = (await page.getByRole("heading", { name: "Focus", exact: true }).boundingBox())!;
     const settings = (await page.getByRole("link", { name: "Settings", exact: true }).boundingBox())!;
@@ -227,4 +233,56 @@ test("pauses all Focus and Ask features while recording a tournament", async ({ 
   await expect(resume).toHaveAttribute("href", "#record?round=tournament-round");
   await resume.click();
   await expect(page.getByRole("dialog", { name: "Record round" })).toBeVisible();
+});
+
+test("dismisses the recommendation, writes an own focus, and sets practice time", async ({ page }, info) => {
+  await seed(page);
+  const recommendation = page.getByRole("region", { name: "Fewer three-putts" });
+  await recommendation.getByRole("button", { name: /Practice time: 20 min · putting green/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Practice time" });
+  await sheet.getByRole("button", { name: "15 min" }).click();
+  await sheet.getByRole("checkbox", { name: "Putting green" }).uncheck();
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(recommendation.getByRole("button", { name: /Practice time: 15 min · putting green/ })).toBeVisible();
+  await recommendation.getByRole("button", { name: "Not now" }).click();
+  await expect(recommendation).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Choose a goal" })).toBeVisible();
+  await page.getByRole("button", { name: "Show dismissed suggestions" }).click();
+  await expect(recommendation).toBeVisible();
+  await recommendation.getByRole("button", { name: "Choose another" }).click();
+  await page.getByRole("dialog", { name: "Choose a focus" }).getByRole("button", { name: "Write your own focus" }).click();
+  const own = page.getByRole("dialog", { name: "Your own focus" });
+  await own.getByRole("textbox", { name: "Your focus" }).fill("Commit to every putt");
+  await own.getByRole("button", { name: "Set focus" }).click();
+  const ownFocus = page.getByRole("region", { name: "Commit to every putt" });
+  await expect(ownFocus).toContainText("Your own focus · no reading is calculated");
+  await page.reload();
+  await expect(ownFocus).toBeVisible();
+  await capture(page, info, "own");
+  await ownFocus.getByRole("button", { name: "End focus" }).click();
+  await page.getByRole("dialog", { name: "Focus actions" }).getByRole("button", { name: "End focus" }).click();
+  await expect(recommendation).toBeVisible();
+});
+
+test("shows an approved temporary measurement in the recorder and saves it", async ({ page }, info) => {
+  await seed(page, false, true);
+  await startFocus(page);
+  const scorecard = page.getByRole("group", { name: "Temporary scorecard tracking" });
+  await scorecard.getByRole("button", { name: "Add to scorecard" }).click();
+  await expect(scorecard.getByText("Active on the scorecard")).toBeVisible();
+  await page.goto("/#record?round=live-round");
+  const recorder = page.getByRole("dialog", { name: "Record round" });
+  await expect(recorder).toBeVisible();
+  await recorder.getByRole("button", { name: "More", exact: true }).click();
+  const field = page.getByRole("spinbutton", { name: /First putt distance/ });
+  await expect(field).toBeVisible();
+  await field.fill("18");
+  await capture(page, info, "recorder");
+  await expect.poll(() => page.evaluate(() => new Promise<unknown>((resolve) => {
+    const request = indexedDB.open("pin-local");
+    request.onsuccess = () => {
+      const get = request.result.transaction("rounds").objectStore("rounds").get("live-round");
+      get.onsuccess = () => resolve(get.result.holes[0].customValues["first-putt-distance"]);
+    };
+  }))).toBe(18);
 });
