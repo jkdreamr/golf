@@ -8,7 +8,7 @@ import {
 } from "./adaptive";
 import { ASK_QUESTIONS, buildAskContext, formatAskPrompt, isTournamentRecording, type AskQuestionId } from "./ask-pin";
 import { changeFocus, completeFocus, customizeFocus, dismissFocus, readFocusState, selectFocus, type FocusState } from "./focus-store";
-import { evaluateGoal } from "./goals";
+import { DEFAULT_PRACTICE_CONTEXT, evaluateGoal } from "./goals";
 import { compileFocusPractice, registerPracticeCompiler, startFocusPractice, type FocusPracticeRequest } from "./practice-bridge";
 
 const when = "2025-01-20T00:00:00.000Z";
@@ -40,7 +40,7 @@ describe("Focus persistence", () => {
       { key: "pin.focus", value: "broken {", updatedAt: when },
       { key: "unrelated", value: 123, updatedAt: when }
     ]);
-    expect(await readFocusState()).toEqual({ version: 1, active: null, history: [], dismissedSuggestions: [] });
+    expect(await readFocusState()).toEqual({ version: 1, active: null, history: [], dismissedSuggestions: [], own: null, practice: DEFAULT_PRACTICE_CONTEXT });
     await selectFocus("three-putts", 0);
     expect(await db.settings.get("unrelated")).toMatchObject({ value: 123 });
     const saved = await db.settings.get("pin.focus");
