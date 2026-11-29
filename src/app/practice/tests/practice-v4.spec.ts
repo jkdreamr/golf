@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 
 test("compiled practice remembers setup, allows plan editing and can skip a drill", async ({ page }) => {
   await page.goto("/#practice");
-  await page.getByLabel("Time", { exact: true }).selectOption("20");
-  await page.getByLabel("Facility", { exact: true }).selectOption("green");
+  await page.getByRole("radio", { name: "20 min", exact: true }).check();
+  await page.getByRole("radio", { name: "Full Facility", exact: true }).check();
   await page.reload();
-  await expect(page.getByLabel("Time", { exact: true })).toHaveValue("20");
-  await expect(page.getByLabel("Facility", { exact: true })).toHaveValue("green");
+  await expect(page.getByRole("radio", { name: "20 min", exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Full Facility", exact: true })).toBeChecked();
   await page.getByText("Practice Session", { exact: true }).click();
   await expect(page.getByRole("list").filter({ hasText: /holed at each distance/ })).toContainText("Lag putting");
   await page.getByRole("button", { name: "Edit Plan" }).click();

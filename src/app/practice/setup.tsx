@@ -61,12 +61,18 @@ export function PracticePlanner({ filters, sessions, goal, hasActiveGoal, needs,
     <h2>Plan a Session</h2>
     <form onSubmit={(event) => { event.preventDefault(); void begin(planned); }}>
       <div className="training-fields">
-        <label>Time<select name="practiceTime" aria-label="Time" value={setup.minutes} onChange={(e) => change({ minutes: Number(e.target.value) })}>
-          {PRACTICE_TIMES.map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
-        </select></label>
-        <label>Facility<select name="practiceFacility" aria-label="Facility" value={setup.facility} onChange={(e) => change({ facility: e.target.value as Facility })}>
-          {Object.entries(FACILITIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
+        <fieldset className="training-options training-options--times">
+          <legend>Time</legend>
+          {PRACTICE_TIMES.map((minutes) => <label key={minutes} className="training-check">
+            <input type="radio" name="practiceTime" value={minutes} checked={setup.minutes === minutes} onChange={() => change({ minutes })} />{minutes} min
+          </label>)}
+        </fieldset>
+        <fieldset className="training-options">
+          <legend>Facility</legend>
+          {(Object.keys(FACILITIES) as Facility[]).map((facility) => <label key={facility} className="training-check">
+            <input type="radio" name="practiceFacility" value={facility} checked={setup.facility === facility} onChange={() => change({ facility })} />{FACILITIES[facility]}
+          </label>)}
+        </fieldset>
       </div>
       <details>
         <summary>{planned.name}</summary>
