@@ -65,7 +65,11 @@ describe("guarded models", () => {
     for (let r = 0; r < 8; r++) for (const [x, y] of [[2, 1], [2, 1], [5, 1], [8, 2], [8, 1], [12, 2], [25, 2], [25, 2], [40, 3], [40, 2]]) samples.push({ x, y, group: `r${r}` });
     const { model, validation } = validateModel(samples, PUTT_BUCKETS, "increasing", { loss: "mean absolute error" });
     expect(validation).toMatchObject({ status: "validated", folds: 5, n: 80, groups: 8 });
-    expect(validation.modelLoss!).toBeLessThan(validation.baselineLoss!);
+    close(validation.modelLoss, 0.2877); close(validation.baselineLoss, 0.56);
+    expect(model!.buckets.map(({ fitted }) => Number(fitted.toFixed(2)))).toEqual([1.14, 1.23, 1.54, 1.9, 1.9, 1.94, 2.34]);
+    const make = validateModel(samples.map((s) => ({ ...s, y: s.y === 1 ? 1 : 0 })), PUTT_BUCKETS, "decreasing", { loss: "Brier score" }).validation;
+    expect(make.status).toBe("validated");
+    close(make.modelLoss, 0.0661); close(make.baselineLoss, 0.24);
     expect(model!.predict(2)).toBeLessThan(model!.predict(40));
   });
 
@@ -73,7 +77,8 @@ describe("guarded models", () => {
     const samples: Sample[] = [];
     for (let r = 0; r < 8; r++) for (let i = 0; i < 10; i++) samples.push({ x: [2, 8, 25][i % 3], y: (r + i) % 2 ? 2 : 1, group: `r${r}` });
     const result = validateModel(samples, PUTT_BUCKETS, "increasing", { loss: "mean absolute error" });
-    expect(result.validation.status).toBe("not-better");
+    expect(result.validation).toMatchObject({ status: "not-better", baselineLoss: 0.5 });
+    close(result.validation.modelLoss, 0.5004);
     expect(result.model).toBeNull();
   });
 });
