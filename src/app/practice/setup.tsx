@@ -57,7 +57,7 @@ export function PracticePlanner({ filters, sessions, goal, hasActiveGoal, needs,
     }
   }
 
-  return <section className="training-setup" aria-label="Practice Setup">
+  return <section className="training-setup" aria-label="Recommended practice">
     <h2>Plan a Session</h2>
     <form onSubmit={(event) => { event.preventDefault(); void begin(planned); }}>
       <div className="training-fields">
