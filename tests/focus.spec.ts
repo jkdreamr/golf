@@ -62,7 +62,7 @@ async function seed(page: Page, tournament = false, live = false) {
   await page.goto("/#focus");
 }
 
-async function capture(page: Page, info: TestInfo, state: "goals" | "active" | "own" | "recorder") {
+async function capture(page: Page, info: TestInfo, state: "goals" | "active" | "own" | "recorder" | "practice-settings" | "own-editor") {
   const dir = process.env.PIN_FOCUS_SCREENSHOTS;
   const resolution = info.project.name.startsWith("iPhone 15 ") ? "390x844"
     : info.project.name.startsWith("Desktop Safari ") ? "1440x950" : null;
@@ -86,8 +86,8 @@ test("starts a suggested focus, opens its practice session, and completes it", a
   await page.getByRole("link", { name: "Set goal" }).click();
   const recommendation = page.getByRole("region", { name: "Fewer three-putts" });
   const mobile = (page.viewportSize()?.width ?? 0) <= 720;
-  await expect(recommendation).toContainText("Worth about 0.6 strokes per 18 compared with your better rounds.");
-  await expect(recommendation.getByRole("list", { name: "Evidence" })).toContainText("Recent 1.6 per 18 across 90 holes");
+  await expect(recommendation).toContainText("Gap to your better rounds: 0.6 strokes per 18.");
+  await expect(recommendation.getByRole("list", { name: "Evidence" })).toContainText("Recent 1.6 per 18 · 90 holes");
   await expect(recommendation.getByRole("list", { name: "Evidence" })).toContainText("Your better rounds 1.0 per 18");
   await expect(recommendation).toContainText("Practice lag putting");
   await expect(page.getByRole("region")).toHaveCount(1);
@@ -97,7 +97,9 @@ test("starts a suggested focus, opens its practice session, and completes it", a
     expect(title.x + title.width).toBeLessThan(settings.x);
   }
   await capture(page, info, "goals");
+  const startAt = performance.now();
   await startFocus(page);
+  console.log(`FOCUS_TIME ${info.project.name} start 2 ${((performance.now() - startAt) / 1000).toFixed(2)}s`);
   const reading = page.getByRole("region", { name: "Focus readings" });
   await expect(reading).toContainText("Baseline");
   await expect(reading).toContainText("1 per 18 holes");
@@ -151,6 +153,12 @@ test("starts a suggested focus, opens its practice session, and completes it", a
   }
   await page.getByRole("button", { name: "More", exact: true }).click();
   const actions = page.getByRole("dialog", { name: "Focus actions" });
+  await actions.getByRole("button", { name: "Customize target" }).click();
+  const target = page.getByRole("dialog", { name: "Customize target" });
+  await target.getByRole("spinbutton", { name: "Target" }).fill("0");
+  await target.getByRole("button", { name: "Save target" }).click();
+  await expect(page.getByText("Gap to your target: 1.6 strokes per 18.")).toBeVisible();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await actions.getByRole("button", { name: "Mark complete" }).click();
   await expect(actions.getByText("Mark this focus complete?")).toBeVisible();
   await actions.getByRole("button", { name: "Mark complete" }).click();
@@ -161,13 +169,14 @@ test("requires scorecard approval and shares only the chosen Ask ChatGPT context
   await seed(page);
   await startFocus(page);
   const scorecard = page.getByRole("group", { name: "Temporary scorecard tracking" });
-  await expect(scorecard.getByText("Track first putt distance for 5 rounds")).toBeVisible();
+  await expect(scorecard.getByText("Track first putt distance", { exact: true })).toBeVisible();
+  await expect(scorecard.getByText("Review after 5 rounds. Retire anytime.")).toBeVisible();
   await expect(scorecard.getByText("Active on the scorecard")).toHaveCount(0);
   await page.reload();
-  await expect(scorecard.getByText("Track first putt distance for 5 rounds")).toBeVisible();
+  await expect(scorecard.getByText("Track first putt distance", { exact: true })).toBeVisible();
   await scorecard.getByRole("button", { name: "Add to scorecard" }).click();
   await expect(scorecard.getByText("Active on the scorecard")).toBeVisible();
-  await expect(scorecard.getByText("Track first putt distance for 5 rounds")).toHaveCount(0);
+  await expect(scorecard.getByText("Track first putt distance", { exact: true })).toHaveCount(0);
 
   if (browserName === "chromium") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -203,7 +212,7 @@ test("requires scorecard approval and shares only the chosen Ask ChatGPT context
   }
   await dialog.getByRole("button", { name: "Close dialog" }).click();
   await scorecard.getByRole("button", { name: "Retire" }).click();
-  await expect(scorecard).toHaveCount(0);
+  await expect(scorecard.getByText("Retired · past entries kept")).toBeVisible();
 });
 
 test("lists selectable goals without claiming weaknesses when history is empty", async ({ page }) => {
@@ -238,24 +247,38 @@ test("pauses all Focus and Ask features while recording a tournament", async ({ 
 test("dismisses the recommendation, writes an own focus, and sets practice time", async ({ page }, info) => {
   await seed(page);
   const recommendation = page.getByRole("region", { name: "Fewer three-putts" });
-  await recommendation.getByRole("button", { name: /Practice time: 20 min · putting green/ }).click();
+  const start = recommendation.getByRole("button", { name: "Start focus" });
+  const choose = recommendation.getByRole("button", { name: "Choose another" });
+  expect(Math.abs((await start.boundingBox())!.y - (await choose.boundingBox())!.y)).toBeLessThan(2);
+  const practiceAt = performance.now();
+  await recommendation.getByRole("button", { name: "Edit practice" }).click();
   const sheet = page.getByRole("dialog", { name: "Practice time" });
+  if ((page.viewportSize()?.width ?? 0) >= 1120) await expect.poll(async () => (await sheet.boundingBox())?.y ?? Infinity).toBeLessThan(150);
   await sheet.getByRole("button", { name: "15 min" }).click();
   await sheet.getByRole("checkbox", { name: "Putting green" }).uncheck();
   await sheet.getByRole("button", { name: "Save" }).click();
-  await expect(recommendation.getByRole("button", { name: /Practice time: 15 min · putting green/ })).toBeVisible();
+  await expect(recommendation.getByText("Needs: putting green")).toBeVisible();
+  await expect(recommendation.getByText("15 min · putting green")).toHaveCount(0);
+  console.log(`FOCUS_TIME ${info.project.name} practice-settings 4 ${((performance.now() - practiceAt) / 1000).toFixed(2)}s`);
+  await recommendation.getByRole("button", { name: "Edit practice" }).click();
+  await expect(sheet.getByRole("button", { name: "15 min" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByRole("checkbox", { name: "Putting green" })).not.toBeChecked();
+  await capture(page, info, "practice-settings");
+  await sheet.getByRole("button", { name: "Close dialog" }).click();
   await recommendation.getByRole("button", { name: "Not now" }).click();
   await expect(recommendation).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Choose a goal" })).toBeVisible();
-  await page.getByRole("button", { name: "Show dismissed suggestions" }).click();
+  await expect(page.getByRole("list", { name: "Choose a goal" }).getByRole("button").first()).toBeFocused();
+  await page.getByRole("button", { name: "Restore suggestions" }).click();
   await expect(recommendation).toBeVisible();
   await recommendation.getByRole("button", { name: "Choose another" }).click();
   await page.getByRole("dialog", { name: "Choose a focus" }).getByRole("button", { name: "Write your own focus" }).click();
   const own = page.getByRole("dialog", { name: "Your own focus" });
+  await capture(page, info, "own-editor");
   await own.getByRole("textbox", { name: "Your focus" }).fill("Commit to every putt");
   await own.getByRole("button", { name: "Set focus" }).click();
   const ownFocus = page.getByRole("region", { name: "Commit to every putt" });
-  await expect(ownFocus).toContainText("Your own focus · no reading is calculated");
+  await expect(ownFocus.getByRole("heading")).toHaveText("Commit to every putt");
   await page.reload();
   await expect(ownFocus).toBeVisible();
   await capture(page, info, "own");
@@ -268,6 +291,7 @@ test("shows an approved temporary measurement in the recorder and saves it", asy
   await seed(page, false, true);
   await startFocus(page);
   const scorecard = page.getByRole("group", { name: "Temporary scorecard tracking" });
+  const approvalAt = performance.now();
   await scorecard.getByRole("button", { name: "Add to scorecard" }).click();
   await expect(scorecard.getByText("Active on the scorecard")).toBeVisible();
   await page.goto("/#record?round=live-round");
@@ -277,6 +301,7 @@ test("shows an approved temporary measurement in the recorder and saves it", asy
   const field = page.getByRole("spinbutton", { name: /First putt distance/ });
   await expect(field).toBeVisible();
   await field.fill("18");
+  console.log(`FOCUS_TIME ${info.project.name} approval-to-entry 4 ${((performance.now() - approvalAt) / 1000).toFixed(2)}s`);
   await capture(page, info, "recorder");
   await expect.poll(() => page.evaluate(() => new Promise<unknown>((resolve) => {
     const request = indexedDB.open("pin-local");
@@ -285,4 +310,12 @@ test("shows an approved temporary measurement in the recorder and saves it", asy
       get.onsuccess = () => resolve(get.result.holes[0].customValues["first-putt-distance"]);
     };
   }))).toBe(18);
+  await page.goto("/#focus");
+  await scorecard.getByRole("button", { name: "Retire" }).click();
+  await expect(scorecard.getByText("Retired · past entries kept")).toBeVisible();
+  await scorecard.getByRole("button", { name: "Reactivate" }).click();
+  await expect(scorecard.getByText("Active on the scorecard")).toBeVisible();
+  await page.goto("/#record?round=live-round");
+  await recorder.getByRole("button", { name: "More", exact: true }).click();
+  await expect(field).toHaveValue("18");
 });

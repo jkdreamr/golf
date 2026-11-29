@@ -92,6 +92,7 @@ export interface PuttingFact extends PracticeContext {
 export interface CarryFact extends PracticeContext {
   drillKind: "club-gapping" | "wedge-matrix";
   carryYards: number | null;
+  totalYards: number | null;
   club: string | null;
   targetYards: number | null;
   swing: string | null;
@@ -145,6 +146,7 @@ export function practiceFacts(sessions: readonly PracticeSession[]): PracticeFac
           ...context,
           drillKind: drill.kind,
           carryYards: yards ? nonnegativeNumber(measurements?.carry ?? attempt.value) : null,
+          totalYards: yards && drill.kind === "club-gapping" ? nonnegativeNumber(measurements?.total) : null,
           club: textValue(measurements?.club),
           targetYards: yards ? nonnegativeNumber(measurements?.target) : null,
           swing: textValue(measurements?.swing)

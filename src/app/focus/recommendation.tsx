@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from "react";
-import type { Facility, FocusRecommendation, PracticeContext } from "../../intelligence/goals";
+import { FACILITY_LABEL, type Facility, type FocusRecommendation, type PracticeContext } from "../../intelligence/goals";
 import { Button } from "../ui/primitives";
 
-const PLACES: Record<Facility, string> = { "putting-green": "Putting green", "short-game": "Short-game area", range: "Range", course: "On course" };
-
 function stepLine({ next }: FocusRecommendation) {
-  return next.facility === "course" ? "Next round" : `${next.minutes} min · ${PLACES[next.facility].toLowerCase()}`;
+  const place = FACILITY_LABEL[next.facility].toLowerCase();
+  return !next.available ? `Needs: ${place}` : next.facility === "course" ? "Next round" : `${next.minutes} min · ${place}`;
 }
 
 /** The single recommendation shown first: what, why, evidence and one next step. */
@@ -15,14 +14,14 @@ export function Recommendation({ recommendation, busy, onStart, onDismiss, onCho
 }) {
   const { what, why, evidence, next } = recommendation;
   return <section className="focus-recommendation" aria-labelledby="focus-recommendation-title">
-    <h2 id="focus-recommendation-title">{what}</h2>
+    <h2 id="focus-recommendation-title" tabIndex={-1}>{what}</h2>
     <p className="focus-why">{why}</p>
     <ul className="focus-evidence-lines" aria-label="Evidence">
       {evidence.map((line) => <li key={line}>{line}</li>)}
     </ul>
     <div className="focus-next-row focus-recommendation-next">
-      <div><strong>{next.title}</strong><p className="focus-secondary">{next.detail}</p></div>
-      <button type="button" className="text-button focus-step-time" onClick={onPractice} aria-label={`Practice time: ${stepLine(recommendation)}. Change`}>{stepLine(recommendation)}</button>
+      <div><strong>{next.title}</strong><p className="focus-secondary">{next.detail}</p><p className="focus-secondary">{stepLine(recommendation)}</p></div>
+      <button type="button" className="text-button focus-step-time" onClick={onPractice}>Edit practice</button>
     </div>
     <div className="focus-recommendation-actions">
       <Button disabled={busy} onClick={onStart}>Start focus</Button>
@@ -63,8 +62,8 @@ export function PracticeContextForm({ value, busy, onSubmit }: { value: Practice
       </div>
     </div>
     <fieldset className="focus-places"><legend>Places</legend>
-      {(Object.keys(PLACES) as Facility[]).filter((f) => f !== "course").map((facility) => <label key={facility} className="focus-place">
-        <input type="checkbox" checked={facilities.includes(facility)} onChange={() => toggle(facility)} />{PLACES[facility]}
+      {(Object.keys(FACILITY_LABEL) as Facility[]).filter((f) => f !== "course").map((facility) => <label key={facility} className="focus-place">
+        <input type="checkbox" checked={facilities.includes(facility)} onChange={() => toggle(facility)} />{FACILITY_LABEL[facility]}
       </label>)}
     </fieldset>
     <Button type="submit" disabled={busy}>Save</Button>

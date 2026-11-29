@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fitShrunkIsotonic, pava, validateModel, type BucketSpec, type Sample } from "./models";
-import { performanceProfile, PUTT_BUCKETS, wedgeCalibration } from "./profile";
+import { clubProfiles, performanceProfile, PUTT_BUCKETS, wedgeCalibration } from "./profile";
 import { fixtureRound as round, fixtureSession as session, repeat } from "./test-fixtures";
 import { meanDifference, meanEstimate, rateDifference, wilson } from "./uncertainty";
 
@@ -151,7 +151,18 @@ describe("progressive profile", () => {
   });
 });
 
-describe("wedge calibration", () => {
+describe("club profiles and wedge calibration", () => {
+  it("reports total and carry independently and never assumes rollout", () => {
+    const measured = [110, 120, 130, 140, 150].map((total) => ({ unit: "yd", measurements: { club: "Driver", carry: total - 20, total } }));
+    const [driver, iron] = clubProfiles([session(1, "club-gapping", [
+      ...measured,
+      { unit: "yd", measurements: { club: "Driver", carry: 110 } },
+      { unit: "yd", measurements: { club: "Iron", carry: 100 } },
+      { unit: "ft", measurements: { club: "Driver", carry: 300, total: 360 } }
+    ])]);
+    expect(driver).toMatchObject({ n: 6, mean: 110, totalDistance: { unit: "yd", n: 5, mean: 130, median: 130, p10: 114, p90: 146, iqr: 20, range: { min: 110, max: 150 } } });
+    expect(iron.totalDistance).toBeNull();
+  });
   it("reports bias, mean absolute error and share within five yards per target", () => {
     const carries = [52, 48, 56, 50, 44].map((carry) => ({ unit: "yd", value: carry, measurements: { carry, target: 50, swing: "Half" } }));
     const [calibration] = wedgeCalibration([session(1, "wedge-matrix", carries)]);

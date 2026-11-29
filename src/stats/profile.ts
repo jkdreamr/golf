@@ -74,6 +74,16 @@ export interface ClubProfile extends CarryDistribution {
   meanInterval: Interval | null;
   iqr: number | null;
   sample: MeanEstimate["sample"];
+  totalDistance: ClubTotalDistance | null;
+}
+
+export interface ClubTotalDistance extends MeanEstimate {
+  unit: "yd";
+  median: number;
+  iqr: number | null;
+  p10: number | null;
+  p90: number | null;
+  range: { min: number; max: number } | null;
 }
 
 export interface WedgeCalibration {
@@ -192,13 +202,22 @@ function groupSummary(facts: readonly RoundFact[]): GroupSummary {
 }
 
 export function clubProfiles(sessions: readonly PracticeSession[]): ClubProfile[] {
-  const carries = practiceFacts(sessions).carries;
+  const measurements = practiceFacts(sessions).carries.filter(({ drillKind, snapshotSource }) => drillKind === "club-gapping" && snapshotSource !== "legacy-inferred");
+  const valuesOf = (values: (number | null)[]) => values.filter((value): value is number => value !== null).sort((a, b) => a - b);
+  const iqrOf = (values: number[]) => values.length >= 5 ? quantile(values, 0.75)! - quantile(values, 0.25)! : null;
   return carryDistributions(sessions).filter(({ kind }) => kind === "club-gapping").map((distribution) => {
-    const values = carries.filter((fact) => fact.drillKind === "club-gapping" && fact.club?.toLowerCase() === distribution.club?.toLowerCase()
-      && fact.carryYards !== null && fact.snapshotSource !== "legacy-inferred").map(({ carryYards }) => carryYards!).sort((a, b) => a - b);
-    const estimate = meanEstimate(values, USABLE.shots);
-    const q1 = values.length >= 5 ? quantile(values, 0.25) : null, q3 = values.length >= 5 ? quantile(values, 0.75) : null;
-    return { ...distribution, meanInterval: estimate.interval, iqr: q1 !== null && q3 !== null ? q3 - q1 : null, sample: estimate.sample };
+    const matching = measurements.filter(({ club, targetYards, swing }) => club?.toLowerCase() === distribution.club?.toLowerCase()
+      && targetYards === distribution.targetYards && swing?.toLowerCase() === distribution.swing?.toLowerCase());
+    const carry = valuesOf(matching.map(({ carryYards }) => carryYards));
+    const totals = valuesOf(matching.map(({ totalYards }) => totalYards));
+    const estimate = meanEstimate(carry, USABLE.shots);
+    const hasQuantiles = totals.length >= 5;
+    const totalDistance: ClubTotalDistance | null = totals.length ? {
+      ...meanEstimate(totals, USABLE.shots), unit: "yd", median: quantile(totals, 0.5)!, iqr: iqrOf(totals),
+      p10: hasQuantiles ? quantile(totals, 0.1) : null, p90: hasQuantiles ? quantile(totals, 0.9) : null,
+      range: hasQuantiles ? { min: totals[0], max: totals[totals.length - 1] } : null
+    } : null;
+    return { ...distribution, meanInterval: estimate.interval, iqr: iqrOf(carry), sample: estimate.sample, totalDistance };
   });
 }
 

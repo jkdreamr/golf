@@ -76,20 +76,20 @@ describe("recorded facts and eligible opportunities", () => {
 });
 
 describe("putting, comparisons, and scenarios", () => {
-  it("fits a weighted, non-increasing model only after enough observations across buckets", () => {
+  it("keeps putting buckets descriptive even with enough outcomes from one session", () => {
     const attempts = [
       ...repeat(10, { value: 3, unit: "ft", made: false }),
       ...repeat(20, { value: 6, unit: "ft", made: true }),
       ...repeat(10, { value: 8, unit: "ft", made: false })
     ];
     const sparse = puttingProfiles([], [session(1, "putting-ladder", attempts.slice(1))]).practice;
-    expect(sparse).toMatchObject({ n: 39, model: null, sufficiency: { sufficient: false } });
-    expect(puttingProfiles([], [session(1, "putting-ladder", repeat(40, attempts[0]))]).practice.model).toBeNull();
+    expect(sparse).toMatchObject({ n: 39, sufficiency: { sufficient: false } });
+    expect(puttingProfiles([], [session(1, "putting-ladder", repeat(40, attempts[0]))]).practice.sufficiency.sufficient).toBe(false);
     const { course, practice } = puttingProfiles([], [session(1, "putting-ladder", attempts)]);
-    expect(course.model).toBeNull();
+    expect(course).not.toHaveProperty("model");
     expect(practice.buckets.slice(0, 3).map(({ value }) => value)).toEqual([0, 1, 0]);
-    expect(practice.model?.points.map(({ value }) => value)).toEqual([2 / 3, 2 / 3, 0]);
-    expect(practice.model?.points[0]).toMatchObject({ n: 30, evidence: expect.arrayContaining([expect.objectContaining({ id: "attempt-1-1" })]) });
+    expect(practice).not.toHaveProperty("model");
+    expect(practice.buckets[0]).toMatchObject({ n: 10, evidence: expect.arrayContaining([expect.objectContaining({ id: "attempt-1-1" })]) });
   });
 
   it("compares matching distances, never lag target hits, and reports missing on-course distances", () => {

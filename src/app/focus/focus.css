@@ -1,3 +1,7 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Pin
+ * nav: workspace · signature: one practice recommendation · states: recommendation, active, own, empty, paused */
+/* Hallmark · critique: keep the next step and its edit action together; move short desktop dialogs into the working area. */
+
 .focus-page {
   margin-inline: auto;
   max-width: 720px;
@@ -17,7 +21,13 @@
 
 .focus-top-tools {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+.focus-top-tools .button {
+  padding-inline: var(--space-2);
+  white-space: nowrap;
 }
 
 .focus-note-saved { margin-block-end: var(--space-4); }
@@ -353,6 +363,19 @@
   min-height: 44px;
 }
 
+@media (min-width: 1120px) {
+  .pin-drawer.focus-sheet--upper[data-vaul-drawer] {
+    inset-block: var(--space-10) auto;
+    max-height: calc(100dvh - 2 * var(--space-10));
+    background: var(--surface);
+  }
+
+  .pin-drawer.focus-sheet--upper[data-vaul-drawer]::after,
+  .pin-drawer.focus-sheet--upper .sheet-handle {
+    display: none;
+  }
+}
+
 .focus-sheet-reading,
 .focus-target-label {
   display: grid;
@@ -601,17 +624,32 @@
   flex: none;
   min-height: 44px;
   white-space: nowrap;
+  color: var(--accent-strong);
 }
 
 .focus-recommendation-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .focus-recommendation-actions .button {
   min-height: 44px;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+}
+
+.focus-recommendation-actions .button--quiet {
+  padding-inline: var(--space-1);
+  color: var(--accent-strong);
+  background: transparent;
+}
+
+.focus-recommendation h2:focus-visible,
+.focus-sheet :is(button, input, textarea):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 3px;
 }
 
 .focus-own-link {

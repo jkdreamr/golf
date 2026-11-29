@@ -109,6 +109,7 @@ function decide(id: string, from: TemplateChangeRequest["status"], status: "appr
     const stored = await readScorecardRequests();
     const index = stored.findIndex((item) => item.id === id && item.status === from);
     if (index < 0) return null;
+    if (from === "retired" && stored.some(({ status }) => status === "approved" || status === "proposed")) return null;
     const decidedAt = new Date().toISOString();
     const request: TemplateChangeRequest = { ...stored[index], status, decidedAt, kind: status === "retired" ? "retire-field" : "add-temporary-field" };
     stored[index] = request;
@@ -120,6 +121,7 @@ function decide(id: string, from: TemplateChangeRequest["status"], status: "appr
 export function approveScorecardRequest(id: string) { return decide(id, "proposed", "approved"); }
 export function declineScorecardRequest(id: string) { return decide(id, "proposed", "declined"); }
 export function retireScorecardRequest(id: string) { return decide(id, "approved", "retired"); }
+export function reactivateScorecardRequest(id: string) { return decide(id, "retired", "approved"); }
 
 export async function activeTemporaryFields(): Promise<StatField[]> {
   return (await readScorecardRequests()).filter((request) => request.status === "approved").map(({ field }) => field);

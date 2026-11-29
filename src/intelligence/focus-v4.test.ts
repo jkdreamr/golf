@@ -27,10 +27,11 @@ describe("Focus prioritisation", () => {
     expect(first.factors.confidence).toBeCloseTo(confidence, 10);
     expect(first.priority).toBeCloseTo(2 * confidence * 1.2 * 1, 10);
     expect(first.what).toBe("Fewer three-putts");
-    expect(first.why).toBe("Worth about 2.0 strokes per 18 compared with your better rounds.");
-    expect(first.evidence[0]).toMatch(/^Recent 3\.0 per 18 across 90 holes \(likely /);
-    expect(first.evidence[1]).toBe("Your better rounds 1.0 per 18");
-    expect(first.next).toMatchObject({ title: "Practice lag putting", minutes: 20, facility: "putting-green" });
+    expect(first.why).toBe("Gap to your better rounds: 2.0 strokes per 18.");
+    expect(first.evidence[0]).toBe("Recent 3.0 per 18 · 90 holes");
+    expect(first.evidence[1]).toMatch(/^95% interval: /);
+    expect(first.evidence).toContain("Your better rounds 1.0 per 18");
+    expect(first.next).toMatchObject({ title: "Practice lag putting", minutes: 30, facility: "putting-green" });
     // Steady penalties have no gap to the better-round reference, so they stay selectable.
     expect(plan.recommendations.map(({ goal }) => goal.id)).not.toContain("penalties");
     expect(plan.selectable.map(({ id }) => id)).toContain("penalties");
@@ -39,9 +40,36 @@ describe("Focus prioritisation", () => {
   it("uses a golfer's target as the reference and demotes steps that do not fit practice time", () => {
     const withTarget = recommendFocus(history(), [], now, { targets: { "three-putts": 0 } });
     expect(withTarget.recommendations[0].factors).toMatchObject({ reference: 0, referenceSource: "target", strokesPer18: 3 });
-    const noGreen = recommendFocus(history(), [], now, { practice: { minutes: 30, facilities: ["range"] } });
+    const noGreen = recommendFocus(history(), [], now, { practice: { minutes: 15, facilities: ["range"] } });
     expect(noGreen.recommendations[0].factors.fitsPractice).toBe(false);
+    expect(noGreen.recommendations[0].next).toMatchObject({ available: false, facility: "putting-green" });
+    expect(noGreen.recommendations[0].goal.practiceRequest.drillKinds).toEqual([]);
+    const withGreen = recommendFocus(history(), [], now, { practice: { minutes: 15, facilities: ["putting-green"] } });
+    expect(withGreen.recommendations[0].goal.practiceRequest).toMatchObject({ minutes: 15, drillKinds: ["lag-putting", "putting-ladder"] });
     expect(noGreen.recommendations[0].priority).toBeCloseTo(withTarget.recommendations[0].priority * (2 / 3) * 0.6, 10);
+  });
+
+  it("does not apply a binomial interval to more than one penalty per hole", () => {
+    const rounds = Array.from({ length: 10 }, (_, i) => round(i + 1, repeat(18, { penalties: i < 5 ? 0 : 2 })));
+    const recommendation = recommendFocus(rounds, [], now).recommendations.find(({ goal }) => goal.id === "penalties")!;
+    expect(recommendation.factors).toMatchObject({ current: 36, reference: 0, gap: 36, interval: null });
+    expect(recommendation.evidence[0]).toBe("Recent 36.0 per 18 · 90 holes");
+    expect(recommendation.evidence.some((line) => line.includes("interval"))).toBe(false);
+  });
+
+  it("uses only eligible rounds of the latest cohort for both the reference and score association", () => {
+    const rounds = [
+      ...Array.from({ length: 5 }, (_, i) => ({ ...round(i + 1, repeat(9, { penalties: 0, greenInRegulation: true, score: 1 })), holeCount: 9 as const })),
+      ...Array.from({ length: 10 }, (_, i) => round(i + 6, Array.from({ length: 18 }, (_, h) => ({
+        penalties: 1, greenInRegulation: h < 9, score: h < 9 ? 4 : 5
+      })))),
+      round(16, repeat(8, { penalties: 0, greenInRegulation: true, score: 1 }), { holeCount: 18 })
+    ];
+    const plan = recommendFocus(rounds, [], now, { targets: { greens: 0.75 } });
+    expect(plan.recommendations.some(({ goal }) => goal.id === "penalties")).toBe(false);
+    expect(plan.selectable.find(({ id }) => id === "penalties")?.recent).toMatchObject({ value: 18, n: 90 });
+    expect(plan.recommendations.find(({ goal }) => goal.id === "greens")?.factors)
+      .toMatchObject({ current: 0.5, referenceSource: "target", gap: 0.25, strokesPer18: 4.5 });
   });
 
   it("moves dismissed recommendations behind the rest", () => {
