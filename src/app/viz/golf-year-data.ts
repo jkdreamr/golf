@@ -14,6 +14,8 @@ function calendar(value: string) {
   return { year, month, day, angle: (day - first + .5) / days * turn };
 }
 
+export const golfYearForDate = (value: string) => calendar(value)?.year;
+
 const measured = (value: number | null): value is number => value !== null && Number.isFinite(value);
 
 export function roundFacts(round: Round) {

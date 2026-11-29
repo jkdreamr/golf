@@ -1,4 +1,4 @@
-import type { Round } from "../../domain/types";
+import type { PracticeSession, Round } from "../../domain/types";
 import { firstPuttResults, playedHoles } from "../../stats/explorer";
 
 export type PuttingBucket = {
@@ -11,6 +11,8 @@ export type PuttingBucket = {
   eligible: number;
   threePutts?: number;
   open?: boolean;
+  rounds?: ReadonlySet<Round>;
+  sessions?: ReadonlySet<PracticeSession>;
 };
 
 function observedMean(rounds: Round[], over: number) {
@@ -33,7 +35,7 @@ export function coursePuttingBuckets(rounds: Round[]): PuttingBucket[] {
   const threePutts = firstPuttResults(rounds.map((round) => ({
     ...round, holes: round.holes.filter(({ putts }) => putts !== null && putts >= 3)
   })));
-  return groups.flatMap(({ min, max, eligible, recorded, hits }, i) => {
+  return groups.flatMap(({ min, max, eligible, recorded, hits, rounds: sources }, i) => {
     if (!eligible) return [];
     const open = max === Infinity;
     return [{
@@ -41,7 +43,7 @@ export function coursePuttingBuckets(rounds: Round[]): PuttingBucket[] {
       label: open ? `Over ${min} ft` : min ? `Over ${min} to ${max} ft` : `Up to ${max} ft`,
       shortLabel: open ? `>${min} ft` : min ? `${min}–${max} ft` : `≤${max} ft`,
       feet: open ? observedMean(rounds, min) : (min + max) / 2,
-      eligible, recorded, hits, threePutts: recorded ? threePutts[i].recorded : undefined, open
+      eligible, recorded, hits, rounds: sources, threePutts: recorded ? threePutts[i].recorded : undefined, open
     }];
   });
 }

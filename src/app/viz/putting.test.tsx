@@ -48,6 +48,19 @@ describe("Putting profile", () => {
     view.unmount();
   });
 
+  it("uses separate Wilson bars and visible names for sparsely measured distances", () => {
+    const view = render(<PuttingProfile rounds={[roundWith([{ feet: 2, putts: 1 }, { feet: 10, putts: 2 }])]} sessions={[]} />);
+    const profile = within(view.getByRole("region", { name: "Putting profile" }));
+    fireEvent.click(profile.getByRole("button", { name: "On course" }));
+    const plot = profile.getByTestId("putting-plot");
+    expect(plot.querySelectorAll(".viz-putting-point")).toHaveLength(2);
+    expect(plot.querySelectorAll(".viz-putting-interval")).toHaveLength(2);
+    expect(plot.querySelector(".viz-putting-curve, .viz-putting-band")).toBeNull();
+    expect(profile.getByRole("button", { name: /≤3 ft.*n 1.*100%/ })).toBeVisible();
+    expect(profile.getByRole("button", { name: /6–10 ft.*n 1.*0%/ })).toBeVisible();
+    view.unmount();
+  });
+
   it("offers both sources without a rate or scrubber when nothing is measured", () => {
     const view = render(<PuttingProfile rounds={[]} sessions={[]} />);
     const profile = within(view.getByRole("region", { name: "Putting profile" }));

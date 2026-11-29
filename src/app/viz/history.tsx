@@ -6,6 +6,7 @@ import { saveYearCard, YearDial, type YearHighlight } from "./golf-year-art";
 import { golfYears, months, yearHighlights, type YearRecord } from "./golf-year-data";
 import { DataTable, Instrument, Selector } from "./instrument";
 import { RollingNumber } from "./motion";
+import { CoursePassport } from "./passport";
 import { activityNames, dateEvents, day, eventLane, eventScore, eventType, fitWindow, nearestEvent, recentRoundAverage, scoreText, windowSpan, type DatedEvent, type TimelineEvent } from "./timeline-data";
 import { TimelineOverview, TimelinePlot, useInstrumentWidth } from "./timeline-plot";
 
@@ -140,7 +141,7 @@ export function GolfYear({ rounds, sessions, entries = noEntries }: { rounds: Ro
     try { await saveYearCard(svg.current, year, totals, highlights); }
     catch { setError(true); }
   }
-  return <Instrument title="Golf year">
+  return <><Instrument title="Golf year">
     <div className="viz-year-controls">
       {years.length <= 4 ? <div className="viz-compact-segments"><Segmented label="Year" value={String(year)} options={yearOptions} onChange={chooseYear} /></div>
         : <Selector label="Year" value={String(year)} options={yearOptions.map(({ id, label }) => [id, label])} onChange={chooseYear} />}
@@ -176,5 +177,5 @@ export function GolfYear({ rounds, sessions, entries = noEntries }: { rounds: Ro
     </div>
     <DataTable title="Year data" columns={["Month", "Rounds", "Practice sessions", "Scored holes"]}
       rows={rows.map((row, i) => ({ key: months[i], cells: [months[i], row.rounds, row.practice, row.holes] }))} />
-  </Instrument>;
+  </Instrument><CoursePassport key={year} rounds={rounds} year={year} /></>;
 }

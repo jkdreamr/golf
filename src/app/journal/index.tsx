@@ -102,7 +102,7 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
       key: `${item.kind}:${item.id}`, kind: item.kind, title: item.title, date: item.date,
       open: () => item.round ? onRound(item.round) : setSelected(item)
     }))} />}
-    {view === "year" && <div className="journal-passport"><GolfYear rounds={rounds} sessions={sessions ?? []} /></div>}
+    {view === "year" && <div className="journal-passport"><GolfYear rounds={rounds} sessions={sessions ?? []} entries={entries} /></div>}
     {view === "entries" && <><div className="pin-journal-filters">
       <label className="pin-search"><Icon name="search" size={17} /><input name="journal-search" autoComplete="off" type="search" aria-label="Search History" placeholder="Search history…" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(8); }} /></label>
       <button type="button" className="icon-button journal-kind" data-filtered={kind !== "all"} aria-label={`Entry type: ${kind === "all" ? "All entries" : kinds[kind as JournalKind]}`} onClick={() => setFilterMenu(true)}><ListFilter size={19} aria-hidden="true" /></button>
@@ -121,7 +121,6 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
           <button className="button button--secondary" key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
       </div>
       {kind === "all" && !query && <RoundBests rounds={rounds} onRound={onRound} />}
-      <a className="pin-row" href={routeHref("viz")}>Chart gallery</a>
       <a className="pin-row" href={routeHref("demo")}>View demo</a>
     </details>
     {filterMenu && <Dialog title="Entry type" className="pin-sheet" onClose={() => setFilterMenu(false)}><div className="pin-group">

@@ -144,6 +144,7 @@ export function PerformanceExplorer({
   const recentAverage = weightedAverage(recentPoints);
   const previousAverage = weightedAverage(previousPoints);
   const scale = metric === "scoring" ? 18 : 1;
+  const basis = metric === "scoring" ? toPar ? "To par per 18" : "Strokes per 18" : undefined;
   function period(average: number, entries: ChartPoint[]) {
     return {
       value: average, reading: unit === "percent" ? formatPercent(average) : formatNumber(average * scale, 2),
@@ -241,9 +242,9 @@ export function PerformanceExplorer({
     </section>
     }
     {trendTools}
-    {loading ? <Skeleton label="Loading game" /> : section === "Putting" ? <PuttingProfile rounds={ranged} sessions={filteredSessions} />
+    {loading ? <Skeleton label="Loading game" /> : section === "Putting" ? <PuttingProfile rounds={ranged} sessions={filteredSessions} demo={isDemo} />
       : section === "Approach" ? <MissCompass rounds={ranged} demo={isDemo} />
-      : section === "Distances" ? <DistanceAtlas sessions={filteredSessions} />
+      : section === "Distances" ? <DistanceAtlas sessions={filteredSessions} demo={isDemo} />
       : section === "Practice" ? <PracticeConsistency sessions={filteredSessions} demo={isDemo} />
       : rounds.length === 0 ? <EmptyState title="No rounds yet" action={!isDemo && <button className="button button--primary" onClick={onStartRound}>Start round</button>} /> : null}
     <Disclosure label="More" className="game-more">
@@ -264,15 +265,15 @@ export function PerformanceExplorer({
         </Disclosure>}
     {chartPoints.length > 0 && <section aria-label="Season terrain">
       <button className="text-button game-chart-option" type="button" aria-expanded={terrain} onClick={() => setTerrain(!terrain)}>Season terrain</button>
-      {terrain && <SeasonTerrain points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title}
-        toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined}
-        activeIndex={Math.min(terrainIndex ?? chartPoints.length - 1, chartPoints.length - 1)} onActiveIndexChange={setTerrainIndex} onInspectPoint={inspectPoint} />}
+      {terrain && <SeasonTerrain points={chartPoints.map(chartDatum)} unit={unit} target={goal} displayScale={scale} heading={title} basis={basis}
+        toPar={toPar} lowerIsBetter={higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined} showAverage={showAverage}
+        activeIndex={Math.min(terrainIndex ?? chartPoints.length - 1, chartPoints.length - 1)} onActiveIndexChange={setTerrainIndex} onInspectPoint={inspectPoint}
+        onOpenPoint={(id) => { const source = ranged.find((round) => round.id === id); if (source && onRound) onRound(source); else location.hash = routeHref(isDemo ? "demo" : "game", { round: id }); }} />}
     </section>}
     <Disclosure label="Detailed breakdowns">
       <GameEvidence rounds={ranged} sessions={filteredSessions} onRound={onRound} isDemo={isDemo} focus={focus} onFocus={(value) => void setFocus(value)} onStartFocus={() => void trainFocus()} />
     </Disclosure>
     </>}
-    <a className="pin-row" href={routeHref("viz")}>Chart gallery</a>
     {!isDemo && <a className="pin-row" href={routeHref("demo")}>View demo</a>}
     </Disclosure>
     {saveError && !sheet && <p role="alert" className="form-error">{saveError}</p>}

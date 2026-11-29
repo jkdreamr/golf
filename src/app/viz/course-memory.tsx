@@ -1,7 +1,10 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { getCoursePack, osmCopyright, type CoursePack } from "../../data/course-catalog";
 import { formatDate, formatNumber } from "../common";
+import { routeHref } from "../shell/router";
 import { memoryGlyph, memoryScale, memoryVisits } from "./course-memory-data";
 import type { CourseMemoryLayout } from "./data";
+import { RollingNumber } from "./motion";
 import { svgPoint, useScrub } from "./scrub";
 import { VizData } from "./viz-data";
 import "./viz.css";
@@ -12,6 +15,31 @@ export interface CourseMemoryProps {
 
 const reading = (value: number | null, relative: boolean, precision = 2) =>
   value === null ? "Not recorded" : (relative && value > 0 ? "+" : "") + formatNumber(value, precision);
+
+const HoleDiagram = lazy(() => import("./memory-hole-diagram"));
+
+function MemoryDiorama({ id, hole, value }: { id: string; hole: number; value: string }) {
+  const [opened, setOpened] = useState(false);
+  const [pack, setPack] = useState<CoursePack>();
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    if (!opened) return;
+    let current = true;
+    void getCoursePack(id).then(({ pack }) => { if (current) setPack(pack); }, () => { if (current) setUnavailable(true); });
+    return () => { current = false; };
+  }, [id, opened]);
+  const geometry = pack?.holes.find(({ number }) => number === hole);
+  return <details className="viz-memory-map" onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
+    <summary>Hole Diorama</summary>
+    {opened && (geometry ? <figure>
+      <div className="viz-memory-map__art">
+        <Suspense fallback={<p>Loading Hole Diorama…</p>}><HoleDiagram key={hole} hole={geometry} /></Suspense>
+        <figcaption>Hole {hole} · {value}</figcaption>
+      </div>
+      <a href={osmCopyright}>© OpenStreetMap Contributors</a>
+    </figure> : <p>{pack || unavailable ? "No mapped geometry for this hole." : "Loading Hole Diorama…"}</p>)}
+  </details>;
+}
 
 export function CourseMemory({ layout }: CourseMemoryProps) {
   const [holeNumber, setHoleNumber] = useState<number | null>(null);
@@ -73,7 +101,9 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
     {current && visits && <aside className="viz-memory__panel" aria-label="Selected hole">
       <div className="viz-memory__reading" aria-live="polite">
         <h3>Hole {current.holeNumber} · {metric}</h3>
-        <strong data-score={usePar && current.value !== null ? Math.sign(current.value) : 0}>{reading(current.value, usePar)}</strong>
+        <strong data-score={usePar && current.value !== null ? Math.sign(current.value) : 0}>
+          {current.value === null ? reading(null, usePar) : <RollingNumber value={current.value} format={(value) => reading(value, usePar)} />}
+        </strong>
         <p>{current.recorded.length} of {current.eligible} visits recorded</p>
         {currentHole && (currentHole.par !== null || currentHole.yardage !== null) && <p>{[currentHole.par !== null && `Par ${currentHole.par}`,
           currentHole.yardage !== null && `${currentHole.yardage} yd`].filter(Boolean).join(" · ")}</p>}
@@ -84,11 +114,15 @@ export function CourseMemory({ layout }: CourseMemoryProps) {
       </dl>}
       {visits.recent.length > 0 && <div className="viz-memory__recent"><h4>Recent visits</h4>
         <ol>{visits.recent.slice(0, 5).map(({ round, value }) => <li key={round.id}>
-          <time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time><span>{reading(value, usePar, 0)}</span>
+          <a href={routeHref("history", { round: round.id })}><time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time></a>
+          <span>{reading(value, usePar, 0)}</span>
         </li>)}</ol>
       </div>}
     </aside>}
     </div>
+    {current && record.catalogCourseId && record.catalogLayout &&
+      <MemoryDiorama key={record.catalogCourseId} id={record.catalogCourseId} hole={current.holeNumber}
+        value={`${reading(current.value, usePar)} · ${metric} · ${current.recorded.length} Recorded`} />}
     <VizData label="Hole data">
       <table><caption>{metric} · {roundCount} rounds</caption>
         <thead><tr><th scope="col">Hole</th><th scope="col">Average</th><th scope="col">Recorded visits</th></tr></thead>

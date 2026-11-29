@@ -5,6 +5,7 @@ import { formatDate, formatPercent } from "../common";
 import { routeHref } from "../shell/router";
 import { DataTable, Instrument } from "./instrument";
 import { RollingNumber } from "./motion";
+import { svgPoint, useScrub } from "./scrub";
 
 const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1);
 type Direction = NonNullable<MissDirection>;
@@ -58,10 +59,19 @@ export function MissCompass({ rounds, demo }: { rounds: Round[]; demo?: boolean 
   const wedgeBase = ringRadius + innerGap;
   const countLabel = (count: number) => `${count} ${count === 1 ? "miss" : "misses"}`;
   const sourceLink = (round: Round) => routeHref(demo ? "demo" : "game", { round: round.id });
+  const scrub = useScrub(directions.length, directions.indexOf(current.direction), (i) => setDirection(directions[i]));
   return <Instrument title="Miss compass">
     <div className="viz-instrument-split viz-compass-layout">
       <div className="viz-compass-plot" role="group" aria-label="Approach miss direction">
-        <svg viewBox="0 12 408 384" aria-hidden={total ? undefined : true}>
+        <svg viewBox="0 12 408 384" aria-hidden={total ? undefined : true}
+          {...(total ? scrub.surface((event) => {
+            const point = svgPoint(event);
+            if (!point) return null;
+            const x = point.x - center, y = point.y - center;
+            if (Math.hypot(x, y) < 26) return 4;
+            const angle = Math.atan2(y, x);
+            return (Math.round(angle / (Math.PI / 2)) + 5) % 4;
+          }) : {})}>
           <g className="viz-compass-grid" aria-hidden="true">
             <path d="M38 204H370M204 38V370" />
             {scaleMarks.map((ratio) => <circle key={ratio} cx={center} cy={center} r={outer * Math.sqrt(ratio)} />)}
