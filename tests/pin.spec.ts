@@ -36,7 +36,7 @@ test("records a partial round, keeps zero and false, and shows it in History", a
   await button(page, "Done").click();
   await expect(page.getByRole("heading", { name: "Pine Ridge", exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search History" }).fill("pine");
   await button(page, /Pine Ridge/).click();
   await expect(button(page, "Edit holes")).toBeHidden();
@@ -72,7 +72,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await openMetric(page, "Fairways hit");
   await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
   await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveValue(String(DEMO_ROUNDS.length - 1));
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Game", exact: true }).click();
   await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
   await context.setOffline(false);
 });
