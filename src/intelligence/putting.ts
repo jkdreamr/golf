@@ -2,7 +2,7 @@ import type { PracticeSession, Round } from "../domain/types";
 import { playedHoles, practiceFacts, roundFacts, type HoleFact } from "./facts";
 import { measure, outcome, type EvidenceRef, type EvidenceSample, type Measure, type Sufficiency } from "./types";
 
-const DISTANCE_BUCKETS = [
+export const DISTANCE_BUCKETS = [
   { minFeet: 0, maxFeet: 3, label: "0–3 ft" },
   { minFeet: 3, maxFeet: 6, label: "Over 3–6 ft" },
   { minFeet: 6, maxFeet: 10, label: "Over 6–10 ft" },

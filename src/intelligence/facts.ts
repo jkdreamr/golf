@@ -1,7 +1,10 @@
-import type { AggregateRoundFacts, DrillKind, FairwayResult, PracticeSession, Round } from "../domain/types";
+import type { AggregateRoundFacts, DrillKind, FairwayResult, HoleRecord, PracticeSession, Round } from "../domain/types";
 import { compareRecords, finiteNumber, nonnegativeNumber, type EvidenceRef } from "./types";
 
 export const FIRST_PUTT_DISTANCE = "first-putt-distance";
+export const APPROACH_DISTANCE = "approach-distance";
+export const APPROACH_LIE = "approach-lie";
+export const PENALTY_TYPE = "penalty-type";
 
 export interface HoleFact {
   evidence: EvidenceRef;
@@ -12,6 +15,10 @@ export interface HoleFact {
   fairway: FairwayResult;
   gir: boolean | null;
   firstPuttFeet: number | null;
+  approachMiss: HoleRecord["approachMiss"];
+  approachYards: number | null;
+  approachLie: string | null;
+  penaltyType: string | null;
 }
 
 interface RoundContext {
@@ -43,6 +50,8 @@ export function roundFacts(rounds: readonly Round[]): RoundFact[] {
     if (round.aggregate) return [{ ...context, provenance: "aggregate-round", aggregate: round.aggregate }];
     const distanceField = round.templateFields.find(({ id }) => id === FIRST_PUTT_DISTANCE);
     const distanceInFeet = !distanceField?.unit || isFeet(distanceField.unit);
+    const approachField = round.templateFields.find(({ id }) => id === APPROACH_DISTANCE);
+    const approachInYards = !approachField?.unit || isYards(approachField.unit);
     return [{
       ...context,
       provenance: "hole-record",
@@ -51,7 +60,11 @@ export function roundFacts(rounds: readonly Round[]): RoundFact[] {
         score: finiteNumber(hole.score), par: finiteNumber(hole.par), putts: nonnegativeNumber(hole.putts),
         penalties: nonnegativeNumber(hole.penalties), fairway: hole.fairway ?? null,
         gir: typeof hole.greenInRegulation === "boolean" ? hole.greenInRegulation : null,
-        firstPuttFeet: distanceInFeet ? nonnegativeNumber(hole.customValues[FIRST_PUTT_DISTANCE]) : null
+        firstPuttFeet: distanceInFeet ? nonnegativeNumber(hole.customValues[FIRST_PUTT_DISTANCE]) : null,
+        approachMiss: hole.approachMiss ?? null,
+        approachYards: approachInYards ? nonnegativeNumber(hole.customValues[APPROACH_DISTANCE]) : null,
+        approachLie: textValue(hole.customValues[APPROACH_LIE]),
+        penaltyType: textValue(hole.customValues[PENALTY_TYPE])
       }))
     }];
   }).sort((a, b) => compareRecords(a.evidence, b.evidence));
