@@ -41,9 +41,9 @@ Public downloadable data and attribution: [/course-data/README.txt](/course-data
 
 | WebKit viewport and appearance | Lookup to recorder | California shard to results | Filter to result | Recent row to setup | Offline Atlas reload |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 390 × 844 light | 6,457 ms | 110 ms | 60 ms | 1,087 ms | 441 ms |
-| 390 × 844 dark | 6,774 ms | 119 ms | 69 ms | 888 ms | 459 ms |
-| 1440 × 950 light | 5,087 ms | 104 ms | 62 ms | 859 ms | 297 ms |
-| 1440 × 950 dark | 5,589 ms | 110 ms | 130 ms | 912 ms | 535 ms |
+| 390 × 844 light | 7,388 ms | 182 ms | 132 ms | 798 ms | 419 ms |
+| 390 × 844 dark | 6,800 ms | 145 ms | 79 ms | 684 ms | 558 ms |
+| 1440 × 950 light | 8,581 ms | 117 ms | 61 ms | 404 ms | 347 ms |
+| 1440 × 950 dark | 7,509 ms | 139 ms | 83 ms | 611 ms | 676 ms |
 
 Each row is one run against a local production build, in a fresh browser context, with other verification running on the host. Lookup starts from Play and counts nine actions: start setup, open course search, set region, type the query, select the course, select layout, select tee, use the scorecard, then start the round. Typing counts as one action; screenshot capture time is excluded. The recent-row timing measures the single selection once the catalog picker is open; starting the round from restored setup is a separate action.

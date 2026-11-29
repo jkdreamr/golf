@@ -22,10 +22,10 @@ export function CourseDrawer({ title, onClose, nested, tall, container, children
   const points = tall ? tallSnapPoints : snapPoints;
   const [snap, setSnap] = useState<number | string | null>(points[0]);
   const Root = nested ? Drawer.NestedRoot : Drawer.Root;
-  return <Root open onOpenChange={(open) => { if (!open) onClose(); }} container={container} noBodyStyles={!!container}
+  return <Root open onOpenChange={(open) => { if (!open) onClose(); }} noBodyStyles={!!container}
     activeSnapPoint={snap} setActiveSnapPoint={setSnap}
     snapPoints={points} fadeFromIndex={0} handleOnly shouldScaleBackground={!nested} setBackgroundColorOnScale={false}>
-    <Drawer.Portal>
+    <Drawer.Portal container={container}>
       <Drawer.Overlay className="course-drawer-overlay" />
       <Drawer.Content className="course-drawer" data-tall={tall ? "" : undefined} data-expanded={snap === 1 ? "" : undefined} aria-describedby={undefined}>
         <Drawer.Handle className="course-drawer-handle" preventCycle />
