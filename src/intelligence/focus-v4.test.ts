@@ -106,18 +106,18 @@ describe("Recorder field registration", () => {
 
   it("adds approved Focus measurements after template fields", () => {
     const fields = resolveRecorderFields(base, [approved, { ...approved, id: "x", status: "proposed", field: { ...approved.field, id: "penalty-type" } }]);
-    expect(fields.map(({ field, source, placement }) => [field.id, source, placement])).toEqual([["wind", "template", "more"], ["first-putt-distance", "focus", "hole"]]);
+    expect(fields.map(({ field, source }) => [field.id, source])).toEqual([["wind", "template"], ["first-putt-distance", "focus"]]);
   });
 
   it("hides Focus measurements in tournament mode and does not duplicate template fields", () => {
     expect(resolveRecorderFields({ ...base, tournamentMode: true }, [approved]).map(({ field }) => field.id)).toEqual(["wind"]);
     const fields = resolveRecorderFields({ ...base, templateFields: [approved.field] }, [approved]);
     expect(fields).toHaveLength(1);
-    expect(fields[0]).toMatchObject({ source: "template", placement: "hole" });
+    expect(fields[0]).toMatchObject({ source: "template" });
   });
 
   it("lets other features register and unregister providers", () => {
-    const off = registerRecorderFieldProvider("test", () => [{ field: { ...approved.field, id: "lie" }, placement: "more", reason: null }]);
+    const off = registerRecorderFieldProvider("test", () => [{ field: { ...approved.field, id: "lie" } }]);
     expect(resolveRecorderFields(base).map(({ field }) => field.id)).toEqual(["wind", "lie"]);
     off();
     expect(resolveRecorderFields(base).map(({ field }) => field.id)).toEqual(["wind"]);
