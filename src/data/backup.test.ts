@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { Round } from "../domain/types";
-import { PinDatabase } from "./database";
+import { PinDatabase, recordSyncChange } from "./database";
 import { createBackup, restoreBackup } from "./backup";
+
+class ExtendedV4Database extends PinDatabase {
+  constructor(name: string) {
+    super(name);
+    this.version(41).stores({ coursePacksMeta: "&id, updatedAt" });
+    this.version(42).stores({ shotRecords: "&id, roundId, hole" });
+    this.version(43).stores({ clubProfiles: "&id, club" });
+    this.version(44).stores({ rehearsalPlans: "&id, courseId" });
+  }
+}
 
 function makeRound(id: string): Round {
   const now = "2025-01-01T12:00:00.000Z";
@@ -79,5 +89,54 @@ describe("versioned local backups", () => {
     const duplicate = { ...backup, data: { ...backup.data, rounds: [{ ...kept, holes: [...kept.holes.slice(0, 8), kept.holes[0]] }] } };
     await expect(restoreBackup(duplicate, destination)).rejects.toThrow("The backup is missing valid rounds data.");
     expect(await destination.rounds.toArray()).toEqual([kept]);
+  });
+
+  it("generically backs up and restores extra tables from Dexie versions 41-44 and excludes syncChanges", async () => {
+    const source = new ExtendedV4Database(`pin-v4-source-${crypto.randomUUID()}`);
+    const destination = new ExtendedV4Database(`pin-v4-dest-${crypto.randomUUID()}`);
+    databases.push(source, destination);
+
+    await source.rounds.add(makeRound("v4-round"));
+    await source.table("coursePacksMeta").add({ id: "pack-1", updatedAt: "2026-01-01T00:00:00.000Z" });
+    await source.table("shotRecords").add({ id: "shot-1", roundId: "v4-round", hole: 1, club: "7i", carry: 162 });
+    await source.table("clubProfiles").add({ id: "club-7i", club: "7i", medianCarry: 162 });
+    await source.table("rehearsalPlans").add({ id: "reh-1", courseId: "relation-3570691", holes: [1, 2, 3] });
+    await recordSyncChange("rounds", "v4-round", "upsert", source);
+
+    await destination.table("shotRecords").add({ id: "stale-shot", roundId: "old", hole: 9 });
+    await recordSyncChange("rounds", "old", "delete", destination);
+
+    const backup = await createBackup(source);
+    expect(backup.data.coursePacksMeta).toEqual([{ id: "pack-1", updatedAt: "2026-01-01T00:00:00.000Z" }]);
+    expect(backup.data.shotRecords).toEqual([{ id: "shot-1", roundId: "v4-round", hole: 1, club: "7i", carry: 162 }]);
+    expect(backup.data.clubProfiles).toEqual([{ id: "club-7i", club: "7i", medianCarry: 162 }]);
+    expect(backup.data.rehearsalPlans).toEqual([{ id: "reh-1", courseId: "relation-3570691", holes: [1, 2, 3] }]);
+    expect(backup.data.syncChanges).toBeUndefined();
+
+    await restoreBackup(backup, destination);
+    expect(await destination.table("coursePacksMeta").toArray()).toEqual(backup.data.coursePacksMeta);
+    expect(await destination.table("shotRecords").toArray()).toEqual(backup.data.shotRecords);
+    expect(await destination.table("clubProfiles").toArray()).toEqual(backup.data.clubProfiles);
+    expect(await destination.table("rehearsalPlans").toArray()).toEqual(backup.data.rehearsalPlans);
+    expect(await destination.syncChanges.count()).toBe(0);
+  });
+
+  it("rejects malformed extra table rows before mutating local data", async () => {
+    const destination = new ExtendedV4Database(`pin-v4-invalid-${crypto.randomUUID()}`);
+    databases.push(destination);
+    await destination.table("shotRecords").add({ id: "kept-shot", roundId: "r1", hole: 1 });
+    const backup = await createBackup(destination);
+    const dupExtra = {
+      ...backup,
+      data: {
+        ...backup.data,
+        shotRecords: [
+          { id: "dup", roundId: "r1", hole: 1 },
+          { id: "dup", roundId: "r1", hole: 2 }
+        ]
+      }
+    };
+    await expect(restoreBackup(dupExtra, destination)).rejects.toThrow("The backup is missing valid shotRecords data.");
+    expect(await destination.table("shotRecords").toArray()).toEqual([{ id: "kept-shot", roundId: "r1", hole: 1 }]);
   });
 });

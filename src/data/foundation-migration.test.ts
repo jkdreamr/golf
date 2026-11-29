@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AggregateRound, Course, JournalEntry, PracticeRoutine, PracticeSession, Round, Setting, StatTemplate } from "../domain/types";
 import { summarizePerformance, getScoreToPar } from "../stats/engine";
 import { createBackup, restoreBackup } from "./backup";
-import { db, demoDb, PinDatabase } from "./database";
+import { db, demoDb, listPendingSyncChanges, markSyncChangesSynced, PinDatabase, recordSyncChange } from "./database";
+import { courseNoteId } from "./course-notes";
 import { DEMO_JOURNAL, DEMO_PRACTICE, DEMO_ROUNDS, seedDemo } from "./demo";
 import { startPractice } from "./practice";
 import { schemaV2 } from "./schema";
@@ -35,11 +36,59 @@ describe("foundation storage migration", () => {
     const next = new PinDatabase(name);
     databases.push(next);
     await next.open();
-    expect(next.verno).toBe(4);
+    expect(next.verno).toBe(45);
     const exported = await createBackup(next);
     expect(exported.data).toEqual({ ...data, practiceSessions: [migratedSession], aggregateRounds: [], preferences: [] });
     await next.routines.update(routine.id, { drills: [] });
     expect((await next.practiceSessions.get(session.id))?.routineSnapshot?.drills).toEqual(routine.drills);
+  });
+
+  it("upgrades V3 (Dexie v4 / native IndexedDB v40) data across all 10 tables to v45 without loss", async () => {
+    const name = "pin-v40-fixture-" + crypto.randomUUID();
+    const v3 = new Dexie(name);
+    v3.version(4).stores({
+      ...schemaV2,
+      aggregateRounds: schemaV2.rounds,
+      preferences: "&key",
+      courseHoleNotes: "&id, courseId"
+    });
+    await v3.open();
+    const aggregate: AggregateRound = {
+      ...round, id: "v3-totals", holes: [], status: "complete", holeCount: 9, aggregate: {
+        holesPlayed: 9, strokes: 40, par: 36, putts: 16, penalties: 1, fairways: { hits: 4, recorded: 7 }, greens: { hits: 5, recorded: 9 }
+      }
+    };
+    const pref = { key: "player" as const, recentCourseIds: [course.id], favoriteRoutineIds: [routine.id], filters: { range: "5r" } };
+    const holeNote = { id: courseNoteId("relation-3570691", 4), courseId: "relation-3570691", hole: 4, text: "Favor left side off tee" };
+    await Promise.all([
+      ...Object.entries(data).map(([table, rows]) => v3.table(table).bulkAdd(rows)),
+      v3.table("aggregateRounds").add(aggregate),
+      v3.table("preferences").add(pref),
+      v3.table("courseHoleNotes").add(holeNote)
+    ]);
+    expect(v3.verno).toBe(4);
+    expect(v3.backendDB().version).toBe(40);
+    v3.close();
+
+    const upgraded = new PinDatabase(name);
+    databases.push(upgraded);
+    await upgraded.open();
+    expect(upgraded.verno).toBe(45);
+    expect(await upgraded.rounds.toArray()).toEqual([round]);
+    expect(await upgraded.aggregateRounds.toArray()).toEqual([aggregate]);
+    expect(await upgraded.courses.toArray()).toEqual([course]);
+    expect(await upgraded.courseHoleNotes.toArray()).toEqual([holeNote]);
+    expect(await upgraded.templates.toArray()).toEqual([template]);
+    expect(await upgraded.routines.toArray()).toEqual([routine]);
+    expect(await upgraded.practiceSessions.toArray()).toEqual([session]);
+    expect(await upgraded.journalEntries.toArray()).toEqual([note]);
+    expect(await upgraded.settings.toArray()).toEqual([setting]);
+    expect(await upgraded.preferences.toArray()).toEqual([pref]);
+
+    const change = await recordSyncChange("rounds", round.id, "upsert", upgraded, timestamp);
+    expect(await listPendingSyncChanges(upgraded)).toEqual([change]);
+    await markSyncChangesSynced([change.id], timestamp, upgraded);
+    expect(await listPendingSyncChanges(upgraded)).toEqual([]);
   });
 
   it("converts a v1 backup and round-trips v2 aggregate facts and preferences", async () => {
