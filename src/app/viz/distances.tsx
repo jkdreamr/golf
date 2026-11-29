@@ -56,7 +56,9 @@ export function DistanceAtlas({ sessions, demo }: { sessions: PracticeSession[];
           const gap = gaps[i];
           return <div key={club}>
             <button type="button" className="viz-atlas-row" aria-pressed={i === selected} onClick={() => setClub(club)}
-              onPointerEnter={(event) => { if (event.pointerType === "mouse") setClub(club); }}
+              onPointerMove={(event) => {
+                if (i !== selected && event.pointerType === "mouse" && (event.movementX || event.movementY)) setClub(club);
+              }}
               aria-label={`${club}, ${yd(band.median)} yd median, ${values.length} shots`}>
               <span>{club}</span>
               <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"

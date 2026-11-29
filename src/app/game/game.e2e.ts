@@ -164,6 +164,8 @@ test("opens dedicated analysis sections and jumps from the timeline to a lesson"
   const carry = page.getByRole("slider", { name: "Recorded Carry" });
   await carry.press("End");
   await expect(carry).toHaveAttribute("aria-valuetext", /\d+ yd/);
+  await page.getByRole("button", { name: /^6i,/ }).dispatchEvent("pointerover", { pointerType: "mouse" });
+  await expect(carry).toHaveAttribute("aria-valuetext", "235 yd");
   await expect(page.locator(".viz-carry-cursor")).toBeVisible();
   await expect(page.getByRole("region", { name: "Wedge matrix" })).toContainText("8 of 9");
   await capture("game-distances");
