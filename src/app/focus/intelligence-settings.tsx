@@ -1,49 +1,47 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePracticeSessions, useRounds } from "../../data/hooks";
 import { useIntelligence } from "../../intelligence/ai";
-import { chromeAvailability, PROVIDERS, providerIds, startChrome, type ProviderId } from "../../intelligence/ai/providers";
-import { testConnection } from "../../intelligence/ai/service";
-import { removeProviderKey, saveProviderKey, today, updateIntelligence } from "../../intelligence/ai/storage";
+import { chromeAvailability, startChrome, type ChromeAvailability } from "../../intelligence/ai/providers";
+import { testOnDeviceModel } from "../../intelligence/ai/service";
+import { dismissKeyMigrationNotice, hasPendingKeyMigrationNotice, updateIntelligence } from "../../intelligence/ai/storage";
+import { ASK_QUESTIONS, buildChatGptHandoff, type AskQuestionId } from "../../intelligence/ask-pin";
+import { useFocusState } from "./use-focus-state";
 import { ListRow } from "../common";
 import { Button, InsetGroup } from "../ui/primitives";
 import { Sheet } from "../ui/sheet";
 import "./intelligence.css";
 
+const questionOptions = Object.entries(ASK_QUESTIONS) as Array<[AskQuestionId, string]>;
+
 export function IntelligenceSettings() {
   const { settings, paused } = useIntelligence();
   const [open, setOpen] = useState(false);
+  const detail = settings?.enabled ? paused ? "Paused" : "On" : "Off";
+
   return <>
-    <ListRow title="Intelligence" detail={settings?.enabled ? paused ? "Paused" : "On" : "Off"} onClick={() => setOpen(true)} />
+    <ListRow title="Intelligence" detail={detail} onClick={() => setOpen(true)} />
     {open && <Sheet title="Intelligence" className="pin-sheet intelligence-sheet" onClose={() => setOpen(false)}>
-      {settings ? <ProviderSettings settings={settings} paused={paused} /> : <p role="status">Loading device settings…</p>}
+      {settings ? <DeviceIntelligenceSettings settings={settings} paused={paused} /> : <p role="status">Loading device settings…</p>}
     </Sheet>}
   </>;
 }
 
 type Settings = NonNullable<ReturnType<typeof useIntelligence>["settings"]>;
 
-function ProviderSettings({ settings, paused }: { settings: Settings; paused: boolean }) {
+function DeviceIntelligenceSettings({ settings, paused }: { settings: Settings; paused: boolean }) {
   const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
   const [busy, setBusy] = useState(false);
-  const [key, setKey] = useState("");
   const [stagedEnabled, setStagedEnabled] = useState<boolean>();
   const enabled = stagedEnabled ?? settings.enabled;
-  const [chrome, setChrome] = useState("unavailable");
+  const [chrome, setChrome] = useState<ChromeAvailability>("unavailable");
   const controller = useRef<AbortController | null>(null);
-  const id = settings.preferred;
-  const provider = PROVIDERS[id];
-  const connected = id !== "chrome" && settings.configured.includes(id);
-  const usage = settings.usage.find((record) => record.id === id);
-  const usedToday = usage?.day === today() ? usage.requests : 0;
-  const limited = (usage?.limitedUntil ?? 0) > Date.now();
-  const remaining = usage?.quota.remaining;
-  const ready = id === "chrome" ? chrome !== "unavailable" : connected;
+  const showMigrationNotice = hasPendingKeyMigrationNotice(settings);
 
   useEffect(() => {
-    if (id !== "chrome") return;
     let current = true;
     void chromeAvailability().then((availability) => { if (current) setChrome(availability); });
     return () => { current = false; };
-  }, [id, feedback]);
+  }, [feedback]);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => { if (stagedEnabled === settings.enabled) setStagedEnabled(undefined); }, [stagedEnabled, settings.enabled]);
 
@@ -57,76 +55,116 @@ function ProviderSettings({ settings, paused }: { settings: Settings; paused: bo
     }).finally(() => setBusy(false));
   }
 
-  function save(event: FormEvent) {
-    event.preventDefault();
-    if (id === "chrome") return;
-    act(async () => { await saveProviderKey(id, key); setKey(""); }, "Key saved on this device.");
-  }
-
-  function test() {
+  function checkModel() {
     const cancellation = new AbortController();
     controller.current = cancellation;
-    const started = id === "chrome" && chrome !== "available" ? startChrome(cancellation.signal) : undefined;
-    act(() => testConnection(id, started, cancellation.signal), "Connection verified.");
+    const started = chrome !== "available" ? startChrome(cancellation.signal) : undefined;
+    act(() => testOnDeviceModel(started, cancellation.signal), "On-device model ready.");
   }
 
+  const statusText = paused
+    ? "Paused during tournament recording."
+    : chrome === "available"
+      ? "Chrome on-device AI is ready."
+      : chrome === "downloadable" || chrome === "downloading"
+        ? "Chrome on-device AI can download on this device."
+        : "Using local calculations. Chrome on-device AI is unavailable in this browser.";
+
   return <div className="intelligence-settings">
+    {showMigrationNotice && <div className="notice" role="status">
+      <p>Saved API keys were removed for security. Pin now runs locally or with Chrome on-device AI.</p>
+      <div className="intelligence-actions">
+        <Button tone="quiet" disabled={busy} onClick={() => act(() => dismissKeyMigrationNotice())}>Dismiss</Button>
+      </div>
+    </div>}
     <InsetGroup>
-      <label className="pin-row intelligence-setting"><span className="pin-row__copy"><strong>Use AI</strong></span>
+      <label className="pin-row intelligence-setting"><span className="pin-row__copy"><strong>Use on-device AI</strong></span>
         <input className="intelligence-switch" type="checkbox" role="switch" checked={enabled} disabled={busy}
           onChange={(event) => {
-            const enabled = event.currentTarget.checked;
-            setStagedEnabled(enabled);
-            act(() => updateIntelligence({ enabled }).catch((error: unknown) => { setStagedEnabled(undefined); throw error; }));
+            const next = event.currentTarget.checked;
+            setStagedEnabled(next);
+            act(() => updateIntelligence({ enabled: next }).catch((error: unknown) => { setStagedEnabled(undefined); throw error; }));
           }} />
       </label>
     </InsetGroup>
-    <p className="intelligence-secondary">Keys stay here. Providers receive facts or approved text.</p>
-    {paused && <p role="status" className="intelligence-secondary">AI pauses during tournament recording.</p>}
-    <section className="intelligence-section" aria-label="Provider setup">
-      <div className="field"><label htmlFor="pin-ai-provider" className="field__label">Provider</label>
-        <select id="pin-ai-provider" value={id} disabled={busy} onChange={(event) => {
-          const preferred = event.currentTarget.value as ProviderId;
-          setKey(""); act(() => updateIntelligence({ preferred }));
-        }}>
-          {providerIds.map((option) => <option key={option} value={option}>{PROVIDERS[option].label}</option>)}
-        </select>
-      </div>
-      <div className="intelligence-usage" aria-label="Provider usage">
-        <span>{provider.rate}</span>
-        <span>{usedToday} {usedToday === 1 ? "request" : "requests"} today</span>
-      </div>
-      {limited && <p className="intelligence-secondary" role="status">Quota reached. Another configured provider can help.</p>}
-      {remaining !== undefined && remaining !== null && (!usage?.quota.resetAt || usage.quota.resetAt > Date.now()) &&
-        <p className="intelligence-secondary">{remaining} requests remaining{usage?.quota.window === "day" ? " today" : usage?.quota.window === "minute" ? " this minute" : " in the provider’s window"}.</p>}
-      {id === "openai" && <p className="intelligence-secondary">OpenAI advises against browser API keys. Use a dedicated, restricted project key only if you accept the exposure and usage costs.</p>}
-      {id === "anthropic" && <p className="intelligence-secondary">Use a dedicated key. API charges are separate.</p>}
-      {id === "chrome" && <p className="intelligence-secondary">{chrome === "unavailable" ? "The Prompt API is unavailable in this browser." : chrome === "available" ? "The on-device model is ready." : "Testing may download Chrome’s on-device model."}</p>}
-      {provider.keyUrl && !connected && <form className="intelligence-key-form" onSubmit={save}>
-        <div className="intelligence-field">
-          <label htmlFor="pin-ai-key">API key</label>
-          <a href={provider.keyUrl} target="_blank" rel="noopener noreferrer" className="intelligence-link">Get API key<span className="sr-only"> (opens in a new tab)</span></a>
-          <input id="pin-ai-key" name="provider-key" type="password" autoComplete="off" autoCapitalize="none" spellCheck={false}
-            value={key} maxLength={512} onChange={(event) => setKey(event.currentTarget.value)} disabled={busy} />
-        </div>
-        <Button type="submit" disabled={!key.trim() || busy}>{id === "gemini" ? "Agree and save key" : "Save key"}</Button>
-        {id === "gemini" && <p className="intelligence-secondary intelligence-terms">For eligible developer projects, age 18+. By saving, you accept the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Gemini API terms<span className="sr-only"> (opens in a new tab)</span></a>.</p>}
-      </form>}
-      {ready && <div className="intelligence-connection">
-        <span>{connected ? "Key saved on this device" : ""}</span>
-        <div className="intelligence-actions">
-          {connected && <Button tone="quiet" disabled={busy} onClick={() => {
-            act(() => removeProviderKey(id), "Key removed.");
-          }}>Remove key</Button>}
-          <Button tone="secondary" disabled={!settings.enabled || paused || busy || limited} onClick={test}>Test connection</Button>
-        </div>
-      </div>}
-    </section>
-    {settings.configured.some((item) => PROVIDERS[item].paid) && settings.configured.length > 1 &&
-      <label className="intelligence-check"><input type="checkbox" checked={settings.allowPaidFallback} disabled={busy}
-        onChange={(event) => { const allowPaidFallback = event.currentTarget.checked; act(() => updateIntelligence({ allowPaidFallback })); }} />
-        Allow paid fallback providers
-      </label>}
+    <p className="intelligence-secondary" role="status">{statusText}</p>
+    {chrome !== "unavailable" && <div className="intelligence-actions">
+      <Button tone="secondary" disabled={!enabled || paused || busy} onClick={checkModel}>Check on-device model</Button>
+    </div>}
+    {!paused && <ChatGptHandoffSection />}
     <div aria-live="polite" className={feedback?.error ? "form-error" : "intelligence-secondary"}>{feedback?.text ?? (busy ? "Working…" : "")}</div>
   </div>;
+}
+
+function ChatGptHandoffSection() {
+  const rounds = useRounds("personal");
+  const sessions = usePracticeSessions("personal");
+  const focus = useFocusState();
+  const [question, setQuestion] = useState<AskQuestionId>("season");
+  const [generatedAt] = useState(() => new Date());
+  const [status, setStatus] = useState<"" | "copied" | "opened" | "manual">("");
+  const preview = useRef<HTMLTextAreaElement>(null);
+
+  const handoff = useMemo(() => {
+    if (!rounds || !sessions) return null;
+    try {
+      return buildChatGptHandoff(question, rounds, sessions, focus, generatedAt);
+    } catch {
+      return null;
+    }
+  }, [question, rounds, sessions, focus, generatedAt]);
+
+  async function copyOnly() {
+    if (!handoff) return;
+    try {
+      await navigator.clipboard.writeText(handoff.prompt);
+      setStatus("copied");
+    } catch {
+      preview.current?.focus();
+      preview.current?.select();
+      setStatus("manual");
+    }
+  }
+
+  async function copyAndOpen() {
+    if (!handoff) return;
+    try {
+      await navigator.clipboard.writeText(handoff.prompt);
+      setStatus("opened");
+    } catch {
+      preview.current?.focus();
+      preview.current?.select();
+      setStatus("manual");
+    }
+    window.open(handoff.url, "_blank", "noopener,noreferrer");
+  }
+
+  return <section className="intelligence-section" aria-label="ChatGPT handoff">
+    <div className="field">
+      <label htmlFor="pin-chatgpt-question" className="field__label">ChatGPT handoff</label>
+      <select id="pin-chatgpt-question" value={question} onChange={(event) => {
+        setQuestion(event.currentTarget.value as AskQuestionId);
+        setStatus("");
+      }}>
+        {questionOptions.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+    </div>
+    <p className="intelligence-secondary">Nothing is sent automatically. Review the structured summary before copying or opening ChatGPT.</p>
+    <label className="sr-only" htmlFor="pin-chatgpt-preview">Structured summary prompt</label>
+    <textarea
+      id="pin-chatgpt-preview"
+      ref={preview}
+      rows={4}
+      readOnly
+      value={handoff?.prompt ?? ""}
+      spellCheck={false}
+    />
+    <div className="intelligence-actions">
+      <Button tone="secondary" disabled={!handoff} onClick={() => void copyOnly()}>Copy prompt</Button>
+      <Button disabled={!handoff} onClick={() => void copyAndOpen()}>Open in ChatGPT</Button>
+    </div>
+    {status && <p role="status" className="intelligence-secondary">
+      {status === "copied" ? "Prompt copied." : status === "opened" ? "Prompt copied and ChatGPT opened." : "Select and copy the summary above."}
+    </p>}
+  </section>;
 }

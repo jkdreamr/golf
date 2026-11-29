@@ -174,3 +174,32 @@ export function buildAskContext(
 export function formatAskPrompt(ctx: AskContext): string {
   return "Use only these results. Flag missing data. No strokes gained or handicap claims. Reply in two short sentences at most. No comma lists.\n" + JSON.stringify(ctx);
 }
+
+export const CHATGPT_BASE_URL = "https://chatgpt.com/";
+export const MAX_CHATGPT_URL_LENGTH = 3800;
+
+export interface ChatGptHandoff {
+  context: AskContext;
+  prompt: string;
+  url: string;
+  prefilled: boolean;
+}
+
+export function buildChatGptUrl(prompt: string): { url: string; prefilled: boolean } {
+  const candidate = `${CHATGPT_BASE_URL}?q=${encodeURIComponent(prompt)}`;
+  if (candidate.length <= MAX_CHATGPT_URL_LENGTH) return { url: candidate, prefilled: true };
+  return { url: CHATGPT_BASE_URL, prefilled: false };
+}
+
+export function buildChatGptHandoff(
+  questionId: AskQuestionId,
+  rounds: readonly Round[],
+  sessions: readonly PracticeSession[],
+  focus: FocusState | null | undefined,
+  now: Date | string
+): ChatGptHandoff {
+  const context = buildAskContext(questionId, rounds, sessions, focus, now);
+  const prompt = formatAskPrompt(context);
+  const { url, prefilled } = buildChatGptUrl(prompt);
+  return { context, prompt, url, prefilled };
+}

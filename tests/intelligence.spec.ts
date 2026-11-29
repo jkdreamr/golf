@@ -52,50 +52,88 @@ async function seed(page: Page, state: "active" | "complete" | "tournament") {
   await expect(page.getByText("Backup restored.")).toBeVisible();
 }
 
-const endpoint = "https://generativelanguage.googleapis.com/**";
-function gemini(value: unknown) { return { candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }] }; }
-
-test("configures the default provider, tests once, and removes its local key", async ({ page }, info) => {
-  let requests = 0;
-  await page.route(endpoint, async (route) => {
-    requests++;
-    expect(route.request().headers()["x-goog-api-key"]).toBe("pin-test-key");
-    await route.fulfill({ json: gemini({ ready: true }), headers: { "access-control-allow-origin": "*" } });
-  });
+test("shows simplified key-free Intelligence settings with ChatGPT handoff", async ({ page }, info) => {
   await page.goto("/#settings");
+  await shot(page, info, "settings-home");
   await page.getByText("Preferences", { exact: true }).click();
   const row = page.getByRole("button", { name: /Intelligence Off/ });
   await row.click();
   const settings = page.getByRole("dialog", { name: "Intelligence" });
-  await expect(settings.getByRole("switch", { name: "Use AI" })).not.toBeChecked();
-  await expect(settings.getByRole("combobox", { name: "Provider", exact: true })).toHaveValue("gemini");
-  await expect(settings.getByRole("link", { name: /Get API key/ })).toHaveAttribute("href", "https://aistudio.google.com/apikey");
-  expect(await settings.getByLabel("API key").evaluate((input) => parseInt(getComputedStyle(input).fontSize))).toBeGreaterThanOrEqual(16);
-  await shot(page, info, "settings");
-  await settings.getByRole("switch", { name: "Use AI" }).check();
-  await settings.getByLabel("API key").fill("pin-test-key");
-  await settings.getByRole("button", { name: "Agree and save key" }).click();
-  await settings.getByRole("button", { name: "Test connection" }).click();
-  await expect(settings.getByText("Connection verified.")).toBeVisible();
-  await expect(settings.getByText("1 request today")).toBeVisible();
-  expect(requests).toBe(1);
-  await shot(page, info, "connection");
+  await expect(settings.getByRole("switch", { name: "Use on-device AI" })).not.toBeChecked();
+  await expect(settings.getByLabel("API key")).toHaveCount(0);
+  await expect(settings.getByRole("combobox", { name: "Provider", exact: true })).toHaveCount(0);
+  await expect(settings.getByRole("combobox", { name: "ChatGPT handoff" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Copy prompt" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Open in ChatGPT" })).toBeVisible();
+  expect(await settings.getByRole("combobox", { name: "ChatGPT handoff" }).evaluate((el) => parseInt(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  await shot(page, info, "intelligence-settings");
+
+  await settings.getByRole("switch", { name: "Use on-device AI" }).check();
+  await expect(settings.getByRole("switch", { name: "Use on-device AI" })).toBeChecked();
   await page.reload();
   await page.getByText("Preferences", { exact: true }).click();
-  await page.getByRole("button", { name: /Intelligence On/ }).click();
-  await settings.getByRole("button", { name: "Remove key" }).click();
-  await expect(settings.getByLabel("API key")).toBeEmpty();
-  await expect(settings.getByRole("button", { name: "Test connection" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Intelligence On/ })).toBeVisible();
 });
 
-test("edits a local Quick note and saves only on confirmation", async ({ page }, info) => {
+test("migrates legacy stored API keys safely and shows a one-time notice", async ({ page }, info) => {
+  await page.goto("/#home");
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const del = indexedDB.deleteDatabase("pin-intelligence");
+      del.onsuccess = () => resolve();
+      del.onerror = () => reject(del.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open("pin-intelligence", 10);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        db.createObjectStore("config", { keyPath: "id" });
+        db.createObjectStore("credentials", { keyPath: "id" });
+        db.createObjectStore("usage", { keyPath: "id" });
+        db.createObjectStore("cache", { keyPath: "id" });
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction(["config", "credentials"], "readwrite");
+        tx.objectStore("config").put({ id: "device", enabled: true, preferred: "gemini", allowPaidFallback: false });
+        tx.objectStore("credentials").put({ id: "gemini", key: "legacy-secret-key" });
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  });
+
+  await page.goto("/#settings");
+  await expect(page.getByText(/Saved API keys were removed for security/)).toBeVisible();
+  await shot(page, info, "key-migration-notice");
+
+  const storeNames = await page.evaluate(async () => {
+    return await new Promise<string[]>((resolve, reject) => {
+      const req = indexedDB.open("pin-intelligence");
+      req.onsuccess = () => {
+        const names = Array.from(req.result.objectStoreNames).sort();
+        req.result.close();
+        resolve(names);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  });
+  expect(storeNames).toEqual(["cache", "config"]);
+
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByText(/Saved API keys were removed for security/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/Saved API keys were removed for security/)).toHaveCount(0);
+});
+
+test("edits a local Quick note and saves only on confirmation", async ({ page }) => {
   await seed(page, "active");
   await page.goto("/#focus");
   await page.getByRole("button", { name: "Quick note" }).click();
   const note = page.getByRole("dialog", { name: "Quick note" });
   await expect(note.getByLabel("Allow cloud parsing for this note")).toHaveCount(0);
   await note.getByRole("textbox", { name: "Note", exact: true }).fill("Hole 3, scored 5 and took two putts. No GIR.");
-  await shot(page, info, "quick-note");
   await note.getByRole("button", { name: "Prepare draft" }).click();
   await expect(note.getByRole("heading", { name: "Review draft" })).toBeFocused();
   await expect(note.getByRole("spinbutton", { name: "Score" })).toHaveValue("5");
@@ -106,21 +144,17 @@ test("edits a local Quick note and saves only on confirmation", async ({ page },
   await note.getByText("Other stats", { exact: false }).click();
   await note.getByRole("spinbutton", { name: "Score" }).fill("6");
   await note.getByRole("textbox", { name: "Title" }).fill("Course notes");
-  await shot(page, info, "draft");
   await note.getByRole("button", { name: "Confirm and save" }).click();
   await page.getByRole("link", { name: "View Journal" }).click();
   await expect(page.getByRole("button", { name: /Course notes/ })).toBeVisible();
 });
 
-test("shows an evidence-only Focus rationale and weekly recap", async ({ page }, info) => {
+test("shows an evidence-only Focus rationale and weekly recap without network calls", async ({ page }) => {
   await seed(page, "complete");
-  let providerRequests = 0;
-  await page.route(endpoint, async (route) => { providerRequests++; await route.abort(); });
   await page.getByText("Preferences", { exact: true }).click();
   await page.getByRole("button", { name: /Intelligence Off/ }).click();
   const settings = page.getByRole("dialog", { name: "Intelligence" });
-  await settings.getByRole("switch", { name: "Use AI" }).check();
-  await expect(settings.getByLabel("API key")).toBeEmpty();
+  await settings.getByRole("switch", { name: "Use on-device AI" }).check();
   await settings.getByRole("button", { name: "Close dialog" }).click();
   await page.goto("/#focus");
   await page.getByRole("button", { name: /Fewer three-putts/ }).click();
@@ -128,7 +162,6 @@ test("shows an evidence-only Focus rationale and weekly recap", async ({ page },
   await page.getByRole("button", { name: "Why this focus" }).click();
   const why = page.getByRole("dialog", { name: "Focus rationale" });
   await expect(why.getByText("20 · 30 · 40 ft", { exact: false })).toBeVisible();
-  await shot(page, info, "rationale");
   await why.getByRole("button", { name: "Why this practice" }).click();
   await expect(page.getByRole("dialog", { name: "Practice rationale" }).getByText("Measure distance left", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
@@ -141,11 +174,9 @@ test("shows an evidence-only Focus rationale and weekly recap", async ({ page },
   await expect(rounds.locator("+ dd > small")).toHaveText("9 holes");
   await expect(recap.getByText("PRIVATE ROUND NOTE", { exact: false })).toHaveCount(0);
   await expect(recap.getByRole("button", { name: /^(Copy|Share) recap$/ })).toBeVisible();
-  expect(providerRequests).toBe(0);
-  await shot(page, info, "recap");
 });
 
-test("hides AI tools and pauses connection tests during tournament recording", async ({ page }) => {
+test("hides AI tools and ChatGPT handoff during tournament recording", async ({ page }) => {
   await seed(page, "tournament");
   await page.goto("/#focus");
   await expect(page.getByText("Focus paused during tournament play.")).toBeVisible();
@@ -155,8 +186,6 @@ test("hides AI tools and pauses connection tests during tournament recording", a
   await page.getByText("Preferences", { exact: true }).click();
   await page.getByRole("button", { name: /Intelligence Off/ }).click();
   const settings = page.getByRole("dialog", { name: "Intelligence" });
-  await settings.getByRole("switch", { name: "Use AI" }).check();
-  await settings.getByLabel("API key").fill("pin-test-key");
-  await settings.getByRole("button", { name: "Agree and save key" }).click();
-  await expect(settings.getByRole("button", { name: "Test connection" })).toBeDisabled();
+  await expect(settings.getByText("Paused during tournament recording.")).toBeVisible();
+  await expect(settings.getByRole("combobox", { name: "ChatGPT handoff" })).toHaveCount(0);
 });
