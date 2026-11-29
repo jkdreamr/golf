@@ -157,9 +157,9 @@ export function DataPage({ rounds, onPrint, theme, onThemeChange, onInstall }: {
   }
   return <div className="page-content settings-book">
     <div className="settings-title"><h1>Settings</h1></div>
-    {hasPendingKeyMigrationNotice(aiSettings) && <div role="status" className="notice">
-      <p>Saved API keys were removed for security. Pin now runs locally with optional on-device AI or ChatGPT handoff.</p>
-      <button type="button" className="button button--quiet" disabled={busy} onClick={() => void run(() => dismissKeyMigrationNotice())}>Dismiss</button>
+    {hasPendingKeyMigrationNotice(aiSettings) && <div className="pin-row settings-key-migration">
+      <span role="status">Saved API keys were removed for security.</span>
+      <button type="button" className="text-button" disabled={busy} onClick={() => void run(() => dismissKeyMigrationNotice())}>Dismiss</button>
     </div>}
     {message && <p role="status" className="notice">{message}</p>}
     <div className="settings-directory">

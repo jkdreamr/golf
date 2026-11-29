@@ -176,19 +176,18 @@ export function formatAskPrompt(ctx: AskContext): string {
 }
 
 export const CHATGPT_BASE_URL = "https://chatgpt.com/";
-export const MAX_CHATGPT_URL_LENGTH = 3800;
 
 export interface ChatGptHandoff {
   context: AskContext;
   prompt: string;
-  url: string;
-  prefilled: boolean;
 }
 
-export function buildChatGptUrl(prompt: string): { url: string; prefilled: boolean } {
-  const candidate = `${CHATGPT_BASE_URL}?q=${encodeURIComponent(prompt)}`;
-  if (candidate.length <= MAX_CHATGPT_URL_LENGTH) return { url: candidate, prefilled: true };
-  return { url: CHATGPT_BASE_URL, prefilled: false };
+function formatHandoffPrompt(context: AskContext): string {
+  return [
+    context.question,
+    "Use the observed results below. Explain the sample sizes and relevant limits. Distinguish observations from suggestions, and flag gaps rather than filling them in. Do not claim a handicap or strokes gained.",
+    JSON.stringify(context, null, 2)
+  ].join("\n\n");
 }
 
 export function buildChatGptHandoff(
@@ -199,7 +198,5 @@ export function buildChatGptHandoff(
   now: Date | string
 ): ChatGptHandoff {
   const context = buildAskContext(questionId, rounds, sessions, focus, now);
-  const prompt = formatAskPrompt(context);
-  const { url, prefilled } = buildChatGptUrl(prompt);
-  return { context, prompt, url, prefilled };
+  return { context, prompt: formatHandoffPrompt(context) };
 }

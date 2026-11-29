@@ -1,0 +1,25 @@
+/* Hallmark: Pin Settings | native rows, opaque sheet, readable evidence */
+.intelligence-sheet.dialog.pin-glass {
+  --glass-fill: var(--surface-raised);
+  --glass-filter: none;
+}
+.intelligence-setting .intelligence-switch:disabled { background: var(--surface-muted); cursor: not-allowed; }
+.intelligence-setting .intelligence-switch:disabled::before { background: var(--line-strong); }
+.handoff-preview > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font: var(--type-headline);
+}
+.handoff-preview > summary:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.handoff-preview > summary:active { color: var(--accent-strong); }
+.handoff-preview__body { display: grid; gap: var(--space-2); font-size: .875rem; line-height: 1.45; }
+.handoff-preview__body h3 { font: var(--type-headline); margin: var(--space-2) 0 0; }
+.handoff-preview__body dl, .handoff-preview__body dd { margin: 0; font-variant-numeric: tabular-nums; }
+.handoff-preview__body dl > div { padding-block: var(--space-2); border-block-end: 1px solid var(--line); }
+.handoff-preview__body dt { font-weight: 600; }
+.handoff-preview__body small { display: block; color: var(--ink-secondary); }
+.handoff-preview__body ul { margin: 0; padding-inline-start: var(--space-4); }
+.handoff-preview__body li + li { margin-block-start: var(--space-1); }
+.settings-key-migration { max-width: 38rem; border-block: 1px solid var(--line); justify-content: space-between; }
+.settings-key-migration .text-button { flex: none; min-height: 44px; color: var(--accent-strong); }

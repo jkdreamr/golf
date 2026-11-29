@@ -52,22 +52,79 @@ async function seed(page: Page, state: "active" | "complete" | "tournament") {
   await expect(page.getByText("Backup restored.")).toBeVisible();
 }
 
+async function setModelAvailability(page: Page, status: "available" | "unavailable") {
+  await page.addInitScript((availability) => {
+    Object.defineProperty(window, "LanguageModel", { configurable: true, value: { availability: async () => availability } });
+  }, status);
+}
+
 test("shows simplified key-free Intelligence settings with ChatGPT handoff", async ({ page }, info) => {
-  await page.goto("/#settings");
+  await setModelAvailability(page, "unavailable");
+  const opened: string[] = [];
+  await page.context().route("https://chatgpt.com/**", (route) => {
+    opened.push(route.request().url());
+    return route.fulfill({ body: "ChatGPT destination", contentType: "text/plain" });
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async (text: string) => {
+        document.documentElement.dataset.copiedPrompt = text;
+        document.documentElement.dataset.copiedAt = String(performance.now());
+      }
+    } });
+    const open = window.open.bind(window);
+    window.open = (...args) => {
+      document.documentElement.dataset.openedAt = String(performance.now());
+      return open(...args);
+    };
+  });
+  await seed(page, "complete");
   await shot(page, info, "settings-home");
   await page.getByText("Preferences", { exact: true }).click();
-  const row = page.getByRole("button", { name: /Intelligence Off/ });
+  const row = page.getByRole("button", { name: /Intelligence Unavailable/ });
   await row.click();
   const settings = page.getByRole("dialog", { name: "Intelligence" });
   await expect(settings.getByRole("switch", { name: "Use on-device AI" })).not.toBeChecked();
+  await expect(settings.getByRole("switch", { name: "Use on-device AI" })).toBeDisabled();
   await expect(settings.getByLabel("API key")).toHaveCount(0);
   await expect(settings.getByRole("combobox", { name: "Provider", exact: true })).toHaveCount(0);
   await expect(settings.getByRole("combobox", { name: "ChatGPT handoff" })).toBeVisible();
   await expect(settings.getByRole("button", { name: "Copy prompt" })).toBeVisible();
-  await expect(settings.getByRole("button", { name: "Open in ChatGPT" })).toBeVisible();
+  const copyAndOpen = settings.getByRole("button", { name: "Copy & open ChatGPT" });
+  await expect(copyAndOpen).toBeEnabled();
   expect(await settings.getByRole("combobox", { name: "ChatGPT handoff" }).evaluate((el) => parseInt(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   await shot(page, info, "intelligence-settings");
 
+  await settings.getByText("Review summary", { exact: true }).click();
+  await expect(settings.getByRole("heading", { name: "Observed results" })).toBeVisible();
+  await expect(settings.getByText("36 gross strokes", { exact: false })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: "Definitions" })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: "Limits" })).toBeVisible();
+  await expect(settings.getByRole("textbox")).toHaveCount(0);
+  await shot(page, info, "handoff-summary");
+  await settings.getByText("Review summary", { exact: true }).click();
+  expect(opened).toEqual([]);
+  await settings.getByRole("button", { name: "Copy prompt" }).click();
+  await expect(settings.getByRole("status").filter({ hasText: "Prompt copied" })).toBeVisible();
+  expect(opened).toEqual([]);
+  const [popup] = await Promise.all([page.waitForEvent("popup"), copyAndOpen.click()]);
+  await expect(popup.getByText("ChatGPT destination")).toBeVisible();
+  expect(opened).toEqual(["https://chatgpt.com/"]);
+  const { copiedPrompt, copiedAt, openedAt } = await page.locator("html").evaluate((el) => el.dataset);
+  expect(copiedPrompt).toContain("Summarize my season for my coach.");
+  expect(copiedPrompt).toContain('"results"');
+  expect(copiedPrompt).not.toMatch(/PRIVATE ROUND NOTE|Private Pines|two short sentences|no comma lists/i);
+  expect(Number(openedAt)).toBeGreaterThanOrEqual(Number(copiedAt));
+  if (process.env.PIN_AI_SCREENSHOTS) console.log(`handoff ${info.project.name}: 1 tap, copy initiation to open dispatch ${(Number(openedAt) - Number(copiedAt)).toFixed(2)} ms (clipboard and destination mocked)`);
+  await popup.close();
+});
+
+test("persists on-device opt-in when the browser supports the model", async ({ page }) => {
+  await setModelAvailability(page, "available");
+  await page.goto("/#settings");
+  await page.getByText("Preferences", { exact: true }).click();
+  await page.getByRole("button", { name: /Intelligence Off/ }).click();
+  const settings = page.getByRole("dialog", { name: "Intelligence" });
   await settings.getByRole("switch", { name: "Use on-device AI" }).check();
   await expect(settings.getByRole("switch", { name: "Use on-device AI" })).toBeChecked();
   await page.reload();
@@ -76,6 +133,7 @@ test("shows simplified key-free Intelligence settings with ChatGPT handoff", asy
 });
 
 test("migrates legacy stored API keys safely and shows a one-time notice", async ({ page }, info) => {
+  await setModelAvailability(page, "unavailable");
   await page.goto("/#home");
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
@@ -105,8 +163,16 @@ test("migrates legacy stored API keys safely and shows a one-time notice", async
   });
 
   await page.goto("/#settings");
-  await expect(page.getByText(/Saved API keys were removed for security/)).toBeVisible();
+  await expect(page.getByText(/Saved API keys were removed for security/)).toHaveCount(1);
   await shot(page, info, "key-migration-notice");
+  await page.getByText("Preferences", { exact: true }).click();
+  await page.getByRole("button", { name: /Intelligence Unavailable/ }).click();
+  const settings = page.getByRole("dialog", { name: "Intelligence" });
+  const deviceToggle = settings.getByRole("switch", { name: "Use on-device AI" });
+  await expect(deviceToggle).toBeDisabled();
+  await expect(deviceToggle).not.toBeChecked();
+  await expect(settings.getByText(/Saved API keys were removed for security/)).toHaveCount(0);
+  await settings.getByRole("button", { name: "Close dialog" }).click();
 
   const storeNames = await page.evaluate(async () => {
     return await new Promise<string[]>((resolve, reject) => {
@@ -150,6 +216,7 @@ test("edits a local Quick note and saves only on confirmation", async ({ page })
 });
 
 test("shows an evidence-only Focus rationale and weekly recap without network calls", async ({ page }) => {
+  await setModelAvailability(page, "available");
   await seed(page, "complete");
   await page.getByText("Preferences", { exact: true }).click();
   await page.getByRole("button", { name: /Intelligence Off/ }).click();
@@ -184,8 +251,8 @@ test("hides AI tools and ChatGPT handoff during tournament recording", async ({ 
   await expect(page.getByRole("button", { name: "Recap" })).toHaveCount(0);
   await page.goto("/#settings");
   await page.getByText("Preferences", { exact: true }).click();
-  await page.getByRole("button", { name: /Intelligence Off/ }).click();
+  await page.getByRole("button", { name: /Intelligence Paused/ }).click();
   const settings = page.getByRole("dialog", { name: "Intelligence" });
-  await expect(settings.getByText("Paused during tournament recording.")).toBeVisible();
+  await expect(settings.getByText("Tournament mode · Paused")).toBeVisible();
   await expect(settings.getByRole("combobox", { name: "ChatGPT handoff" })).toHaveCount(0);
 });

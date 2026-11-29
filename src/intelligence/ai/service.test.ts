@@ -3,7 +3,7 @@ import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../../data/database";
 import { createRound, finishRound, saveHole } from "../../data/rounds";
-import { buildChatGptHandoff, buildChatGptUrl, CHATGPT_BASE_URL, MAX_CHATGPT_URL_LENGTH } from "../ask-pin";
+import { buildChatGptHandoff, CHATGPT_BASE_URL } from "../ask-pin";
 import { evaluateGoal } from "../goals";
 import { ai, testOnDeviceModel } from "./service";
 import {
@@ -190,14 +190,13 @@ describe("Pin Intelligence (on-device + deterministic local)", () => {
     }
   });
 
-  it("builds safe ChatGPT handoff URLs and blocks during tournament mode", async () => {
+  it("builds an unrestricted evidence-based ChatGPT prompt and blocks during tournament mode", async () => {
     const handoff = buildChatGptHandoff("season", [], [], null, "2026-06-01T12:00:00.000Z");
-    expect(handoff.prefilled).toBe(true);
-    expect(handoff.url.startsWith(`${CHATGPT_BASE_URL}?q=`)).toBe(true);
-    expect(handoff.url.length).toBeLessThanOrEqual(MAX_CHATGPT_URL_LENGTH);
-
-    const longResult = buildChatGptUrl("a".repeat(MAX_CHATGPT_URL_LENGTH));
-    expect(longResult).toEqual({ url: CHATGPT_BASE_URL, prefilled: false });
+    expect(CHATGPT_BASE_URL).toBe("https://chatgpt.com/");
+    expect(handoff.prompt).toContain("Summarize my season for my coach.");
+    expect(handoff.prompt).toContain("Explain the sample sizes and relevant limits.");
+    expect(handoff.prompt).not.toMatch(/two short sentences|no comma lists/i);
+    expect(JSON.parse(handoff.prompt.slice(handoff.prompt.indexOf("{")))).toEqual(handoff.context);
 
     const tournament = await addRound(true);
     expect(() => buildChatGptHandoff("season", [tournament], [], null, "2026-06-01T12:00:00.000Z")).toThrow(/tournament/i);

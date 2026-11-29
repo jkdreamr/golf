@@ -3,45 +3,58 @@ import { usePracticeSessions, useRounds } from "../../data/hooks";
 import { useIntelligence } from "../../intelligence/ai";
 import { chromeAvailability, startChrome, type ChromeAvailability } from "../../intelligence/ai/providers";
 import { testOnDeviceModel } from "../../intelligence/ai/service";
-import { dismissKeyMigrationNotice, hasPendingKeyMigrationNotice, updateIntelligence } from "../../intelligence/ai/storage";
-import { ASK_QUESTIONS, buildChatGptHandoff, type AskQuestionId } from "../../intelligence/ask-pin";
+import { updateIntelligence } from "../../intelligence/ai/storage";
+import { ASK_QUESTIONS, buildChatGptHandoff, CHATGPT_BASE_URL, type AskContext, type AskQuestionId } from "../../intelligence/ask-pin";
 import { useFocusState } from "./use-focus-state";
 import { ListRow } from "../common";
 import { Button, InsetGroup } from "../ui/primitives";
 import { Sheet } from "../ui/sheet";
 import "./intelligence.css";
+import "./intelligence-settings.css";
 
 const questionOptions = Object.entries(ASK_QUESTIONS) as Array<[AskQuestionId, string]>;
 
 export function IntelligenceSettings() {
   const { settings, paused } = useIntelligence();
   const [open, setOpen] = useState(false);
-  const detail = settings?.enabled ? paused ? "Paused" : "On" : "Off";
+  const [chrome, setChrome] = useState<ChromeAvailability>();
+  const [modelChecked, setModelChecked] = useState(0);
+  useEffect(() => {
+    let current = true;
+    const refresh = () => { void chromeAvailability().then((status) => { if (current) setChrome(status); }); };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [open, modelChecked]);
+
+  const detail = paused ? "Paused" : chrome === "unavailable" ? "Unavailable" : settings?.enabled && chrome ? "On" : "Off";
 
   return <>
     <ListRow title="Intelligence" detail={detail} onClick={() => setOpen(true)} />
     {open && <Sheet title="Intelligence" className="pin-sheet intelligence-sheet" onClose={() => setOpen(false)}>
-      {settings ? <DeviceIntelligenceSettings settings={settings} paused={paused} /> : <p role="status">Loading device settings…</p>}
+      {settings ? <DeviceIntelligenceSettings settings={settings} paused={paused} chrome={chrome}
+        onModelChecked={() => setModelChecked((count) => count + 1)} /> : <p role="status">Loading…</p>}
     </Sheet>}
   </>;
 }
 
 type Settings = NonNullable<ReturnType<typeof useIntelligence>["settings"]>;
 
-function DeviceIntelligenceSettings({ settings, paused }: { settings: Settings; paused: boolean }) {
+function DeviceIntelligenceSettings({ settings, paused, chrome, onModelChecked }: {
+  settings: Settings;
+  paused: boolean;
+  chrome: ChromeAvailability | undefined;
+  onModelChecked: () => void;
+}) {
   const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
   const [busy, setBusy] = useState(false);
   const [stagedEnabled, setStagedEnabled] = useState<boolean>();
-  const enabled = stagedEnabled ?? settings.enabled;
-  const [chrome, setChrome] = useState<ChromeAvailability>("unavailable");
+  const supported = chrome !== undefined && chrome !== "unavailable";
+  const enabled = supported && (stagedEnabled ?? settings.enabled);
   const controller = useRef<AbortController | null>(null);
-  const showMigrationNotice = hasPendingKeyMigrationNotice(settings);
-
-  useEffect(() => {
-    let current = true;
-    void chromeAvailability().then((availability) => { if (current) setChrome(availability); });
-    return () => { current = false; };
-  }, [feedback]);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => { if (stagedEnabled === settings.enabled) setStagedEnabled(undefined); }, [stagedEnabled, settings.enabled]);
 
@@ -59,27 +72,24 @@ function DeviceIntelligenceSettings({ settings, paused }: { settings: Settings; 
     const cancellation = new AbortController();
     controller.current = cancellation;
     const started = chrome !== "available" ? startChrome(cancellation.signal) : undefined;
-    act(() => testOnDeviceModel(started, cancellation.signal), "On-device model ready.");
+    act(() => testOnDeviceModel(started, cancellation.signal).finally(onModelChecked), "Model ready");
   }
 
   const statusText = paused
-    ? "Paused during tournament recording."
+    ? "Tournament mode · Paused"
     : chrome === "available"
-      ? "Chrome on-device AI is ready."
-      : chrome === "downloadable" || chrome === "downloading"
-        ? "Chrome on-device AI can download on this device."
-        : "Using local calculations. Chrome on-device AI is unavailable in this browser.";
+      ? "Model ready"
+      : chrome === "downloadable" ? "Download available"
+      : chrome === "downloading" ? "Downloading model…"
+      : chrome === "unavailable" ? "Unavailable · Local calculations"
+      : "Checking availability…";
 
   return <div className="intelligence-settings">
-    {showMigrationNotice && <div className="notice" role="status">
-      <p>Saved API keys were removed for security. Pin now runs locally or with Chrome on-device AI.</p>
-      <div className="intelligence-actions">
-        <Button tone="quiet" disabled={busy} onClick={() => act(() => dismissKeyMigrationNotice())}>Dismiss</Button>
-      </div>
-    </div>}
     <InsetGroup>
-      <label className="pin-row intelligence-setting"><span className="pin-row__copy"><strong>Use on-device AI</strong></span>
-        <input className="intelligence-switch" type="checkbox" role="switch" checked={enabled} disabled={busy}
+      <label className="pin-row intelligence-setting">
+        <span className="pin-row__copy"><strong>Use on-device AI</strong><small id="device-ai-status" role="status">{statusText}</small></span>
+        <input className="intelligence-switch" type="checkbox" role="switch" aria-label="Use on-device AI"
+          aria-describedby="device-ai-status" checked={enabled} disabled={!supported || paused || busy}
           onChange={(event) => {
             const next = event.currentTarget.checked;
             setStagedEnabled(next);
@@ -87,9 +97,8 @@ function DeviceIntelligenceSettings({ settings, paused }: { settings: Settings; 
           }} />
       </label>
     </InsetGroup>
-    <p className="intelligence-secondary" role="status">{statusText}</p>
-    {chrome !== "unavailable" && <div className="intelligence-actions">
-      <Button tone="secondary" disabled={!enabled || paused || busy} onClick={checkModel}>Check on-device model</Button>
+    {supported && enabled && !paused && <div className="intelligence-actions">
+      <Button tone="secondary" disabled={busy} onClick={checkModel}>{chrome === "downloadable" ? "Download model" : "Check on-device model"}</Button>
     </div>}
     {!paused && <ChatGptHandoffSection />}
     <div aria-live="polite" className={feedback?.error ? "form-error" : "intelligence-secondary"}>{feedback?.text ?? (busy ? "Working…" : "")}</div>
@@ -102,8 +111,7 @@ function ChatGptHandoffSection() {
   const focus = useFocusState();
   const [question, setQuestion] = useState<AskQuestionId>("season");
   const [generatedAt] = useState(() => new Date());
-  const [status, setStatus] = useState<"" | "copied" | "opened" | "manual">("");
-  const preview = useRef<HTMLTextAreaElement>(null);
+  const [status, setStatus] = useState<"" | "copied" | "paste" | "error">("");
 
   const handoff = useMemo(() => {
     if (!rounds || !sessions) return null;
@@ -114,29 +122,16 @@ function ChatGptHandoffSection() {
     }
   }, [question, rounds, sessions, focus, generatedAt]);
 
-  async function copyOnly() {
+  async function copyPrompt(openChatGpt: boolean) {
     if (!handoff) return;
     try {
-      await navigator.clipboard.writeText(handoff.prompt);
-      setStatus("copied");
+      const copying = navigator.clipboard.writeText(handoff.prompt);
+      if (openChatGpt) window.open(CHATGPT_BASE_URL, "_blank", "noopener,noreferrer");
+      await copying;
+      setStatus(openChatGpt ? "paste" : "copied");
     } catch {
-      preview.current?.focus();
-      preview.current?.select();
-      setStatus("manual");
+      setStatus("error");
     }
-  }
-
-  async function copyAndOpen() {
-    if (!handoff) return;
-    try {
-      await navigator.clipboard.writeText(handoff.prompt);
-      setStatus("opened");
-    } catch {
-      preview.current?.focus();
-      preview.current?.select();
-      setStatus("manual");
-    }
-    window.open(handoff.url, "_blank", "noopener,noreferrer");
   }
 
   return <section className="intelligence-section" aria-label="ChatGPT handoff">
@@ -149,22 +144,36 @@ function ChatGptHandoffSection() {
         {questionOptions.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select>
     </div>
-    <p className="intelligence-secondary">Nothing is sent automatically. Review the structured summary before copying or opening ChatGPT.</p>
-    <label className="sr-only" htmlFor="pin-chatgpt-preview">Structured summary prompt</label>
-    <textarea
-      id="pin-chatgpt-preview"
-      ref={preview}
-      rows={4}
-      readOnly
-      value={handoff?.prompt ?? ""}
-      spellCheck={false}
-    />
+    {handoff && <HandoffSummary context={handoff.context} />}
     <div className="intelligence-actions">
-      <Button tone="secondary" disabled={!handoff} onClick={() => void copyOnly()}>Copy prompt</Button>
-      <Button disabled={!handoff} onClick={() => void copyAndOpen()}>Open in ChatGPT</Button>
+      <Button tone="secondary" disabled={!handoff} onClick={() => void copyPrompt(false)}>Copy prompt</Button>
+      <Button disabled={!handoff} onClick={() => void copyPrompt(true)}>Copy &amp; open ChatGPT</Button>
     </div>
+    <p className="intelligence-secondary">Manual paste · Nothing sent by Pin</p>
     {status && <p role="status" className="intelligence-secondary">
-      {status === "copied" ? "Prompt copied." : status === "opened" ? "Prompt copied and ChatGPT opened." : "Select and copy the summary above."}
+      {status === "copied" ? "Prompt copied" : status === "paste" ? "Prompt copied · Paste in ChatGPT" : "Clipboard unavailable"}
     </p>}
   </section>;
+}
+
+function HandoffSummary({ context }: { context: AskContext }) {
+  const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
+  return <details className="handoff-preview">
+    <summary>Review summary</summary>
+    <div className="handoff-preview__body">
+      <h3>Observed results</h3>
+      {context.focus && <p>Focus: {context.focus.title}{context.focus.target !== null && ` · Target: ${number.format(context.focus.target)} ${context.focus.unit}`}</p>}
+      {context.results.length === 0 ? <p>No results</p> : <dl>
+        {context.results.map(({ metric, value, unit, n, eligible, window }) => <div key={`${metric}:${window}`}>
+          <dt>{metric}</dt>
+          <dd>{value === null ? "Not recorded" : unit === "proportion" ? percent.format(value) : `${number.format(value)} ${unit}`}
+            <small>{n} of {eligible} eligible · {window}</small>
+          </dd>
+        </div>)}
+      </dl>}
+      {context.definitions.length > 0 && <><h3>Definitions</h3><ul>{context.definitions.map((line) => <li key={line}>{line}</li>)}</ul></>}
+      {context.limits.length > 0 && <><h3>Limits</h3><ul>{context.limits.map((line) => <li key={line}>{line}</li>)}</ul></>}
+    </div>
+  </details>;
 }

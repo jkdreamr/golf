@@ -10,6 +10,7 @@ class ExtendedV4Database extends PinDatabase {
     this.version(42).stores({ shotRecords: "&id, roundId, hole" });
     this.version(43).stores({ clubProfiles: "&id, club" });
     this.version(44).stores({ rehearsalPlans: "&id, courseId" });
+    this.version(44).stores({ composite: "[roundId+hole]", nested: "meta.ref" });
   }
 }
 
@@ -138,5 +139,37 @@ describe("versioned local backups", () => {
     };
     await expect(restoreBackup(dupExtra, destination)).rejects.toThrow("The backup is missing valid shotRecords data.");
     expect(await destination.table("shotRecords").toArray()).toEqual([{ id: "kept-shot", roundId: "r1", hole: 1 }]);
+  });
+
+  it("uses the destination primary key for extra rows, including compound and nested paths", async () => {
+    const destination = new ExtendedV4Database(`pin-v4-keys-${crypto.randomUUID()}`);
+    databases.push(destination);
+    const backup = await createBackup(destination);
+    const compound = [{ id: "same", roundId: "r", hole: 1 }, { id: "same", roundId: "r", hole: 2 }];
+    const nested = [{ id: "same", meta: { ref: 1 } }, { id: "same", meta: { ref: 2 } }];
+    await restoreBackup({ ...backup, data: { ...backup.data, composite: compound, nested } }, destination);
+    const current = await createBackup(destination);
+    expect(current.data.composite).toEqual(compound);
+    expect(current.data.nested).toEqual(nested);
+
+    await expect(restoreBackup({ ...current, data: { ...current.data, composite: [compound[0], { ...compound[0], id: "different" }] } }, destination))
+      .rejects.toThrow("valid composite data");
+    await expect(restoreBackup({ ...current, data: { ...current.data, nested: [nested[0], { meta: { ref: 1 } }] } }, destination))
+      .rejects.toThrow("valid nested data");
+    await expect(restoreBackup({ ...current, data: { ...current.data, composite: [{ roundId: "r" }] } }, destination))
+      .rejects.toThrow("valid composite data");
+    expect(await destination.table("composite").toArray()).toEqual(compound);
+    expect(await destination.table("nested").toArray()).toEqual(nested);
+  });
+
+  it("warns about unavailable backup tables without replacing existing data", async () => {
+    const destination = new PinDatabase(`pin-backup-unknown-${crypto.randomUUID()}`);
+    databases.push(destination);
+    const kept = makeRound("kept");
+    await destination.rounds.add(kept);
+    const backup = await createBackup(destination);
+    await expect(restoreBackup({ ...backup, data: { ...backup.data, rounds: [], futureTable: [{ id: "future" }] } }, destination))
+      .rejects.toThrow("this version of Pin cannot restore: futureTable");
+    expect(await destination.rounds.toArray()).toEqual([kept]);
   });
 });

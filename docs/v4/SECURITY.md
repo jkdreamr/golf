@@ -24,18 +24,19 @@ V4 **removes all browser-stored provider API keys and all direct cloud provider 
 - `src/intelligence/ai/storage.ts` upgrades `pin-intelligence` from v1 → v2 → v3:
   - v2 counts any legacy keys in `credentials`, wipes `credentials`, `usage`, and `cache`, resets `preferred` to `"chrome"`, and sets `migratedLegacyKeys: true` when legacy keys existed.
   - v3 deletes the `credentials` and `usage` object stores from IndexedDB entirely.
-  - Users who previously stored keys see a **one-time dismissible notice** in Settings and Intelligence settings informing them that saved keys were removed for security. Fresh users never see the notice.
+  - Users who previously stored keys see a **one-time dismissible notice** on Settings home. Fresh users never see the notice. Removal does not revoke the keys at their provider.
 - `src/intelligence/ai/service.ts` defaults to deterministic local calculations (`source: "local"`). When the user explicitly enables on-device AI and Chrome's on-device model is available, bounded tasks run locally on-device with strict JSON schema decoding and evidence/fact verification (`matchesNoteStats`, `validFilters`, allowlisted evidence IDs). Invalid model outputs are rejected and fall back deterministically to local results.
 - `src/intelligence/ask-pin.ts` provides an explicit **ChatGPT handoff**:
   - Builds a structured JSON summary of observed statistics, definitions, and sample-size limits (`buildAskContext`) — never raw private notes or PII.
-  - Displays the exact prompt in a read-only preview before any action.
-  - Sends nothing automatically; only copies to clipboard or opens `https://chatgpt.com/?q=...` (or `https://chatgpt.com/` when the prompt exceeds 3,800 URL characters) on an explicit user click.
+  - Shows the observed results, definitions, and limits as readable text. The copied prompt includes the structured JSON, along with instructions to distinguish observations from suggestions and not invent results.
+  - Copies only on user request. **Copy & open ChatGPT** opens the plain [ChatGPT site](https://chatgpt.com/) without putting any data in the URL. The user decides whether to paste and send.
 
 ### Official provider documentation verification
 
-- **Direct browser API keys (OpenAI, Anthropic, Gemini, Groq, OpenRouter):** Official provider guidance warns against exposing reusable API keys in client-side browsers because any script or browser extension with origin access can exfiltrate the key and incur unbounded charges. Password-masked `<input type="password">` fields do not protect keys stored in IndexedDB.
-- **ChatGPT subscriptions vs. API billing:** Consumer ChatGPT plans and OpenAI API credits are separate billing systems. No official, zero-backend "Sign in with ChatGPT" inference API exists for arbitrary public static PWAs. Pin therefore uses an explicit, consent-based ChatGPT web handoff rather than unofficial endpoints or session-cookie workarounds.
-- **Chrome Built-in AI Prompt API:** Runs Gemini Nano locally inside Chrome when supported and user-activated; no user data leaves the device.
+- **Browser API keys:** [OpenAI API key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety) and [Gemini API key security](https://ai.google.dev/gemini-api/docs/api-key) explicitly warn against exposing keys in client-side code. Password masking does not protect a reusable key stored in IndexedDB. Pin removes direct calls and browser key storage for all five former providers rather than relying on individual provider allowances.
+- **ChatGPT sign-in and billing:** [ChatGPT and API billing are managed separately](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform); the [API has its own pricing](https://developers.openai.com/api/docs/pricing). OpenAI documents [ChatGPT-plan access and usage limits for Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan). That is not authorization for Pin to use a ChatGPT subscription for inference. We did not find a documented eligible integration for Pin's static PWA, so Pin uses the web handoff only.
+- **Chrome built-in AI:** The [Prompt API](https://developer.chrome.com/docs/ai/prompt-api) documents Gemini Nano, `LanguageModel.availability()`, activation for first download, and structured-output constraints. [Chrome's built-in AI guide](https://developer.chrome.com/docs/ai/get-started) describes device requirements and on-device processing. Chrome may download a model, but Pin does not send a prompt to a remote inference API or incur provider charges.
+- **Data retention:** Anything a user pastes and sends to ChatGPT is handled under [ChatGPT's data controls](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt), including the training setting and Temporary Chat retention. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data) are separate and do not apply to the web handoff.
 
 ## 2. Tournament-mode enforcement
 
@@ -61,8 +62,8 @@ Pin isolates storage into four distinct IndexedDB databases:
 
 Backup and restore safeguards (`src/data/backup.ts`):
 
-- `parseBackup` validates format (`pin-local-backup`), version (`1` or `2`), every core table's schema and primary key uniqueness, and rejects prototype-pollution table keys (`__proto__`, `constructor`, `prototype`).
-- Extra tables added by V4 workstreams (Dexie versions 41–44) are generically backed up and validated for plain-object structure and unique primary keys before restore.
+- `parseBackup` validates format (`pin-local-backup`), version (`1` or `2`), every core table's schema and primary key uniqueness, and ignores reserved prototype-pollution table names (`__proto__`, `constructor`, `prototype`).
+- Extra tables with inline keys (including nested and compound keys) are backed up generically. Restore validates rows against the destination table's primary key and stops with a warning if the backup has rows for tables this version cannot restore.
 - `restoreBackup` validates the entire payload **before** opening a single atomic `"rw"` transaction across all tables, ensuring a malformed file never leaves local storage half-replaced.
 
 ## 4. Transport and response headers

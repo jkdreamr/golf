@@ -1,3 +1,4 @@
+import Dexie, { type Table } from "dexie";
 import type { AggregateRound, BackupPayload, Course, CourseHoleNote, JournalEntry, PracticeRoutine, PracticeSession, Preferences, Round, Setting, StatTemplate } from "../domain/types";
 import { db, type PinDatabase } from "./database";
 import { courseNoteId, maxCourseNote } from "./course-notes";
@@ -113,18 +114,20 @@ const validateRows: Record<typeof tables[number], (row: Record<string, unknown>)
     && isRecord(row.filters) && Object.values(row.filters).every(scalar)
 };
 
-function validateExtraTableRows(rows: unknown): rows is Record<string, unknown>[] {
-  if (!isArray(rows)) return false;
-  const seenKeys = new Set<string>();
-  for (const item of rows) {
-    if (!isRecord(item)) return false;
-    const key = typeof item.id === "string" ? item.id : typeof item.key === "string" ? item.key : null;
-    if (key !== null) {
-      if (!key || seenKeys.has(key)) return false;
-      seenKeys.add(key);
-    }
+function validateExtraTableKeys(table: Table, rows: unknown[]): void {
+  const { keyPath } = table.schema.primKey;
+  try {
+    if (!keyPath) throw new Error();
+    const keys = rows.map((row) => {
+      if (!isRecord(row)) throw new Error();
+      const key = Dexie.getByKeyPath(row, keyPath);
+      indexedDB.cmp(key, key);
+      return key;
+    }).sort((a, b) => indexedDB.cmp(a, b));
+    if (keys.some((key, index) => index > 0 && indexedDB.cmp(key, keys[index - 1]) === 0)) throw new Error();
+  } catch {
+    throw new Error(`The backup is missing valid ${table.name} data.`);
   }
-  return true;
 }
 
 export function parseBackup(value: unknown): BackupPayload {
@@ -158,7 +161,7 @@ export function parseBackup(value: unknown): BackupPayload {
     if (knownTableSet.has(key) || internalTables.has(key) || forbiddenTableKeys.has(key)) continue;
     const rows = data[key];
     if (rows === undefined) continue;
-    if (!validateExtraTableRows(rows)) throw new Error(`The backup is missing valid ${key} data.`);
+    if (!isArray(rows) || !rows.every(isRecord)) throw new Error(`The backup is missing valid ${key} data.`);
     extraData[key] = rows;
   }
 
@@ -191,6 +194,16 @@ export function parseBackup(value: unknown): BackupPayload {
 export async function restoreBackup(value: unknown, database: PinDatabase = db): Promise<void> {
   const backup = parseBackup(value);
   const allTables = database.tables;
+  const tableByName = new Map(allTables.map((table) => [table.name, table]));
+  const extraTables = Object.entries(backup.data).filter(([name, rows]) => !knownTableSet.has(name) && Array.isArray(rows) && rows.length > 0);
+  const unknownTables = extraTables.filter(([name]) => !tableByName.has(name)).map(([name]) => name);
+  if (unknownTables.length) {
+    throw new Error(`This backup contains tables this version of Pin cannot restore: ${unknownTables.join(", ")}. No local data was changed.`);
+  }
+  for (const [name, rows] of extraTables) {
+    const table = tableByName.get(name);
+    if (table && Array.isArray(rows)) validateExtraTableKeys(table, rows);
+  }
   await database.transaction("rw", allTables, async () => {
     for (const table of allTables) await table.clear();
     await Promise.all(allTables.map(async (table) => {
@@ -208,12 +221,7 @@ export async function restoreBackup(value: unknown, database: PinDatabase = db):
       }
       const extraRows = backup.data[name];
       if (!Array.isArray(extraRows) || !extraRows.length) return;
-      const keyPath = table.schema.primKey.keyPath;
-      if (typeof keyPath === "string") {
-        const valid = extraRows.every((row) => isRecord(row) && row[keyPath] !== undefined && row[keyPath] !== null && row[keyPath] !== "");
-        if (!valid) throw new Error(`The backup is missing valid ${name} data.`);
-      }
-      await table.bulkPut(extraRows);
+      await table.bulkAdd(extraRows);
     }));
   });
 }
