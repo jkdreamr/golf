@@ -1,14 +1,17 @@
+import { useEffect } from "react";
 import type { Round } from "../../domain/types";
 import { summarizePerformance } from "../../stats/engine";
 import { Icon } from "../ui/icons";
 import { Button, Skeleton } from "../ui/primitives";
 import { routeHref } from "../shell/router";
 import { RecorderCourse, useRecorderPack } from "../play/recorder-course";
+import { flushAllPendingWrites } from "../play/round-plan";
 import "./home.css";
 
 export function Home({ rounds, onStart, onRound }: {
   rounds?: readonly Round[]; onStart: () => void; onRound: (round: Round) => void;
 }) {
+  useEffect(() => { void flushAllPendingWrites(); }, []);
   const active = rounds?.filter((round) => round.status === "in-progress")
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   const last = rounds?.filter((round) => round.status === "complete")

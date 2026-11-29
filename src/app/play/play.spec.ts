@@ -41,6 +41,7 @@ test("Pocket records in one tap, undoes, edits and recovers the cursor", async (
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeFocused();
   await button(page, "Undo").click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 1" })).toBeVisible();
+  await expect(recorded(page).getByRole("heading", { name: "Hole 1" })).toBeFocused();
   await expect(pad.locator('[aria-pressed="true"]')).toHaveCount(0);
   await pad.getByRole("button", { name: "15", exact: true }).click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeVisible();
@@ -52,6 +53,53 @@ test("Pocket records in one tap, undoes, edits and recovers the cursor", async (
   await pad.getByRole("button", { name: "1", exact: true }).click();
   await button(page, "Previous hole").click();
   await expect(pad.getByRole("button", { name: "1", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Pocket recovers score and advance when reload interrupts an in-flight save", async ({ page, context }, info) => {
+  await launch(page, context, !!info.project.metadata.standalone);
+  await roundButton(page).click();
+  await setup(page).getByRole("textbox", { name: /course name/i }).fill("Interrupt course");
+  await setup(page).getByLabel("Recording style").selectOption("pocket");
+  await setup(page).getByRole("button", { name: /start round/i }).click();
+  const pad = recorded(page).getByRole("group", { name: "Strokes" });
+  await expect(recorded(page).getByRole("heading", { name: "Hole 1" })).toBeVisible();
+  await page.evaluate(() => {
+    const origPut = IDBObjectStore.prototype.put;
+    let stalled = false;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (!stalled && this.name === "rounds") {
+        stalled = true;
+        const store = this;
+        const spin = () => {
+          try {
+            const req = store.get("__interrupt__");
+            req.onsuccess = spin;
+          } catch {}
+        };
+        spin();
+        return store.get("__interrupt__") as unknown as IDBRequest<IDBValidKey>;
+      }
+      return origPut.apply(this, args);
+    };
+  });
+  await pad.getByRole("button", { name: "4", exact: true }).click();
+  await expect(recorded(page).getByText("Saving…")).toBeAttached();
+  await expect(recorded(page).getByRole("heading", { name: "Hole 1" })).toBeVisible();
+  await page.reload();
+  await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeVisible();
+  await expect(recorded(page).getByText("Saved on this Device")).toBeAttached();
+  await button(page, "Previous hole").click();
+  await expect(pad.getByRole("button", { name: "4", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const id = new URL(page.url()).hash.split("round=")[1];
+  await expect.poll(() => page.evaluate((id) => new Promise((resolve, reject) => {
+    const open = indexedDB.open("pin-local");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const get = open.result.transaction("rounds").objectStore("rounds").get(id);
+      get.onerror = () => reject(get.error);
+      get.onsuccess = () => { resolve(get.result?.holes?.[0]?.score ?? null); open.result.close(); };
+    };
+  }), id)).toBe(4);
 });
 
 test("remembers Standard fields and reconciles editable shots without rewriting a score", async ({ page, context }, info) => {
@@ -177,6 +225,15 @@ test("logs aggregate totals quickly and exposes Game as a primary destination", 
   await nav.getByRole("link", { name: "Game" }).click();
   await expect(page.getByText("Totals course", { exact: true })).toBeVisible();
   await capture(page, info, "game");
+  await nav.getByRole("link", { name: "Play" }).click();
+  await roundButton(page).click();
+  await button(page, "Log round totals").click();
+  await entry.getByLabel("Course name").fill("Invalid totals");
+  await entry.getByLabel("Total strokes").fill("82");
+  await entry.getByLabel("Total putts").fill("90");
+  await button(page, "Save round").click();
+  await expect(entry.getByLabel("Total putts")).toHaveAttribute("aria-invalid", "true");
+  await expect(entry.getByLabel("Total putts")).toBeFocused();
 });
 
 test("records terrain targets, keeps a manual score, and flies past the completion receipt", async ({ page, context }, info) => {

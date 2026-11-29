@@ -6,8 +6,14 @@ const emptyShot = (): RecordedShot => ({
   id: crypto.randomUUID(), club: "", type: "", startYards: null, finishYards: null, startLie: "", finishLie: "", penalties: null, note: ""
 });
 
+function validShots(shots: HoleRecord["shots"]): RecordedShot[] {
+  if (!Array.isArray(shots)) return [];
+  return shots.filter((shot): shot is RecordedShot =>
+    typeof shot === "object" && shot !== null && typeof shot.id === "string");
+}
+
 export function shotMismatches(hole: Pick<HoleRecord, "score" | "putts" | "penalties" | "shots">): string[] {
-  const shots = hole.shots ?? [];
+  const shots = validShots(hole.shots);
   if (!shots.length) return [];
   const penalties = shots.reduce((sum, shot) => sum + (shot.penalties ?? 0), 0);
   const putts = shots.filter((shot) => shot.type === "Putt").length;
@@ -33,7 +39,7 @@ export function ShotWarnings({ hole }: { hole: HoleRecord }) {
 }
 
 export function ShotEditor({ hole, tournament, onChange }: { hole: HoleRecord; tournament: boolean; onChange: (shots: RecordedShot[]) => void }) {
-  const shots = hole.shots ?? [];
+  const shots = validShots(hole.shots);
   const [editor, setEditor] = useState<{ shot: RecordedShot; index: number; existing: boolean }>();
   function move(index: number, offset: number) {
     const next = shots.slice();
@@ -55,21 +61,21 @@ export function ShotEditor({ hole, tournament, onChange }: { hole: HoleRecord; t
     }
     return <form className="form-stack" onSubmit={submit}>
       <h3>{existing ? "Edit" : "Add"} shot {index + 1}</h3>
-      <label className="field"><span>Club</span><input value={shot.club} maxLength={40} onChange={(event) => update("club", event.target.value)} /></label>
-      <label className="field"><span>Shot type</span><select value={shot.type} onChange={(event) => update("type", event.target.value)}>
+      <label className="field"><span>Club</span><input name="club" value={shot.club} maxLength={40} onChange={(event) => update("club", event.target.value)} /></label>
+      <label className="field"><span>Shot type</span><select name="type" value={shot.type} onChange={(event) => update("type", event.target.value)}>
         <option value="">Not entered</option>
         {["Tee shot", "Approach", "Chip", "Pitch", "Putt", "Recovery", "Other"].map((type) => <option key={type}>{type}</option>)}
       </select></label>
       <div className="shot-fields">
         {(["start", "finish"] as const).map((end) => <div className="form-stack" key={end}>
           <label className="field"><span>{end === "start" ? "Start" : "Finish"} distance to hole (yd)</span>
-            <input type="number" min="0" step="any" inputMode="decimal" value={shot[`${end}Yards`] ?? ""} onChange={(event) => update(`${end}Yards`, event.target.value ? event.target.valueAsNumber : null)} />
+            <input name={`${end}Yards`} type="number" min="0" step="any" inputMode="decimal" value={shot[`${end}Yards`] ?? ""} onChange={(event) => update(`${end}Yards`, event.target.value ? event.target.valueAsNumber : null)} />
           </label>
-          <label className="field"><span>{end === "start" ? "Start" : "Finish"} lie</span><input value={shot[`${end}Lie`]} maxLength={40} onChange={(event) => update(`${end}Lie`, event.target.value)} /></label>
+          <label className="field"><span>{end === "start" ? "Start" : "Finish"} lie</span><input name={`${end}Lie`} value={shot[`${end}Lie`]} maxLength={40} onChange={(event) => update(`${end}Lie`, event.target.value)} /></label>
         </div>)}
       </div>
-      <label className="field"><span>Penalty strokes</span><input type="number" min="0" max="99" inputMode="numeric" value={shot.penalties ?? ""} onChange={(event) => update("penalties", event.target.value ? event.target.valueAsNumber : null)} /></label>
-      <label className="field"><span>Shot note</span><textarea rows={2} maxLength={180} value={shot.note} onChange={(event) => update("note", event.target.value)} /></label>
+      <label className="field"><span>Penalty strokes</span><input name="penalties" type="number" min="0" max="99" inputMode="numeric" value={shot.penalties ?? ""} onChange={(event) => update("penalties", event.target.value ? event.target.valueAsNumber : null)} /></label>
+      <label className="field"><span>Shot note</span><textarea name="note" rows={2} maxLength={180} value={shot.note} onChange={(event) => update("note", event.target.value)} /></label>
       <Button type="submit">Save shot</Button>
       <Button tone="quiet" onClick={() => setEditor(undefined)}>Cancel</Button>
     </form>;

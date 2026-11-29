@@ -10,7 +10,7 @@ import { applyHoleChanges, createRound, finishRound as finishRoundRecord, saveHo
 import { getScoreToPar } from "../../stats/engine";
 import { Dialog, Fullscreen, Icon, InlineNotice, ListRow, SignedScore } from "../common";
 import { Button, Tile } from "../ui/primitives";
-import { clearPendingCursor, holeOrder, readPendingCursor, readPlan, rememberPendingCursor, type Layout, type RoundPlan } from "./round-plan";
+import { applyPendingWrites, clearPendingCursor, clearPendingWrites, flushPendingWrites, holeOrder, readPendingCursor, readPendingWrites, readPlan, rememberPendingWrite, type Layout, type RoundPlan } from "./round-plan";
 import { HoleEntry, tooManyPutts, type HolePatch } from "./hole-entry";
 import { Spreadsheet } from "./spreadsheet";
 import { RoundReview } from "./round-review";
@@ -483,10 +483,11 @@ export function RoundInstrument({ round, index, onSelect, onRecord, onClose, onM
 }
 
 export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: Round; onDone: (round: Round) => void; onBack: () => void }) {
-  const [round, setRound] = useState(initialRound);
+  const [round, setRound] = useState(() => applyPendingWrites(initialRound));
   const [plan] = useState(() => readPlan(initialRound));
   const [selectedHole, setSelectedHole] = useState(plan.cursor);
   const [syncState, setSyncState] = useState("Saved on this Device");
+  const [advancing, setAdvancing] = useState(false);
   const [undoState, setUndoState] = useState<{ changes: HoleChange[]; cursor?: number } | null>(null);
   const [mode, setMode] = useState<"review" | RoundEntryMode | "finish">(initialRound.status === "complete" ? "review" : initialRound.entryMode ?? "hole");
   const [sheet, setSheet] = useState("");
@@ -504,11 +505,16 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
   const blocked = syncState === "Could not save";
 
   useEffect(() => {
-    const pending = initialRound.status === "in-progress" ? readPendingCursor(initialRound.id) : null;
-    if (pending && pending.cursor === plan.cursor) {
+    if (initialRound.status !== "in-progress") return;
+    const hasWrites = readPendingWrites(initialRound.id).length > 0;
+    const pending = readPendingCursor(initialRound.id);
+    if (hasWrites || (pending && pending.cursor === plan.cursor)) {
       save(async () => {
-        await updateRoundDetails(initialRound.id, { recordingPlan: plan });
-        clearPendingCursor(initialRound.id, pending);
+        if (hasWrites) await flushPendingWrites(initialRound.id, plan);
+        if (pending && pending.cursor === plan.cursor) {
+          await updateRoundDetails(initialRound.id, { recordingPlan: plan });
+          clearPendingCursor(initialRound.id, pending);
+        }
       });
     }
   }, [initialRound.id, initialRound.status, plan]);
@@ -516,10 +522,10 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
   function selectHole(index: number) {
     setSelectedHole(index);
     if (round.status !== "in-progress") return;
-    const pending = rememberPendingCursor(round.id, index);
+    const pending = rememberPendingWrite(round.id, [], index);
     save(async () => {
       await updateRoundDetails(round.id, { recordingPlan: { ...plan, cursor: index } });
-      clearPendingCursor(round.id, pending);
+      clearPendingWrites(round.id, [pending.token]);
     });
   }
   function drain() {
@@ -545,7 +551,7 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
     queue.current.push(job);
     void drain();
   }
-  function apply(changes: HoleChange[], capture = true, cursor?: number) {
+  function apply(changes: HoleChange[], capture = true, cursor?: number, deferAdvance = false) {
     if (!changes.length || finishing.current) return;
     const holes = latest.current.holes.slice();
     const inverse: HoleChange[] = [];
@@ -562,16 +568,26 @@ export function RoundRecorder({ initialRound, onDone, onBack }: { initialRound: 
     if (capture) setUndoState({ changes: inverse, cursor: cursor === undefined ? undefined : changes[0].index });
     latest.current = { ...latest.current, holes };
     setRound((current) => ({ ...current, holes }));
-    if (cursor !== undefined) setSelectedHole(cursor);
-    save(() => db.transaction("rw", db.rounds, async () => {
-      for (const { index, patch } of updates) await saveHole(round.id, index, patch);
-      if (cursor !== undefined) await updateRoundDetails(round.id, { recordingPlan: { ...plan, cursor } });
-    }));
+    const pending = round.status === "in-progress" ? rememberPendingWrite(round.id, updates, cursor) : null;
+    if (cursor !== undefined && !deferAdvance) setSelectedHole(cursor);
+    if (deferAdvance) setAdvancing(true);
+    save(async () => {
+      try {
+        await db.transaction("rw", db.rounds, async () => {
+          for (const { index, patch } of updates) await saveHole(round.id, index, patch);
+          if (cursor !== undefined) await updateRoundDetails(round.id, { recordingPlan: { ...plan, cursor } });
+        });
+        if (pending) clearPendingWrites(round.id, [pending.token]);
+        if (deferAdvance && cursor !== undefined) setSelectedHole(cursor);
+      } finally {
+        if (deferAdvance) setAdvancing(false);
+      }
+    });
   }
   function pocketScore(score: number) {
-    if (blocked || !Number.isInteger(score) || score < 1 || score > 15) return;
+    if (blocked || advancing || !Number.isInteger(score) || score < 1 || score > 15) return;
     const next = order[order.indexOf(selectedHole) + 1];
-    apply([{ index: selectedHole, changes: { score } }], true, next ?? selectedHole);
+    apply([{ index: selectedHole, changes: { score } }], true, next ?? selectedHole, true);
   }
   function record(changes: HolePatch, holeIndex = selectedHole) {
     apply([{ index: holeIndex, changes }]);

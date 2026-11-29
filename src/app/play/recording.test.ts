@@ -4,7 +4,7 @@ import { db } from "../../data/database";
 import { createAggregateRound, createRound, saveHole, updateRoundDetails } from "../../data/rounds";
 import type { RecordedShot } from "../../domain/types";
 import { getScoreToPar, summarizePerformance } from "../../stats/engine";
-import { clearPendingCursor, readPendingCursor, readPlan, rememberPendingCursor } from "./round-plan";
+import { applyPendingWrites, clearPendingCursor, flushPendingWrites, readPendingCursor, readPendingWrites, readPlan, rememberPendingCursor, rememberPendingWrite } from "./round-plan";
 import { shotMismatches } from "./shots";
 
 beforeEach(async () => { await db.open(); });
@@ -76,6 +76,36 @@ describe("V4 recording", () => {
     expect(observed.holes[0]).toMatchObject({ played: true, score: null, putts: null, shots: [shot] });
     const removed = await saveHole(round.id, 0, { shots: [] });
     expect(removed.holes[0]).toMatchObject({ played: false, score: null, putts: null });
+  });
+
+  it("recovers pending hole score and cursor writes after an interrupted save", async () => {
+    const round = await createRound({ courseName: "Interrupt course", holeCount: 9, recordingStyle: "pocket" });
+    rememberPendingWrite(round.id, [{ index: 0, patch: { score: 4 } }], 1);
+    const recovered = applyPendingWrites(round);
+    expect(recovered.holes[0]).toMatchObject({ played: true, score: 4 });
+    expect(readPlan(recovered).cursor).toBe(1);
+    await flushPendingWrites(round.id);
+    expect(readPendingWrites(round.id)).toEqual([]);
+    const stored = (await db.rounds.get(round.id))!;
+    expect(stored.holes[0]).toMatchObject({ played: true, score: 4 });
+    expect(stored.recordingPlan?.cursor).toBe(1);
+  });
+
+  it("rejects malformed shot and recording backup payloads without overwriting local records", async () => {
+    const round = await createRound({ courseName: "Safe course", holeCount: 9 });
+    await saveHole(round.id, 0, { score: 4, shots: [shot] });
+    const backup = await createBackup();
+    const malformedShots = JSON.parse(JSON.stringify(backup));
+    malformedShots.data.rounds[0].holes[0].shots = [null];
+    await expect(restoreBackup(malformedShots)).rejects.toThrow("The backup is missing valid rounds data.");
+    const badStyle = JSON.parse(JSON.stringify(backup));
+    badStyle.data.rounds[0].recordingStyle = "bogus";
+    await expect(restoreBackup(badStyle)).rejects.toThrow("The backup is missing valid rounds data.");
+    const badPlan = JSON.parse(JSON.stringify(backup));
+    badPlan.data.rounds[0].recordingPlan = { layout: "full", start: 0, cursor: 17 };
+    await expect(restoreBackup(badPlan)).rejects.toThrow("The backup is missing valid rounds data.");
+    expect((await db.rounds.get(round.id))?.holes[0].shots).toEqual([shot]);
+    expect(shotMismatches({ score: 4, putts: 1, penalties: 0, shots: [null as unknown as RecordedShot] })).toEqual([]);
   });
 });
 

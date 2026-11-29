@@ -31,6 +31,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   const swallowClick = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const puttControl = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const [complete, setComplete] = useState<number>();
   const [flight, setFlight] = useState<number>();
   const [editingScore, setEditingScore] = useState(false);
@@ -40,6 +41,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   const puttLabel = hole.putts === null ? "1 Putt" : `${hole.putts} ${hole.putts === 1 ? "Putt" : "Putts"}`;
   const map = pack?.holes.find((item) => item.number === hole.number);
   const score = hole.score ?? (!pocket && !tournament && round.status === "in-progress" ? seededStrokes(hole) : null);
+  const suggestedScore = hole.score === null && score !== null;
   const finished = complete === index && score !== null;
   const result = finished ? score : null;
   const delta = finished && !tournament && hole.par !== null ? score - hole.par : null;
@@ -52,8 +54,11 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   const roundMetadata = [round.teeName, tournament ? "Tournament mode" : null, pocket ? "Pocket" : style === "detailed" ? "Detailed" : null].filter(Boolean).join(" · ");
   const metadata = [hole.par === null ? "Par unknown" : `Par ${hole.par}`, hole.yardage === null ? null : `${hole.yardage} yd`].filter(Boolean).join(" · ");
   useEffect(() => {
-    if (flight === index) heading.current?.focus({ preventScroll: true });
-  }, [flight, index]);
+    if (flight === index || restoreFocus.current) {
+      restoreFocus.current = false;
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, [flight, index, canUndo]);
 
   function select(destination: number) {
     if (destination === index) return;
@@ -83,7 +88,9 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   function undo() {
     setComplete(undefined);
     setFlight(undefined);
+    restoreFocus.current = true;
     onUndo();
+    heading.current?.focus({ preventScroll: true });
   }
 
   const invalidPutts = tooManyPutts({ ...hole, score });
@@ -159,9 +166,10 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
         </p> : <>
           <div className="play-recorder__reading"><label><input type="number" min={1} max={99} inputMode="numeric" placeholder={score === null ? "–" : String(score)} aria-label="Strokes on this Hole" value={hole.score ?? (editingScore ? "" : score ?? "")}
             data-double-digit={score !== null && score >= 10 || undefined}
+            data-suggested={suggestedScore || undefined}
             onFocus={() => setEditingScore(true)} onBlur={() => setEditingScore(false)} onChange={(event) => {
             if (event.target.validity.valid) onRecord({ score: event.target.value === "" ? null : Number(event.target.value) });
-          }} /><span>Strokes</span></label><div className="play-recorder__stepper">
+          }} /><span>{suggestedScore ? "Suggested" : "Strokes"}</span></label><div className="play-recorder__stepper">
             <button type="button" aria-label="Decrease strokes" disabled={score === null || score <= 1} onClick={() => onRecord({ score: (score ?? 2) - 1 })}>−</button>
             <button type="button" aria-label="Increase strokes" disabled={score === 99} onClick={() => onRecord({ score: (score ?? 0) + 1 })}>+</button>
           </div></div>
