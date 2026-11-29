@@ -2,6 +2,9 @@
 @import "./tokens.css";
 
 .dialog.play-setup { width: min(760px, calc(100% - 28px)); }
+@media (min-width: 721px) {
+  .pin-drawer.play-setup[data-vaul-drawer] { block-size: min(40rem, 82dvh); }
+}
 .play-setup__form { display: grid; gap: var(--space-6); }
 .play-setup__form :is(h3, legend) { color: var(--ink); font-size: .875rem; font-weight: 650; margin: 0 0 var(--space-2); }
 .play-setup__main { min-width: 0; display: grid; gap: var(--space-3); align-content: start; }
@@ -135,17 +138,18 @@
 .play-recorder__inspector { display: none; min-width: 0; }
 .play-recorder__inspector-header { display: none; }
 .play-recorder__live-card { display: none; }
-.play-recorder__holes { grid-area: holes; display: flex; gap: 4px; }
+.play-recorder__holes { grid-area: holes; position: relative; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
 .play-recorder__holes button {
-  flex: 1;
+  flex: 1 0 44px;
   display: grid;
   min-height: 44px;
-  min-width: 0;
-  padding: 0;
+  min-width: 44px;
+  padding-inline: 3px;
   align-content: center;
   border: 0;
   background: transparent;
 }
+.play-recorder__holes button:focus-visible { outline-offset: -3px; }
 .play-recorder__holes button::before { content: ""; height: 3px; border-radius: 2px; background: var(--recorder-line); }
 .play-recorder__holes button[data-recorded="true"]::before { background: var(--recorder-muted); }
 .play-recorder__holes button[aria-current="step"]::before { height: 5px; background: var(--recorder-ink); }
@@ -155,6 +159,7 @@
   padding-top: 8px;
 }
 .play-recorder__footer .button { --action-hover: var(--recorder-primary); min-height: 52px; border: 0; border-radius: var(--radius-xl); background: var(--recorder-primary); color: var(--recorder-primary-ink); font-weight: 680; }
+.play-recorder__footer .button--secondary { --action-hover: var(--recorder-control); border: 1px solid var(--recorder-line); background: var(--recorder-control); color: var(--recorder-ink); }
 .play-recorder .button.button--quiet, .play-recorder .icon-button { color: var(--recorder-ink); background: var(--recorder-control); }
 .play-recorder :is(button, .button):disabled {
   background: transparent;
@@ -426,6 +431,7 @@
   color: var(--recorder-ink);
 }
 .play-summary__heading { grid-area: heading; display: grid; gap: 8px; }
+.play-summary__actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .play-summary__heading[tabindex="-1"]:focus { outline: none; }
 .play-summary__heading h1 { font-size: clamp(3rem, 12vw, 4.25rem); line-height: .94; letter-spacing: -.078em; font-weight: 690; text-wrap: balance; }
 .play-summary__heading p { color: var(--recorder-muted); font-size: .875rem; font-weight: 620; }
@@ -445,6 +451,9 @@
   border: 0;
   color: var(--recorder-ink);
 }
+.play-review--completion span.play-card__cell { display: grid; cursor: default; }
+.play-review__hole-picker { padding-inline: var(--space-3); }
+.shot-details > summary, .course-details > summary { min-height: 44px; align-content: center; cursor: pointer; }
 .play-review--completion .play-card__cell small { color: var(--recorder-muted); }
 .play-review--completion .play-card__cell > span { min-height: 24px; padding-inline: 0; }
 .play-review--completion .play-card__cell:is(.scorecard__cell--birdie, .scorecard__cell--eagle) > span {

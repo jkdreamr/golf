@@ -1,3 +1,4 @@
+.settings-book .segmented-control .segment { min-height: 44px; }
 .settings-book .settings-directory { grid-template-columns: minmax(0, 38rem); gap: var(--space-3); }
 .settings-directory details { border-radius: var(--radius-group); background: var(--secondary-system-grouped-background); }
 .settings-directory summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-inline: var(--space-4); cursor: pointer; font: var(--type-headline); letter-spacing: var(--tracking-body); list-style: none; }

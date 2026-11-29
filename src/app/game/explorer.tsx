@@ -17,10 +17,9 @@ import { PersonalProfile } from "./personal-profile";
 import { useRangeMorph } from "./range-morph";
 import { defaultFilters, type GameFilters, type MetricId } from "./filters";
 import { byRoundDate, chartDatum, scoringPoint, scoringToPar, valueForRound, type ChartPoint } from "./chart-data";
-import "./game.css";
+import { analyticsSections, SectionSwitcher, type AnalyticsSection } from "./sections";
 
 const yearInMs = 365 * 24 * 60 * 60 * 1000;
-const gameSections = ["Scoring", "Putting", "Approach", "Distances", "Practice"] as const;
 
 interface MetricOption {
   id: MetricId;
@@ -58,6 +57,7 @@ export function PerformanceExplorer({
   isDemo = false,
   loading = false,
   filters,
+  gameSection,
   onFiltersChange,
   onStartRound,
   onRound,
@@ -68,6 +68,7 @@ export function PerformanceExplorer({
   isDemo?: boolean;
   loading?: boolean;
   filters: GameFilters;
+  gameSection?: AnalyticsSection;
   onFiltersChange: (filters: GameFilters) => void;
   onStartRound: () => void;
   onRound?: (round: Round) => void;
@@ -77,7 +78,8 @@ export function PerformanceExplorer({
   const { metric, range, ...dimensions } = filters;
   const storedGoal = useLiveQuery(() => isDemo ? undefined : db.settings.get(`goal:${metric}`), [metric, isDemo]);
   const [goalInput, setGoalInput] = useState("");
-  const [section, setSection] = useState<(typeof gameSections)[number]>("Scoring");
+  const [demoSection, setDemoSection] = useState<AnalyticsSection>("Scoring");
+  const section = gameSection ?? demoSection;
   const [terrain, setTerrain] = useState(false);
   const [terrainIndex, setTerrainIndex] = useState<number | null>(null);
   const [showAverage, setShowAverage] = useState(false);
@@ -206,10 +208,6 @@ export function PerformanceExplorer({
   }
 
   const trendTools = <>
-    <nav className="game-sections" aria-label="Game sections">
-      {gameSections.map((name) => <button type="button" key={name} aria-pressed={section === name}
-        onClick={() => setSection(name)}>{name}</button>)}
-    </nav>
     {rounds.length > 0 && <Disclosure className="game-filters" label={`Filters${activeFilters ? ` · ${activeFilters}` : ""}`}>
       <div className="game-filter-fields">
         <label className="field"><span>Course</span><select value={filters.course} onChange={(event) => changeFilter("course", event.target.value)}><option value="">All courses</option>{courses.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
@@ -223,7 +221,11 @@ export function PerformanceExplorer({
     </Disclosure>}
   </>;
   return <div className="page-content pin-game">
-    <div className="page-heading"><h1>{isDemo ? "Sample trends" : "Trends"}</h1><a className="text-button" href={routeHref(isDemo ? "demo" : "history")}>{isDemo ? "Demo" : "History"}</a></div>
+    {isDemo ? <>
+      <div className="page-heading"><h1>Sample trends</h1><a className="text-button" href={routeHref("demo")}>Demo</a></div>
+      <SectionSwitcher options={analyticsSections} section={section} onSelect={setDemoSection} />
+    </> : null}
+    {trendTools}
     {!loading && section === "Scoring" && rounds.length > 0 &&
     <section className="pin-analytics">
       <div className="pin-trend" data-direction={trendDirection(chartPoints[0]?.value, chartPoints.at(-1)?.value, higherIsBetter || lowerIsBetter ? lowerIsBetter : undefined)}>
@@ -242,7 +244,6 @@ export function PerformanceExplorer({
       </div>
     </section>
     }
-    {trendTools}
     {loading ? <Skeleton label="Loading game" /> : section === "Putting" ? <PuttingProfile rounds={ranged} sessions={filteredSessions} demo={isDemo} />
       : section === "Approach" ? <MissCompass rounds={ranged} demo={isDemo} />
       : section === "Distances" ? <DistanceAtlas sessions={filteredSessions} demo={isDemo} />

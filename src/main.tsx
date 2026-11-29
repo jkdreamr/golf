@@ -9,6 +9,7 @@ import { seedDefaults } from "./data/templates";
 import { getVerifiedScorecard } from "./data/course-catalog";
 import { defaultGameFilters } from "./app/game/filters";
 import { ScoringTrendCard } from "./app/game";
+import { GameHeader, GameOverview, gameSection, gameView, type GameSection } from "./app/game/sections";
 import { Dialog, EmptyState, Icon } from "./app/common";
 import { Journal } from "./app/journal";
 import { RoundRecorder, RoundSetupDialog } from "./app/play";
@@ -18,7 +19,7 @@ import { Skeleton } from "./app/ui/primitives";
 import { Home } from "./app/home";
 import { isStandalone, routeHref, useRoute } from "./app/shell/router";
 import { requestServiceWorkerUpdate } from "./app/shell/service-worker-update";
-import { primaryDestinations, Workspace } from "./app/shell/workspace";
+import { primaryDestinations, primaryHref, Workspace } from "./app/shell/workspace";
 import "./styles/system.css";
 
 const Landing = lazy(() => import("./app/landing").then(({ Landing }) => ({ default: Landing })));
@@ -111,9 +112,10 @@ function App() {
         return;
       }
       if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]"))) return;
-      const pages = { h: "play", g: "game", p: "practice", j: "history", f: "focus" } as const;
+      const pages = { h: "play", p: "practice", j: "history", f: "focus" } as const;
       if (key === "r" && isPersonal) setDialog("round");
-      if (key === "h" || key === "g" || key === "p" || key === "j" || key === "f") location.hash = routeHref(pages[key]);
+      if (key === "g") location.hash = primaryHref("history");
+      if (key === "h" || key === "p" || key === "j" || key === "f") location.hash = routeHref(pages[key]);
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
@@ -147,16 +149,28 @@ function App() {
     location.hash = routeHref(item.status === "in-progress" ? "record" : "history", { round: item.id });
   }
   function closeRound() { location.replace(routeHref(page === "record" ? "play" : page, route.view ? { view: route.view } : undefined)); }
+  const section = gameSection(route.view);
+  const showGame = page === "history" && !route.recordId;
+  function selectGameSection(next: GameSection) {
+    if (section === next) return;
+    const view = gameView(next);
+    location.hash = routeHref("history", view ? { view } : undefined);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 
   const main = <main className="app-main" id="main" tabIndex={-1}>
     {!round && page !== "settings" && <a className="icon-button pin-mobile-settings" href="#settings" aria-label="Settings"><Icon name="settings" /></a>}
+    {showGame && <GameHeader section={section} onSelect={selectGameSection} />}
     <Suspense fallback={<div className="page-content"><Skeleton label="Loading" /></div>}>
     {round && page !== "demo" ? <RoundRecorder key={`${page}:${round.id}`} initialRound={round} onDone={(item) => location.replace(routeHref("history", { round: item.id }))} onBack={closeRound} /> : <>
       {route.recordId && !round && (page === "demo" ? demoRounds.length > 0 : loadedRounds) && <div className="page-content"><EmptyState title="Round not found." action={<button className="button button--secondary" onClick={closeRound}>Back</button>} /></div>}
       {!route.recordId && (page === "play" || page === "record") && <Home rounds={loadedRounds} onStart={onStartRound} onRound={openRound} />}
-      {page === "history" && (route.view === "trends" ?
-        <PerformanceExplorer rounds={complete} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} loading={!loadedRounds && !storageError} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />
-        : <Journal rounds={rounds} onRound={openRound} />)}
+      {showGame && (section === "Overview" ? <GameOverview>
+        {!loadedRounds && !storageError ? <Skeleton label="Loading game" /> : complete.length ?
+          <ScoringTrendCard rounds={complete} href={routeHref("history", { view: "trends" })} /> :
+          <EmptyState title="No rounds yet" action={<button className="button button--primary" onClick={onStartRound}>Start round</button>} />}
+        </GameOverview> : section === "History" ? <Journal rounds={rounds} onRound={openRound} /> :
+        <PerformanceExplorer gameSection={section} rounds={complete} practiceSessions={practiceSessions} filters={gameFilters} onFiltersChange={setGameFilters} loading={!loadedRounds && !storageError} onStartRound={onStartRound} onRound={openRound} onInspectRound={setInspected} />)}
       {page === "practice" && (route.view === "focus" ? <FocusPage rounds={rounds} sessions={practiceSessions} /> :
         <PracticePage key={route.sessionId ?? "practice"} rounds={rounds} planningReady={Boolean(loadedRounds)} resumeId={route.sessionId} onResumeExit={() => location.replace("#practice")} />)}
       {page === "settings" && <DataPage rounds={rounds} onPrint={onPrint} theme={theme} onThemeChange={setTheme} onInstall={standalone ? undefined : () => void install()} />}
@@ -188,7 +202,7 @@ function App() {
     </Suspense>
       : <Workspace route={route} standalone={standalone} inspector={page === "viz" ? inspected : undefined}>{main}</Workspace>}
     {dialog === "search" && <Dialog title="Search Pin" onClose={() => setDialog(null)}><label className="field"><span>Find a round or page</span><input name="search" type="search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-      <div className="pin-group">{[...primaryDestinations, { id: "settings", name: "Settings" } as const].filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase())).map(({ id, name }) => <a key={id} className="pin-row" href={routeHref(id)} onClick={() => setDialog(null)}>{name}</a>)}
+      <div className="pin-group">{[...primaryDestinations, { id: "settings", name: "Settings" } as const].filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase())).map(({ id, name }) => <a key={id} className="pin-row" href={primaryHref(id)} onClick={() => setDialog(null)}>{name}</a>)}
       {query.trim() && rounds.filter((item) => item.courseName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8).map((item) => <a key={item.id} className="pin-row" href={routeHref("journal", { round: item.id })} onClick={() => setDialog(null)}>{item.courseName}</a>)}</div></Dialog>}
     {dialog === "round" && <RoundSetupDialog onClose={() => setDialog(null)} onStarted={(item) => { setDialog(null); openRound(item); }} />}
     <Suspense fallback={null}>

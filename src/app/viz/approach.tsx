@@ -68,7 +68,7 @@ export function MissCompass({ rounds, demo }: { rounds: Round[]; demo?: boolean 
             const point = svgPoint(event);
             if (!point) return null;
             const x = point.x - center, y = point.y - center;
-            if (Math.hypot(x, y) < 26) return 4;
+            if (Math.hypot(x, y) <= 36) return 4;
             const angle = Math.atan2(y, x);
             return (Math.round(angle / (Math.PI / 2)) + 5) % 4;
           }) : {})}>
@@ -96,15 +96,15 @@ export function MissCompass({ rounds, demo }: { rounds: Round[]; demo?: boolean 
             const anchor = middle ? "start" : item === "right" ? x > 356 ? "end" : "start"
               : item === "left" ? x < 52 ? "start" : "end" : "middle";
             return <g key={item} className="viz-compass-sector" data-selected={selected} data-middle={middle || undefined} onClick={select}>
-              <path className="viz-compass-hit" d={middle ? disc(26) : wedge(outer + 22, angle)} aria-hidden="true" />
-              <path className="viz-compass-wedge" d={middle ? disc(radius) : wedge(radius, angle, wedgeBase)}
-                role="button" tabIndex={0} aria-pressed={selected} onKeyDown={(event) => activate(event, select)}
-                aria-label={`${capitalize(item)}, ${countLabel(count)}, ${formatPercent(ratio)}`} />
+              <path className="viz-compass-wedge" d={middle ? disc(radius) : wedge(radius, angle, wedgeBase)} aria-hidden="true" />
               {middle && <path className="viz-compass-leader" aria-hidden="true" d={`M${leaderX} ${leaderY}L${x - 8} ${y - 4}`} />}
               <text aria-hidden="true" className="viz-compass-tip" x={x} y={y} textAnchor={anchor}>
                 <tspan x={x} dy={item === "long" ? -12 : 0}>{formatPercent(ratio)}</tspan>
                 <tspan x={x} dy="14">{capitalize(item)}</tspan>
               </text>
+              <path className="viz-compass-hit" d={middle ? disc(36) : wedge(outer + 22, angle, 36)}
+                role="button" tabIndex={0} aria-pressed={selected} onKeyDown={(event) => activate(event, select)}
+                aria-label={`${capitalize(item)}, ${countLabel(count)}, ${formatPercent(ratio)}`} />
             </g>;
           })}
           <g className="viz-compass-pin" aria-hidden="true" transform={`translate(${center} ${center})`}>

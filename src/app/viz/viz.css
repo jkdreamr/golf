@@ -20,8 +20,7 @@
 @container (min-width: 620px) {
   .viz-share__layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
-.viz-share[data-sheet] .viz-share__layout { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-.viz-share[data-sheet] .viz-share__layout > .button { width: min(100%, 24rem); }
+.viz-share-sheet .viz-share__preview { width: min(100%, 36dvh); margin-inline: auto; }
 .viz-share-sheet [role="group"] { display: grid; margin-block-end: var(--space-4); }
 .viz-share-sheet [role="group"] button {
   display: flex;

@@ -13,6 +13,7 @@ test("resumes the active session with the latest update, not the latest start", 
   }
   await expect(page.getByRole("heading", { name: "Newer Links" })).toBeVisible();
   await page.getByRole("link", { name: "Game", exact: true }).click();
+  await page.getByRole("navigation", { name: "Game sections" }).getByRole("button", { name: "History" }).click();
   await page.getByRole("button", { name: /Older Links/ }).click();
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("5");
   await page.getByRole("button", { name: "Close round" }).click();
@@ -34,11 +35,14 @@ test("opens the app, moves through history and inspects a source round", async (
     await expect(tabBar).toHaveCSS("min-height", "54px");
   }
   await page.getByRole("link", { name: "Game", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
+  const sections = page.getByRole("navigation", { name: "Game sections" });
+  await expect(sections.getByRole("button", { name: "Overview" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "No rounds yet" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Play", exact: true })).toBeVisible();
   await page.goForward();
-  await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog", { name: "Search Pin" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -49,15 +53,20 @@ test("opens the app, moves through history and inspects a source round", async (
     await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished));
   });
   const grip = picker.locator(".sheet-handle");
-  const handle = (await grip.boundingBox())!;
-  const x = handle.x + handle.width / 2;
-  const y = handle.y + handle.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  const height = (await picker.boundingBox())!.height;
-  await page.mouse.move(x, y + height * .35, { steps: 4 });
-  await expect(picker).toHaveClass(/\bvaul-dragging\b/);
-  await page.mouse.up();
+  if ((page.viewportSize()?.width ?? 0) <= 720) {
+    const handle = (await grip.boundingBox())!;
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    const height = (await picker.boundingBox())!.height;
+    await page.mouse.move(x, y + height * .35, { steps: 4 });
+    await expect(picker).toHaveClass(/\bvaul-dragging\b/);
+    await page.mouse.up();
+  } else {
+    await expect(grip).toBeHidden();
+    await page.keyboard.press("Escape");
+  }
   await expect(picker).toHaveCount(0);
   await page.keyboard.press("j");
   await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();

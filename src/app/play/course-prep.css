@@ -38,7 +38,9 @@
 .course-search p { margin: 0; color: var(--ink-secondary); }
 .course-more, .course-custom { justify-self: start; min-height: 44px; }
 .course-picker { grid-column: 1 / -1; min-width: 0; }
-.round-setup-dialog:has(.course-confirm-back) { width: min(480px, calc(100% - 16px)); padding-inline: clamp(16px, 4vw, 24px); border-radius: 28px; }
+@media (max-width: 720px) {
+  .round-setup-dialog:has(.course-confirm-back) { width: min(480px, calc(100% - 16px)); padding-inline: clamp(16px, 4vw, 24px); border-radius: 28px; }
+}
 .round-setup-dialog:has(.course-confirm-back) .dialog__header { display: grid; grid-template-columns: 44px 1fr 44px; }
 .round-setup-dialog:has(.course-confirm-back) .dialog__header h2 { grid-column: 2; margin: 0; text-align: center; font-size: 1.06rem; letter-spacing: -.015em; }
 .round-setup-dialog:has(.course-confirm-back) .dialog__header .icon-button { grid-column: 3; width: 44px; height: 44px; }
@@ -174,34 +176,33 @@
   .course-search-fields :is(input, select) { min-width: 0; font-size: 16px; }
   .yardage-book { gap: .65rem; }
   .pin-app:has(.yardage-book--mapped) :is(.workspace-nav, .workspace-resume, .pin-mobile-settings, .workspace-compact-title) { display: none; }
-  .yardage-book--mapped { --map-height: max(570px, 100svh); --rail-width: 28%; --bar-height: max(48px, calc(env(safe-area-inset-top) + 44px)); position: relative; margin-block-start: calc(-1 * var(--space-5)); }
-  .yardage-book--mapped .yardage-top, .yardage-book--mapped .hole-headbar, .yardage-book--mapped .hole-strip { position: absolute; margin-inline: calc(-1 * max(var(--pin-gutter), env(safe-area-inset-left))) calc(-1 * max(var(--pin-gutter), env(safe-area-inset-right))); }
-  .yardage-book--mapped .yardage-top { z-index: 3; inset: 0 0 auto; height: var(--bar-height); align-items: end; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); pointer-events: none; }
+  .yardage-book--mapped { --map-height: clamp(350px, 54svh, 590px); --rail-width: 25%; position: relative; }
+  .yardage-book--mapped .yardage-top { margin-block-end: var(--space-2); }
   .yardage-top :is(.yardage-back, .yardage-print) { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; pointer-events: auto; }
   .yardage-top .yardage-back { color: var(--ink); }
-  .yardage-top .yardage-print { color: var(--course-on-target); }
-  .yardage-book-tools .course-favorite { color: var(--course-on-target); pointer-events: auto; }
+  .yardage-top .yardage-print, .yardage-book-tools .course-favorite { color: var(--ink); }
   .yardage-top :is(.yardage-back, .yardage-print) span { display: none; }
   .yardage-print svg { display: block; }
-  .yardage-book--mapped .yardage-heading { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .hole-headbar { display: grid; grid-template-columns: var(--rail-width) 1fr; z-index: 2; height: var(--bar-height); inset: 0 0 auto; background: var(--surface); }
-  .hole-heading-meta { display: flex; align-items: center; align-self: end; gap: 4px; height: 44px; padding-inline-start: 38px; font-size: 13px; font-weight: 600; }
+  .yardage-book--mapped .yardage-heading { margin-block-end: var(--space-2); }
+  .yardage-heading h1 { font-size: clamp(1.5rem, 7vw, 2rem); text-wrap: balance; }
+  .hole-headbar { display: flex; align-items: center; justify-content: space-between; border-block: 1px solid var(--line); }
+  .hole-heading-meta { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; font-weight: 600; }
   .hole-heading-meta strong { display: grid; place-items: center; width: 24px; aspect-ratio: 1; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 15px; }
-  .hole-target { display: flex; align-items: center; gap: 4px; justify-content: flex-end; align-self: end; height: 44px; position: relative; padding-right: max(52px, calc(env(safe-area-inset-right) + 44px)); background: var(--course-target); color: var(--course-on-target); font-size: 30px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
+  .hole-target { display: flex; align-items: center; gap: 4px; min-height: 44px; color: var(--ink); font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
   .hole-target small { font-size: 13px; }
-  .hole-target-mark { display: grid; place-items: center; width: 52px; aspect-ratio: 1; position: absolute; inset: 4px auto auto -8px; border: 1px solid var(--course-on-target); border-radius: 50%; background: var(--course-target); color: var(--course-on-target); }
-  .yardage-book--mapped .hole-strip { z-index: 3; inset: calc(var(--map-height) - 46px) 0 auto; gap: 0; border-top: 1px solid var(--line); background: var(--surface); }
+  .hole-target-mark { display: grid; place-items: center; width: 24px; }
+  .yardage-book--mapped .hole-strip { gap: 0; justify-content: space-between; }
   .hole-strip-list { border: 0; border-radius: 0; padding: 0; background: transparent; }
   .hole-strip button, .hole-strip button[aria-current] { min-width: 44px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
   .hole-strip button[aria-current] { border-top: 2px solid var(--course-blue); }
   .yardage-spread { gap: 0; }
   .hole-sheet { margin-inline: calc(-1 * max(var(--pin-gutter), env(safe-area-inset-left))) calc(-1 * max(var(--pin-gutter), env(safe-area-inset-right))); }
   .hole-diagram { height: var(--map-height); border-radius: 0; box-shadow: none; }
-  .hole-zoom { top: 169px; right: max(10px, env(safe-area-inset-right)); overflow: visible; gap: 8px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .hole-zoom { top: 12px; right: max(10px, env(safe-area-inset-right)); overflow: visible; gap: 8px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .hole-zoom button, .hole-zoom button + button { width: 44px; height: 44px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-soft); }
   .hole-zoom button:disabled { opacity: .75; cursor: not-allowed; }
   .hole-zoom .hole-details-link { display: grid; }
-  .hole-rail { display: block; position: absolute; inset: var(--bar-height) auto 46px 0; width: var(--rail-width); padding-inline: max(8px, env(safe-area-inset-left)) 8px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .hole-rail { display: block; position: absolute; inset: 0 auto 0 0; width: var(--rail-width); padding-inline: max(8px, env(safe-area-inset-left)) 8px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--surface); color: var(--ink); }
   .hole-rail dl { margin: 0; }
   .hole-rail dl div { padding: .65rem .1rem; border-bottom: 1px solid var(--line); text-align: right; }
   .hole-rail dt { font-size: .75rem; font-weight: 650; line-height: 1.15; }

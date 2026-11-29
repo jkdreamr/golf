@@ -67,9 +67,10 @@ function ReceiptTitle({ title }: { title: string }) {
   return <text ref={ref} x="32" y="112" fontSize="28" fontWeight="640">{fitted}</text>;
 }
 
-function RoundReceipt({ round, sectors }: { round: Round; sectors: ReturnType<typeof signatureSectors> }) {
+export function RoundReceipt({ round, onClose }: { round: Round; onClose: () => void }) {
+  const sectors = useMemo(() => signatureSectors(round), [round]);
   const { scoring } = summarizePerformance([round]);
-  return <ShareImage title="Round Receipt" filename="pin-round-receipt.png" optionsSheet fields={[
+  return <ShareImage title="Round Receipt" filename="pin-round-receipt.png" onClose={onClose} fields={[
     { id: "course", label: "Course Name" },
     { id: "date", label: "Round Date" },
     ...(scoring.recorded ? [{ id: "score", label: "Stroke Total" }] : []),
@@ -153,7 +154,6 @@ export function RoundSignature({ round, selected, onSelect, animate = false, siz
   </svg>;
   if (thumb) return svg;
   return <figure className="viz-signature" style={{ maxWidth: size }}>
-    {round.status === "complete" && <RoundReceipt key={round.id} round={round} sectors={sectors} />}
     <div className="viz-signature__control">{svg}<input {...scrub.range("Select signature hole", describe, 1)} /></div>
     <figcaption>
       <span><strong>{describe}</strong>{current.miss ? ` · Miss ${current.miss}` : ""}</span>

@@ -29,12 +29,15 @@ async function practiceSessions(page: import("@playwright/test").Page) {
 
 test("compiled practice remembers setup, allows plan editing and can skip a drill", async ({ page }) => {
   await page.goto("/#practice");
-  await page.getByRole("radio", { name: "20 min", exact: true }).check();
-  await page.getByRole("radio", { name: "Full Facility", exact: true }).check();
+  const time = page.getByRole("group", { name: "Practice time in minutes" });
+  const facility = page.getByRole("combobox", { name: "Facility", exact: true });
+  await time.getByRole("button", { name: "20", exact: true }).click();
+  await facility.selectOption("full");
   await expect.poll(() => savedPracticeSetup(page)).toMatchObject({ practiceTime: 20, practiceFacility: "full" });
   await page.reload();
-  await expect(page.getByRole("radio", { name: "20 min", exact: true })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "Full Facility", exact: true })).toBeChecked();
+  await expect(time.getByRole("button", { name: "20", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(facility).toHaveValue("full");
+  await expect(page.getByText("15 of 20 min in drills", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Practice Session", exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Session timeline" })).toBeVisible();
   await page.getByText("Session settings", { exact: true }).click();
@@ -132,10 +135,11 @@ test("rehearsal uses a verified tee from the course catalog", async ({ page }) =
 
 test("starting from Focus uses the saved time and available facility", async ({ page }) => {
   await page.goto("/#practice");
-  await page.getByRole("radio", { name: "10 min", exact: true }).check();
-  await page.getByRole("radio", { name: "Driving Range", exact: true }).check();
+  await page.getByRole("group", { name: "Practice time in minutes" }).getByRole("button", { name: "10", exact: true }).click();
+  const facility = page.getByRole("combobox", { name: "Facility", exact: true });
+  await facility.selectOption("range");
   await expect.poll(() => savedPracticeSetup(page)).toMatchObject({ practiceTime: 10, practiceFacility: "range" });
-  await page.getByRole("radio", { name: "Putting Green", exact: true }).check();
+  await facility.selectOption("green");
   await expect.poll(() => savedPracticeSetup(page)).toMatchObject({ practiceTime: 10, practiceFacility: "green" });
   await page.getByRole("link", { name: "Set Goal" }).click();
   await page.getByRole("button", { name: /Hit more greens/ }).click();

@@ -30,19 +30,18 @@ export async function downloadImage(svg: SVGSVGElement, filename: string) {
   }
 }
 
-export function ShareImage({ title, filename, fields, children, height = 540, optionsSheet = false }: {
+export function ShareImage({ title, filename, fields, children, height = 540, onClose }: {
   title: string;
   filename: string;
   fields: { id: string; label: string }[];
   children: (included: ReadonlySet<string>) => ReactNode;
   height?: number;
-  optionsSheet?: boolean;
+  onClose?: () => void;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [included, setIncluded] = useState<ReadonlySet<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [optionsOpen, setOptionsOpen] = useState(false);
   function include(id: string, checked: boolean) {
     setIncluded((previous) => {
       const next = new Set(previous);
@@ -61,18 +60,27 @@ export function ShareImage({ title, filename, fields, children, height = 540, op
   }
   const download = <button type="button" className="button button--primary" disabled={busy} onClick={() => void save()}>Download {title}</button>;
   const notice = error && <p role="alert">Couldn’t save the image. Try again.</p>;
-  return <details className="viz-share" data-sheet={optionsSheet || undefined}>
-    <summary>{title}</summary>
-    <div className="viz-share__layout">
-      <svg className="viz-share__preview" ref={svg} viewBox={`0 0 540 ${height}`} width="540" height={height}
+  const preview = <svg className="viz-share__preview" ref={svg} viewBox={`0 0 540 ${height}`} width="540" height={height}
         role="img" aria-label={`${title} preview`} fontFamily="system-ui, sans-serif">
         <rect width="540" height={height} fill="#f4f1e8" />
         <path d="M32 69H508" stroke="#6c776c" />
         <text x="32" y="51" fill="#19372d" fontSize="20" fontWeight="650">Pin</text>
         <text x="508" y="51" fill="#19372d" fontSize="20" textAnchor="end">{title}</text>
         {children(included)}
-      </svg>
-      {optionsSheet ? <button type="button" className="button button--primary" onClick={() => setOptionsOpen(true)}>Share options</button> :
+      </svg>;
+  if (onClose) return <Sheet title={`Share ${title}`} onClose={onClose} className="viz-share-sheet">
+      {preview}
+      <div role="group" aria-label="Include in image">
+        {fields.map(({ id, label }) => <button type="button" key={id} aria-pressed={included.has(id)} disabled={busy}
+          onClick={() => include(id, !included.has(id))}><span>{label}</span><span aria-hidden="true">{included.has(id) ? "−" : "+"}</span></button>)}
+      </div>
+      {download}
+      {notice}
+    </Sheet>;
+  return <details className="viz-share">
+    <summary>{title}</summary>
+    <div className="viz-share__layout">
+      {preview}
       <div className="viz-share__controls">
         <fieldset disabled={busy}><legend>Include in Image</legend>
           {fields.map(({ id, label }) => <label key={id}>
@@ -81,15 +89,7 @@ export function ShareImage({ title, filename, fields, children, height = 540, op
         </fieldset>
         {download}
         {notice}
-      </div>}
-    </div>
-    {optionsOpen && <Sheet title={`Share ${title}`} onClose={() => setOptionsOpen(false)} className="viz-share-sheet">
-      <div role="group" aria-label="Include in image">
-        {fields.map(({ id, label }) => <button type="button" key={id} aria-pressed={included.has(id)} disabled={busy}
-          onClick={() => include(id, !included.has(id))}><span>{label}</span><span aria-hidden="true">{included.has(id) ? "−" : "+"}</span></button>)}
       </div>
-      {download}
-      {notice}
-    </Sheet>}
+    </div>
   </details>;
 }

@@ -27,7 +27,7 @@ export function Sheet({ title, onClose, children, className = "" }: PropsWithChi
 
   return <Drawer.Root open onOpenChange={(open) => { if (!open) onClose(); }} container={container}
     closeThreshold={0.2} handleOnly autoFocus noBodyStyles={!!container}
-    shouldScaleBackground={!container && !reduceMotion} setBackgroundColorOnScale={false}
+    shouldScaleBackground={!container && !reduceMotion && matchMedia("(max-width: 720px)").matches} setBackgroundColorOnScale={false}
     snapPoints={snap ? tallSnapPoints : undefined} defaultOpen={snap}>
     <Drawer.Portal>
       <Drawer.Overlay className="pin-drawer-overlay" />

@@ -37,6 +37,7 @@ test("records a partial round, keeps zero and false, and shows it in History", a
   await expect(page.getByRole("heading", { name: "Pine Ridge", exact: true })).toBeVisible();
   await page.reload();
   await page.getByRole("link", { name: "Game", exact: true }).click();
+  await button(page, "History").click();
   await page.getByRole("searchbox", { name: "Search History" }).fill("pine");
   await button(page, /Pine Ridge/).click();
   await expect(button(page, "Edit holes")).toBeHidden();
@@ -73,6 +74,7 @@ test("opens offline after precaching and keeps demo data out of Journal", async 
   await page.getByRole("slider", { name: "Select Round on Chart" }).press("End");
   await expect(page.getByRole("slider", { name: "Select Round on Chart" })).toHaveValue(String(DEMO_ROUNDS.length - 1));
   await page.getByRole("link", { name: "Game", exact: true }).click();
+  await button(page, "History").click();
   await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
   await context.setOffline(false);
 });
@@ -98,6 +100,7 @@ test("keeps unfinished tournament results private outside the recorder", async (
   await button(page, "Close round").click();
   await expect(button(page, "Resume round")).toBeVisible();
   await page.getByRole("link", { name: "Game", exact: true }).click();
+  await button(page, "History").click();
   await expect(page.getByText(/In progress/)).toBeVisible();
   await expect(page.locator(".journal-activity-score")).toHaveCount(0);
 });
@@ -261,6 +264,7 @@ test("the demo scorecard and chart use isolated sample data", async ({ page, isM
   await page.getByRole("dialog", { name: "More metrics" }).getByRole("button", { name: "Close dialog" }).click();
   await expect(svg.locator(".chart-average")).toBeVisible();
   await page.getByRole("link", { name: "Game" }).click();
+  await button(page, "History").click();
   await expect(page.getByRole("heading", { name: "No entries yet" })).toBeVisible();
 });
 
@@ -295,7 +299,7 @@ test("Game compares equivalent scoring windows and does not render stat tiles", 
   await expect(trend).toContainText("To par per 18");
   await expect(trend.getByRole("img", { name: "Recent scoring history" })).toBeVisible();
   await trend.click();
-  const title = page.getByRole("heading", { name: "Trends", exact: true });
+  const title = page.getByRole("heading", { name: "Game", exact: true });
   await expect(title).toHaveCSS("font-size", "34px");
   await expect(title).toHaveCSS("line-height", "41px");
   await expect(page.getByText("Avg. to par per 18 · 10 rounds")).toBeVisible();
@@ -412,6 +416,7 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   await button(page, "Done").click();
   await expect(page.getByRole("heading", { name: "Juniper Live" })).toBeVisible();
   await page.getByRole("link", { name: "Game", exact: true }).click();
+  await button(page, "History").click();
   await expect(page.getByText("9 scored · casual")).toBeVisible();
   await button(page, /Juniper Live/).click();
   await expect(button(page, /Hole 1, Score: 4/)).toBeVisible();
@@ -436,14 +441,14 @@ test("round completion distinguishes an albatross from an eagle", async ({ page 
   const completion = page.getByRole("dialog", { name: "Round complete" });
   await expect(completion.getByText("1 albatross", { exact: true })).toBeVisible();
   await expect(completion.getByText("1 eagle", { exact: true })).toBeVisible();
-  await expect(completion.getByRole("button", { name: "Hole 1, Score: 2" })).toHaveClass(/scorecard__cell--eagle/);
+  await expect(completion.getByRole("group", { name: "Front nine" }).locator(".play-card__cell").first()).toHaveClass(/scorecard__cell--eagle/);
 });
 
 test("short landscape Record scrolls its controls without covering Next hole", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await startRound(page, "Landscape Links");
-  const next = button(page, "Next hole");
-  const footerTop = (await next.boundingBox())!.y;
+  const skip = button(page, "Skip hole");
+  const footerTop = (await skip.boundingBox())!.y;
   await expect(page.getByRole("group", { name: "Green in Regulation" })).toBeHidden();
   await button(page, "More").click();
   const more = page.getByRole("dialog", { name: "More" });
@@ -455,7 +460,7 @@ test("short landscape Record scrolls its controls without covering Next hole", a
   const finish = button(page, "Finish hole");
   expect((await finish.boundingBox())!.y).toBe(footerTop);
   await finish.click();
-  await next.click();
+  await button(page, "Next hole").click();
   await expect(page.locator(".pin-hole-label")).toContainText("Hole 2");
 });
 
@@ -578,6 +583,7 @@ test("template changes do not rename historical statistics", async ({ page }) =>
   await expect(page.getByRole("dialog", { name: "Stat template" })).not.toBeVisible();
   await page.getByRole("dialog", { name: "Templates", exact: true }).getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("link", { name: "Game", exact: true }).click();
+  await button(page, "History").click();
   await button(page, /Historical Course/).click();
   await page.locator("summary").filter({ hasText: /^More$/ }).click();
   await button(page, "Edit holes").click();
@@ -665,10 +671,13 @@ test("main screens have no WCAG A/AA axe violations or page overflow", async ({ 
   await startRound(page, "Accessibility Course");
   await page.getByRole("spinbutton", { name: "Strokes on this Hole" }).fill("4");
   await finishEarly(page);
-  for (const [route, heading] of [["history?view=trends", "Trends"], ["history", "History"], ["practice", "Practice"], ["settings", "Settings"], ["demo", "Demo"], ["play", "Play"], ["", "Your golf. In focus."]]) {
+  for (const [route, heading] of [["history?view=trends", "Game"], ["history", "History"], ["practice", "Practice"], ["settings", "Settings"], ["demo", "Demo"], ["play", "Play"], ["", "Your golf. In focus."]]) {
     await page.goto(route ? "/#" + route : "/");
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-    await expect(page.locator("main select:visible, main textarea:visible")).toHaveCount(0);
+    if (route === "practice") {
+      await expect(page.getByRole("combobox", { name: "Facility", exact: true })).toBeVisible();
+    }
+    await expect(page.locator("main select:visible:not([name=practiceFacility]), main textarea:visible")).toHaveCount(0);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect.soft(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })), route).toEqual([]);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), route).toBe(true);

@@ -605,15 +605,11 @@
 @media (min-width: 1200px) {
   .focus-page:has(.focus-recommendation) { max-width: 1120px; }
   .focus-recommendation {
-    grid-template-columns: minmax(0, 1fr) minmax(0, .72fr);
-    grid-template-rows: auto auto auto auto;
-    gap: var(--space-4) var(--space-8);
-    padding-block: var(--space-8);
-    align-items: end;
+    gap: var(--space-3);
+    padding-block: var(--space-6);
   }
-  .focus-recommendation h2, .focus-hero-evidence { grid-column: 1 / -1; }
-  .focus-hero-reading { grid-column: 1; grid-row: 2 / span 2; align-self: center; min-height: 14rem; align-content: center; flex-wrap: wrap; }
-  .focus-recommendation > :is(.focus-why, .focus-recommendation-actions) { grid-column: 2; }
+  .focus-recommendation h2, .focus-recommendation .focus-why { max-width: 48ch; text-wrap: pretty; }
+  .focus-hero-evidence { margin-block-start: var(--space-3); }
 }
 
 .focus-why {

@@ -46,6 +46,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
   const swallowClick = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const puttControl = useRef<HTMLButtonElement>(null);
+  const holeStrip = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
   const [complete, setComplete] = useState<number>();
   const [flight, setFlight] = useState<number>();
@@ -74,6 +75,11 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
       heading.current?.focus({ preventScroll: true });
     }
   }, [flight, index, canUndo]);
+  useEffect(() => {
+    const strip = holeStrip.current;
+    const current = strip?.querySelector<HTMLElement>("[aria-current=step]");
+    if (strip && current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+  }, [index]);
 
   function select(destination: number) {
     if (destination === index) return;
@@ -110,7 +116,8 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
 
   const invalidPutts = tooManyPutts({ ...hole, score });
   const finishAllowed = round.status === "in-progress" && score !== null;
-  const primary = finished || !finishAllowed ? next !== undefined ? "Next hole" : round.status === "complete" ? "Done" : "Finish round" : "Finish hole";
+  const skipping = !finished && score === null && next !== undefined && round.status === "in-progress";
+  const primary = skipping ? "Skip hole" : finished || !finishAllowed ? next !== undefined ? "Next hole" : round.status === "complete" ? "Done" : "Finish round" : "Finish hole";
   return <div className="play-recorder" data-hole-complete={finished || undefined} data-style={style}
     onKeyDown={(event) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey
@@ -131,7 +138,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
     <div className="play-recorder__main" key={index}
       onPointerDown={(event) => {
         swallowClick.current = false;
-        if (event.pointerType !== "mouse" && !(event.target as HTMLElement).closest("input, select, textarea")) gesture.current = { x: event.clientX, y: event.clientY };
+        if (event.pointerType !== "mouse" && !(event.target as HTMLElement).closest("input, select, textarea, .play-recorder__holes")) gesture.current = { x: event.clientX, y: event.clientY };
       }}
       onPointerCancel={() => { gesture.current = null; }}
       onPointerUp={(event) => {
@@ -159,7 +166,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
       </div>
       <RecorderCourse hole={hole} map={map} result={result} tournament={tournament} flying={flight === index}
         onEdit={pocket ? undefined : onRecord} onRemoveLastPutt={() => puttControl.current?.focus({ preventScroll: true })}/>
-      <div className="play-recorder__holes" role="group" aria-label="Holes">
+      <div className="play-recorder__holes" role="group" aria-label="Holes" ref={holeStrip}>
         {order.map((i) => {
           const item = round.holes[i];
           return <button type="button" key={i} aria-current={i === index ? "step" : undefined}
@@ -223,7 +230,7 @@ export function HoleEntry({ round, order, index, tournament, status, canUndo, bl
     </div>
     {(!pocket || next === undefined) && <footer className="play-recorder__footer">
       {pocket ? <Button onClick={onNext} disabled={blocked || !recorded || invalidPutts}>Finish round</Button> :
-      <Button onClick={advance} disabled={blocked || (!finished && finishAllowed && invalidPutts) || (next === undefined && round.status !== "complete" && !recorded)}>{primary}</Button>
+      <Button tone={skipping ? "secondary" : "primary"} onClick={advance} disabled={blocked || (!finished && finishAllowed && invalidPutts) || (next === undefined && round.status !== "complete" && !recorded)}>{primary}</Button>
       }
     </footer>}
   </div>;

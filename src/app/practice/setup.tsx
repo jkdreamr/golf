@@ -5,6 +5,7 @@ import { benchmarkConditions, benchmarkKinds, buildBenchmark, compilePractice, F
 import { BAG, describeConfig, drillTitle, PROTOCOLS, readConfig } from "../../practice/protocols";
 import { routeHref } from "../shell/router";
 import { Sheet } from "../ui/sheet";
+import { Segmented } from "../ui/primitives";
 import { RoutineEditor } from "./editor";
 import "./setup.css";
 
@@ -36,6 +37,7 @@ export function PracticePlanner({ filters, sessions, goal, hasActiveGoal, needs,
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const planned = draft ?? compilePractice({ ...setup, sessions, goal, needs, now });
+  const drillMinutes = planned.drills.reduce((sum, drill) => sum + (Number(drill.settings.plannedMinutes) || 0), 0);
 
   function change(patch: Partial<PracticeSetup>) {
     const next = { ...setup, ...patch };
@@ -59,22 +61,21 @@ export function PracticePlanner({ filters, sessions, goal, hasActiveGoal, needs,
 
   return <section className="training-setup" aria-label="Recommended practice">
     <form onSubmit={(event) => { event.preventDefault(); void begin(planned); }}>
-      <div className="training-fields">
-        <fieldset className="training-options training-options--times">
-          <legend>Time</legend>
-          {PRACTICE_TIMES.map((minutes) => <label key={minutes} className="training-check">
-            <input type="radio" name="practiceTime" value={minutes} checked={setup.minutes === minutes} onChange={() => change({ minutes })} />{minutes} min
-          </label>)}
-        </fieldset>
-        <fieldset className="training-options">
-          <legend>Facility</legend>
-          {(Object.keys(FACILITIES) as Facility[]).map((facility) => <label key={facility} className="training-check">
-            <input type="radio" name="practiceFacility" value={facility} checked={setup.facility === facility} onChange={() => change({ facility })} />{FACILITIES[facility]}
-          </label>)}
-        </fieldset>
+      <div className="training-fields training-options">
+        <div className="training-time">
+          <span>Time <small>(min)</small></span>
+          <Segmented label="Practice time in minutes" options={PRACTICE_TIMES.map((minutes) => ({ id: String(minutes), label: String(minutes) }))}
+            value={String(setup.minutes)} onChange={(minutes) => change({ minutes: Number(minutes) })} />
+        </div>
+        <label className="training-facility"><span>Facility</span>
+          <select name="practiceFacility" value={setup.facility} onChange={(event) => change({ facility: event.target.value as Facility })}>
+            {Object.entries(FACILITIES).map(([facility, label]) => <option key={facility} value={facility}>{label}</option>)}
+          </select>
+        </label>
       </div>
       <div className="training-session">
         <h2>{planned.name}</h2>
+        {drillMinutes > 0 && drillMinutes !== setup.minutes && <p className="training-budget">{drillMinutes} of {setup.minutes} min in drills</p>}
         <ol className="training-timeline" aria-label="Session timeline">
           {planned.drills.map((drill) => <li key={drill.id} style={{ flexGrow: Number(drill.settings.plannedMinutes) || 1 }}>
             <span>{drillTitle(drill)}</span>

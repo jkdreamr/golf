@@ -5,7 +5,7 @@ import type { Round } from "../../domain/types";
 
 async function seedHistory(page: Page, sampleRounds: readonly Round[] = DEMO_ROUNDS) {
   await page.goto("/#game");
-  await expect(page.getByRole("heading", { name: "Trends", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
   await page.evaluate(async ({ rounds, sessions, journal }) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("pin-local");

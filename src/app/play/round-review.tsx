@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { Share } from "lucide-react";
 import type { HoleRecord, Round } from "../../domain/types";
 import { getScoreToPar, summarizePerformance } from "../../stats/engine";
 import { Icon, SignedScore, formatDate } from "../common";
 import { Button, Segmented } from "../ui/primitives";
 import { scoreRelation } from "../ui/scorecard";
 import { RoundSignature } from "../viz";
+import { RoundReceipt } from "../viz/round-signature";
 import { RecorderCourse, useRecorderPack } from "./recorder-course";
 
 const metrics = [
@@ -66,6 +68,7 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
     { id: "back", label: "Back nine", short: "In", holes: back, offset: 9 }
   ].filter((nine) => nine.holes.length);
   const [metricId, setMetric] = useState("score");
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const allMetrics = [...metrics, ...round.templateFields.map((field) => ({ id: "custom:" + field.id, label: field.label }))];
   const label = allMetrics.find((metric) => metric.id === metricId)?.label ?? "Score";
   const summary = summarizePerformance([round]);
@@ -96,7 +99,9 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
 
   return <article className={`play-review ${complete ? "play-review--completion" : ""}`}>
     {complete ? <header className="play-summary__heading" tabIndex={-1}>
-      <p>Round complete</p>
+      <div className="play-summary__actions"><p>Round complete</p>
+        <button type="button" className="icon-button" aria-label="Share round receipt" onClick={() => setReceiptOpen(true)}><Share size={20} aria-hidden="true" /></button>
+      </div>
       <h1>{summary.scoring.recorded ? `${summary.scoring.total} Strokes` : "Strokes unknown"}</h1>
       <p>{round.courseName}{relative !== null && <> · <SignedScore score={relative} /> to par{paired < summary.scoring.recorded ? ` across ${paired} ${paired === 1 ? "hole" : "holes"}` : ""}</>}</p>
       <p className="play-summary__scope">{summary.holesPlayed} {summary.holesPlayed === 1 ? "hole" : "holes"} played</p>
@@ -106,6 +111,7 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
         <h1>{round.courseName}</h1>
         <p>{round.teeName && `${round.teeName} · `}<time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time></p>
       </div>
+      {round.status === "complete" && <button type="button" className="icon-button" aria-label="Share round receipt" onClick={() => setReceiptOpen(true)}><Share size={20} aria-hidden="true" /></button>}
     </header>}
     {complete ? <div className="play-summary__terrain"><RecorderCourse hole={{ number: sceneHole.number, par: sceneHole.par, yardage: sceneHole.yardage }} map={terrainMap} /></div> : <div className="play-review__overview">
       <section className="play-review__score" aria-label="Round summary">
@@ -131,7 +137,9 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
               const value = measurement(item, metricId);
               const shown = displayMeasurement(value, metricId);
               const relation = metricId === "score" && item.played ? scoreRelation(item.score, item.par) : "unknown";
-              return <button type="button" key={item.number} className={`play-card__cell scorecard__cell--${relation === "albatross" ? "eagle" : relation}`}
+              const cell = `play-card__cell scorecard__cell--${relation === "albatross" ? "eagle" : relation}`;
+              if (complete) return <span key={item.number} className={cell}><small>{item.number}</small><span title={shown}>{shown}</span></span>;
+              return <button type="button" key={item.number} className={cell}
                 aria-label={`Hole ${item.number}, ${label}: ${value === null || value === "" ? "not entered" : typeof value === "boolean" ? value ? "yes" : "no" : value}`}
                 aria-pressed={index === selected} data-card-index={index} onClick={() => onSelect(index)}
                 onKeyDown={(event) => {
@@ -169,7 +177,12 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
         {allMetrics.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
       </select></label>
       {hole.note && <p className="pin-row">{hole.note}</p>}
-      {complete && <>{holeDetails}<p className="pin-row">{round.teeName && `${round.teeName} · `}<time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time></p></>}
+      {complete && <>
+        <label className="field play-review__hole-picker"><span>Hole details</span><select value={selected} onChange={(event) => onSelect(Number(event.target.value))}>
+          {round.holes.map((item, index) => <option key={item.number} value={index}>Hole {item.number}</option>)}
+        </select></label>
+        {holeDetails}<p className="pin-row">{round.teeName && `${round.teeName} · `}<time dateTime={round.startedAt}>{formatDate(round.startedAt)}</time></p>
+      </>}
       {!complete && <>
         <button type="button" className="pin-row" onClick={onEdit}>Edit holes</button>
         <button type="button" className="pin-row" onClick={onNotes}>Round notes</button>
@@ -181,5 +194,6 @@ export function RoundReview({ round, selected, onSelect, complete, onBack, onEdi
       </details>
     </details>
     {complete && <footer className="play-summary__footer"><Button onClick={onBack}>Done</Button></footer>}
+    {receiptOpen && <RoundReceipt round={round} onClose={() => setReceiptOpen(false)} />}
   </article>;
 }

@@ -140,7 +140,10 @@ export function PracticeRunner({ session, routine, sessions, onSessionChange, on
       {plan.drills.length > 1 && <nav className="ps-strip" aria-label="Drills">
         {plan.drills.map((item, i) => <button type="button" key={item.drill.id} aria-current={!finished && item === current ? "step" : undefined}
           data-state={item.done ? "done" : item.skipped ? "skipped" : undefined} onClick={() => void jump(item.drill.id)}>
-          <span>{i + 1}. {drillTitle(item.drill)}<span className="sr-only">, {item.attempts.length} of {item.planned}{item.skipped ? ", skipped" : ""}</span></span>
+          <span>{item.drill.settings.rehearsal ? <>
+            <span aria-hidden="true">{drillTitle(item.drill).split(":")[0]}</span>
+            <span className="sr-only">{drillTitle(item.drill)}</span>
+          </> : `${i + 1}. ${drillTitle(item.drill)}`}<span className="sr-only">, {item.attempts.length} of {item.planned}{item.skipped ? ", skipped" : ""}</span></span>
           <i aria-hidden="true"><b style={{ transform: `scaleX(${Math.min(1, item.attempts.length / Math.max(1, item.planned))})` }} /></i>
         </button>)}
       </nav>}

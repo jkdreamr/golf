@@ -216,7 +216,9 @@ test("opens a saved pack offline, prints a hole, and keeps private prep notes", 
     await expect(rail).toBeInViewport();
     await expect(rail.getByText("Green Center", { exact: true })).toBeVisible();
     await expect(page.locator(".hole-target")).toContainText("465");
-    expect((await map.boundingBox())?.height).toBeGreaterThanOrEqual(844);
+    await expect(page.getByRole("heading", { name: stanford })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("group", { name: "Select hole" })).toBeInViewport({ ratio: 1 });
+    await expect(map).toBeInViewport({ ratio: 0.75 });
     await page.getByRole("button", { name: "Hole details", exact: true }).click();
     await expect(page.getByRole("complementary", { name: "Hole details" })).toBeFocused();
     const swipe = (element: SVGElement, dx: number) => {

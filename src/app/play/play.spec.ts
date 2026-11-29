@@ -129,11 +129,13 @@ test("remembers Standard fields and reconciles editable shots without rewriting 
   const shots = page.getByRole("dialog", { name: "Shots" });
   await shots.getByRole("button", { name: "Add shot" }).click();
   await shots.getByLabel("Club", { exact: true }).fill("Putter");
+  await shots.getByLabel("Result", { exact: true }).fill("Holed");
+  await expect(shots.getByLabel("Shot type")).not.toBeVisible();
+  await shots.getByText("More", { exact: true }).click();
   await shots.getByLabel("Shot type").selectOption("Putt");
   await shots.getByLabel("Start distance to hole (yd)").fill("4");
   await shots.getByLabel("Finish distance to hole (yd)").fill("0");
   await shots.getByLabel("Start lie").fill("Green");
-  await shots.getByLabel("Finish lie").fill("Holed");
   await shots.getByLabel("Penalty strokes").fill("0");
   await shots.getByLabel("Shot note").fill("Recorded");
   await capture(page, info, "shot-editor");
@@ -144,6 +146,8 @@ test("remembers Standard fields and reconciles editable shots without rewriting 
   await shots.getByRole("button", { name: "Save shot" }).click();
   await shots.getByRole("button", { name: "Move shot 2 up" }).click();
   await shots.getByRole("button", { name: /Shot 1 · Putter/ }).click();
+  await expect(shots.getByLabel("Result", { exact: true })).toHaveValue("Holed");
+  await shots.getByText("More", { exact: true }).click();
   await expect(shots.getByLabel("Shot note")).toHaveValue("Recorded");
   await shots.getByLabel("Shot note").fill("Edited");
   await shots.getByRole("button", { name: "Save shot" }).click();
@@ -227,6 +231,7 @@ test("logs aggregate totals quickly and exposes Game as a primary destination", 
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(nav.getByRole("link")).toHaveText(["Play", "Practice", "Game"]);
   await nav.getByRole("link", { name: "Game" }).click();
+  await page.getByRole("navigation", { name: "Game sections" }).getByRole("button", { name: "History" }).click();
   await expect(page.getByText("Totals course", { exact: true })).toBeVisible();
   await capture(page, info, "game");
   await nav.getByRole("link", { name: "Play" }).click();
@@ -365,8 +370,10 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   await complete.getByText("Round signature", { exact: true }).click();
   await expect(complete.getByLabel("Round Signature contour artwork", { exact: false })).toBeVisible();
   await expect(complete.getByRole("img", { name: /Round Signature contour artwork/ })).toHaveAttribute("width", "400");
-  await complete.locator("summary").filter({ hasText: /^Round Receipt$/ }).click();
-  await complete.getByRole("button", { name: "Share options" }).click();
+  await expect(complete.locator(".play-card__grid button")).toHaveCount(0);
+  await complete.getByLabel("Hole details").selectOption("1");
+  await expect(complete.getByRole("region", { name: "Selected hole" }).or(complete.getByRole("complementary", { name: "Selected hole" }))).toContainText("Hole 2");
+  await complete.getByRole("button", { name: "Share round receipt" }).click();
   const receipt = page.getByRole("dialog", { name: "Share Round Receipt" });
   await receipt.getByRole("button", { name: /Signature \(/ }).click();
   const [png] = await Promise.all([page.waitForEvent("download"), receipt.getByRole("button", { name: "Download Round Receipt" }).click()]);
@@ -415,7 +422,9 @@ test("sets a partial length and retains the actual hole number after reload", as
   await button(page, "Next hole").click();
   await page.reload();
   await expect(recorded(page).getByRole("heading", { name: "Hole 18" })).toBeVisible();
-  await button(page, "Next hole").click();
+  const skip = button(page, "Skip hole");
+  await expect(skip).toHaveClass(/button--secondary/);
+  await skip.click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 1" })).toBeVisible();
   await button(page, "Finish round").click();
   await expect(page.getByRole("dialog", { name: "Round complete" }).getByText("1 hole played")).toBeVisible();
@@ -454,7 +463,12 @@ test("starts a back nine at the chosen hole and navigates the actual course labe
   const complete = page.getByRole("dialog", { name: "Round complete" });
   await complete.locator("summary").filter({ hasText: /^More$/ }).click();
   await complete.getByRole("combobox", { name: "Scorecard metric" }).selectOption({ label: "Approach club" });
-  await expect(complete.getByRole("button", { name: "Hole 14, Approach club: 8i" })).toHaveAttribute("aria-pressed", "true");
+  await expect(complete.getByRole("group", { name: "Back nine" })).toContainText("8i");
+  const holeDetails = complete.getByRole("combobox", { name: "Hole details" });
+  await expect(holeDetails.locator("option:checked")).toHaveText("Hole 14");
+  await holeDetails.selectOption({ label: "Hole 15" });
+  await expect(complete.getByRole("complementary", { name: "Selected hole" })).toContainText("Hole 15");
+  await holeDetails.selectOption({ label: "Hole 14" });
   await expect(complete.getByRole("complementary", { name: "Selected hole" })).toContainText("8i");
 });
 

@@ -6,7 +6,10 @@ import { routeHref, type Page, type Route } from "./router";
 import { useWorkspaceMotion } from "./workspace-motion";
 import "../home/workspace.css";
 
-export const primaryDestinations = [{ id: "play", name: "Play", icon: "home", key: "H" }, { id: "practice", name: "Practice", icon: "practice", key: "P" }, { id: "history", name: "Game", icon: "journal", key: "J" }] as const;
+export const primaryDestinations = [{ id: "play", name: "Play", icon: "home", key: "H" }, { id: "practice", name: "Practice", icon: "practice", key: "P" }, { id: "history", name: "Game", icon: "journal", key: "G" }] as const;
+export function primaryHref(id: (typeof primaryDestinations)[number]["id"] | "settings") {
+  return id === "history" ? routeHref(id, { view: "game" }) : routeHref(id);
+}
 
 function useWorkspaceScroll(page: Page) {
   const current = useRef(page);
@@ -66,7 +69,7 @@ export function Workspace({ route, standalone, inspector, children }: PropsWithC
     <aside className="workspace-sidebar workspace-rail" aria-label="Workspace">
       <a href="#play" className="brand" aria-label="Pin home"><span className="brand-mark"><ContourMark size={24} /></span><span>Pin<span className="brand-period">.</span></span></a>
       <nav className="workspace-nav" aria-label="Main navigation">
-        {primaryDestinations.map(({ id, name, icon, key }) => <a href={routeHref(id)} key={id} data-nav={id} aria-current={destination === id ? "page" : undefined} aria-keyshortcuts={key}><Icon name={icon} size={20} /><span>{name}</span></a>)}
+        {primaryDestinations.map(({ id, name, icon, key }) => <a href={primaryHref(id)} key={id} data-nav={id} aria-current={destination === id ? "page" : undefined} aria-keyshortcuts={key}><Icon name={icon} size={20} /><span>{name}</span></a>)}
       </nav>
       <a href="#settings" className="workspace-settings" aria-current={page === "settings" ? "page" : undefined}><Icon name="settings" size={19} /><span>Settings</span></a>
     </aside>

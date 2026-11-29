@@ -42,7 +42,7 @@ async function seed(page: Page, includeDistances = false, variant?: "sparse" | "
   }
   if (includeDistances) sessions.push(...chartSamples.filter(({ id }) => id === "carry" || id === "wedges"));
   await page.goto("/#game");
-  await expect(page.getByRole("heading", { name: "Trends", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Game", exact: true })).toBeVisible();
   await page.evaluate(async ({ rounds, totals, entries, sessions, variant }) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("pin-local");
@@ -191,6 +191,7 @@ test("opens dedicated analysis sections and jumps from the timeline to a lesson"
   await sections.getByRole("button", { name: "Putting" }).click();
   await expect(page.getByRole("region", { name: "Putting profile" })).toContainText("No putting ladders");
   await seed(page, true);
+  await sections.getByRole("button", { name: "Scoring" }).click();
   const capture = async (name: string) => {
     if (info.project.metadata.screenshots) await page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled", scale: "css" });
   };
@@ -297,20 +298,18 @@ test("downloads a Course Passport and Round Receipt with explicit privacy choice
   await signature.press("Home");
   await expect(signature).toHaveValue("1");
   const receiptStart = Date.now();
-  await review.locator("summary").filter({ hasText: /^Round Receipt$/ }).click();
-  const receipt = review.getByRole("img", { name: "Round Receipt preview" });
+  await page.getByRole("button", { name: "Share round receipt" }).click();
+  const receiptSheet = page.getByRole("dialog", { name: "Share Round Receipt" });
+  const receipt = receiptSheet.getByRole("img", { name: "Round Receipt preview" });
   await expect(receipt).toContainText("9/9 Holes Scored");
   await expect(receipt).not.toContainText("Westridge");
   await expect(receipt.locator("g[transform]")).toHaveCount(0);
-  await review.getByRole("button", { name: "Share options" }).click();
-  const receiptSheet = page.getByRole("dialog", { name: "Share Round Receipt" });
   const courseField = receiptSheet.getByRole("button", { name: "Course Name", exact: true });
   await expect(courseField).toHaveAttribute("aria-pressed", "false");
   await courseField.click();
   await expect(courseField).toHaveAttribute("aria-pressed", "true");
   await receiptSheet.getByRole("button", { name: /Signature \(/ }).click();
   const [receiptFile] = await Promise.all([page.waitForEvent("download"), receiptSheet.getByRole("button", { name: "Download Round Receipt" }).click()]);
-  await receiptSheet.getByRole("button", { name: "Close dialog" }).click();
   const title = receipt.getByText(/^WWW Westridge/);
   await expect(title).toHaveText(/…$/);
   expect(await title.evaluate((element) => {

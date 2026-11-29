@@ -51,6 +51,7 @@
 .viz-compass-sector { cursor: pointer; }
 .viz-compass-hit { fill: transparent; }
 .viz-compass-wedge {
+  pointer-events: none;
   fill: var(--chart-ink);
   stroke: var(--chart-ink);
   stroke-width: 1px;

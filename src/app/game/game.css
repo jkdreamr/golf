@@ -1,5 +1,8 @@
 .pin-game .pin-analytics { grid-template-columns: minmax(0, 1fr); }
 .workspace .pin-game { max-inline-size: 68rem; margin-inline: 0 auto; }
+.workspace .game-heading { max-inline-size: 68rem; margin-inline: 0 auto; padding-block-end: 0; }
+.workspace .game-heading + .page-content { padding-block-start: var(--space-3); }
+.game-heading .page-heading { margin-block-end: var(--space-2); }
 .pin-game .pin-trend .chart__reading h2 { font: var(--type-headline); letter-spacing: var(--tracking-body); color: var(--ink); }
 .pin-game .pin-trend .chart__reading strong { font-size: clamp(2.75rem, 5vw, 4rem); letter-spacing: -.055em; }
 .pin-game .pin-trend .range-select { margin-block: var(--space-2); }

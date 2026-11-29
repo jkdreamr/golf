@@ -95,7 +95,7 @@ export function Journal({ rounds, onRound }: { rounds: Round[]; onRound: (round:
   }
 
   return <div className="page-content journal-workspace">
-    <div className="page-heading journal-heading"><h1>History</h1></div>
+    <div className="page-heading journal-heading"><h2>History</h2></div>
     <ScoringTrendCard rounds={rounds} href={routeHref("history", { view: "trends" })} />
     <div className="history-timeline-heading">{view === "entries" && <h2>Timeline</h2>}<button type="button" className="icon-button" aria-label="Add note" onClick={() => setLocalComposer(true)}><Icon name="plus" size={19} /></button></div>
     {view === "timeline" && <PerformanceTimeline events={timeline.map((item) => ({

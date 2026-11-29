@@ -59,9 +59,16 @@ export function ShotEditor({ hole, tournament, onChange }: { hole: HoleRecord; t
       onChange(next);
       setEditor(undefined);
     }
-    return <form className="form-stack" onSubmit={submit}>
+    return <form className="form-stack" onSubmit={submit} onInvalidCapture={(event) => {
+      const more = (event.target as HTMLElement).closest("details");
+      if (more) more.open = true;
+    }}>
       <h3>{existing ? "Edit" : "Add"} shot {index + 1}</h3>
       <label className="field"><span>Club</span><input name="club" value={shot.club} maxLength={40} onChange={(event) => update("club", event.target.value)} /></label>
+      <label className="field"><span>Result</span><input name="finishLie" value={shot.finishLie} maxLength={40} placeholder="e.g. Fairway or holed" onChange={(event) => update("finishLie", event.target.value)} /></label>
+      <details className="shot-details">
+        <summary>More</summary>
+        <div className="form-stack">
       <label className="field"><span>Shot type</span><select name="type" value={shot.type} onChange={(event) => update("type", event.target.value)}>
         <option value="">Not entered</option>
         {["Tee shot", "Approach", "Chip", "Pitch", "Putt", "Recovery", "Other"].map((type) => <option key={type}>{type}</option>)}
@@ -71,11 +78,13 @@ export function ShotEditor({ hole, tournament, onChange }: { hole: HoleRecord; t
           <label className="field"><span>{end === "start" ? "Start" : "Finish"} distance to hole (yd)</span>
             <input name={`${end}Yards`} type="number" min="0" step="any" inputMode="decimal" value={shot[`${end}Yards`] ?? ""} onChange={(event) => update(`${end}Yards`, event.target.value ? event.target.valueAsNumber : null)} />
           </label>
-          <label className="field"><span>{end === "start" ? "Start" : "Finish"} lie</span><input name={`${end}Lie`} value={shot[`${end}Lie`]} maxLength={40} onChange={(event) => update(`${end}Lie`, event.target.value)} /></label>
+          {end === "start" && <label className="field"><span>Start lie</span><input name="startLie" value={shot.startLie} maxLength={40} onChange={(event) => update("startLie", event.target.value)} /></label>}
         </div>)}
       </div>
       <label className="field"><span>Penalty strokes</span><input name="penalties" type="number" min="0" max="99" inputMode="numeric" value={shot.penalties ?? ""} onChange={(event) => update("penalties", event.target.value ? event.target.valueAsNumber : null)} /></label>
       <label className="field"><span>Shot note</span><textarea name="note" rows={2} maxLength={180} value={shot.note} onChange={(event) => update("note", event.target.value)} /></label>
+        </div>
+      </details>
       <Button type="submit">Save shot</Button>
       <Button tone="quiet" onClick={() => setEditor(undefined)}>Cancel</Button>
     </form>;
