@@ -53,6 +53,14 @@ describe("V4 recording", () => {
     expect(hole.score).toBe(4);
     expect(shotMismatches({ score: 4, putts: 2, penalties: 1, shots: [{ ...shot, type: "", penalties: null }] })).toEqual([]);
   });
+
+  it("retains a shot-only observation without deriving a hole score or putts", async () => {
+    const round = await createRound({ courseName: "Shot-only course", holeCount: 9 });
+    const observed = await saveHole(round.id, 0, { shots: [shot] });
+    expect(observed.holes[0]).toMatchObject({ played: true, score: null, putts: null, shots: [shot] });
+    const removed = await saveHole(round.id, 0, { shots: [] });
+    expect(removed.holes[0]).toMatchObject({ played: false, score: null, putts: null });
+  });
 });
 
 const shot: RecordedShot = { id: "p1", club: "Putter", type: "Putt", startYards: 4, finishYards: 0,

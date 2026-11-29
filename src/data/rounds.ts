@@ -172,7 +172,8 @@ export function applyHoleChanges(hole: HoleRecord, changes: Partial<Omit<HoleRec
     next.approachMiss !== null ||
     next.penalties !== null ||
     Object.values(next.customValues).some((value) => value !== null && value !== "") ||
-    next.note.trim().length > 0;
+    next.note.trim().length > 0 ||
+    !!next.shots?.length;
   return { ...next, played: changes.played ?? hasEnteredValue };
 }
 
