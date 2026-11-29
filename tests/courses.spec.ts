@@ -56,6 +56,10 @@ test("confirms the catalog scorecard before recording and freezes the submitted 
   await page.getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("6");
   await page.getByRole("button", { name: "Start Round", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Record round" })).toBeVisible();
+  const terrain = page.locator(".recorder-course");
+  await expect(terrain).toHaveAttribute("data-mapped", "true");
+  await expect(terrain.locator(".recorder-course__surface--green").first()).toBeVisible();
+  await expect(terrain.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
   const rounds = await page.evaluate(() => new Promise<Round[]>((resolve, reject) => {
     const db = indexedDB.open("pin-local");
     db.onerror = () => reject(db.error);

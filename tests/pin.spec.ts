@@ -369,10 +369,8 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   const progress = page.getByRole("button", { name: "Go to hole 1, recorded", exact: true });
   const modal = page.getByRole("dialog", { name: "Record round" });
   expect(await modal.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
-  const scorePad = page.getByRole("group", { name: "Stroke shortcuts" });
-  await expect(scorePad.getByRole("button")).toHaveCount(9);
-  await expect(scorePad.getByRole("button", { name: "Set 4 strokes" })).toBeVisible();
-  const touchTargets = [button(page, "Decrease strokes"), score, button(page, "Increase strokes"), button(page, "Set 2 putts"), ...await scorePad.getByRole("button").all()];
+  await expect(page.getByRole("group", { name: "Stroke shortcuts" })).toHaveCount(0);
+  const touchTargets = [button(page, "Decrease strokes"), score, button(page, "Increase strokes"), button(page, "+1 Putt")];
   if (isMobile) for (const control of touchTargets) {
     const bounds = (await control.boundingBox())!;
     expect(bounds.width).toBeGreaterThanOrEqual(44);
@@ -381,14 +379,18 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   for (let hole = 1; hole <= 9; hole += 1) {
     await score.fill(String(hole === 9 ? 5 : 4));
     if (hole === 1) {
-      await button(page, "Set 2 putts").click();
-      await expect(button(page, "Set 2 putts")).toHaveAttribute("aria-pressed", "true");
+      await button(page, "+1 Putt").click();
+      await button(page, "+1 Putt").click();
+      await expect(page.getByLabel("Recorded putts")).toHaveText("2");
       await button(page, "Increase strokes").click();
       await expect(score).toHaveValue("5");
       await button(page, "Decrease strokes").click();
       await expect(score).toHaveValue("4");
     }
-    if (hole < 9) await page.getByRole("button", { name: "Next hole", exact: true }).last().click();
+    if (hole < 9) {
+      await button(page, "Finish hole").click();
+      await button(page, "Next hole").click();
+    }
   }
   await button(page, "More").click();
   await button(page, "Undo Last Change").click();
@@ -402,6 +404,7 @@ test("live nine holes survive undo, autosave, reload, and finish", async ({ page
   await button(page, "Resume round").click();
   await button(page, /Go to hole 9, recorded/i).click();
   await expect(score).toHaveValue("4");
+  await button(page, "Finish hole").click();
   await button(page, "Finish round").click();
   await button(page, "Done").click();
   await expect(page.getByRole("heading", { name: "Juniper Live" })).toBeVisible();
@@ -422,6 +425,7 @@ test("round completion distinguishes an albatross from an eagle", async ({ page 
   await button(page, "Start Round").click();
   const strokes = page.getByRole("spinbutton", { name: "Strokes on this Hole" });
   await strokes.fill("2");
+  await button(page, "Finish hole").click();
   await button(page, "Next hole").click();
   await strokes.fill("2");
   await button(page, "More").click();
@@ -445,7 +449,9 @@ test("short landscape Record scrolls its controls without covering Next hole", a
   await gir.getByRole("button", { name: "No" }).click();
   await expect(more.getByRole("combobox", { name: "Approach miss direction" })).toBeVisible();
   await more.getByRole("button", { name: "Close dialog" }).click();
-  expect((await next.boundingBox())!.y).toBe(footerTop);
+  const finish = button(page, "Finish hole");
+  expect((await finish.boundingBox())!.y).toBe(footerTop);
+  await finish.click();
   await next.click();
   await expect(page.locator(".pin-hole-label")).toContainText("Hole 2");
 });

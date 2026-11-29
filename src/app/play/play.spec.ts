@@ -25,6 +25,63 @@ async function launch(page: Page, context: BrowserContext, standalone: boolean) 
   await expect(roundButton(page)).toBeVisible();
 }
 
+test("records terrain targets, keeps a manual score, and flies past the completion receipt", async ({ page, context }, info) => {
+  await launch(page, context, !!info.project.metadata.standalone);
+  await roundButton(page).click();
+  await setup(page).getByRole("textbox", { name: /course name/i }).fill("Juniper Bend");
+  await page.getByText("Round options", { exact: true }).click();
+  await page.getByText("Course card", { exact: true }).click();
+  await setup(page).getByRole("spinbutton", { name: "Hole 1 par", exact: true }).fill("4");
+  await setup(page).getByRole("spinbutton", { name: "Hole 1 yardage", exact: true }).fill("386");
+  await setup(page).getByRole("spinbutton", { name: "Hole 2 par", exact: true }).fill("3");
+  await setup(page).getByRole("button", { name: /start round/i }).click();
+  const recorder = recorded(page);
+  const terrain = recorder.getByRole("group", { name: "Record on the course" });
+  const green = terrain.getByRole("button", { name: "Hit green in regulation" });
+  const miss = terrain.getByRole("button", { name: "Missed green in regulation" });
+  const left = terrain.getByRole("button", { name: "Left rough" });
+  const fairway = terrain.getByRole("button", { name: "Fairway" });
+  await expect(strokes(page)).toBeEmpty();
+  await expect(green).toHaveAttribute("aria-pressed", "false");
+  await expect(miss).toHaveAttribute("aria-pressed", "false");
+  await left.press("Enter");
+  await expect(left).toHaveAttribute("aria-pressed", "true");
+  await fairway.press("Space");
+  await expect(fairway).toHaveAttribute("aria-pressed", "true");
+  await green.click();
+  await expect(green).toHaveAttribute("aria-pressed", "true");
+  await expect(strokes(page)).toHaveValue("2");
+  await terrain.getByRole("button", { name: "Add putt on the green" }).click();
+  await expect(strokes(page)).toHaveValue("3");
+  const dark = await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  await expect(recorder).toHaveCSS("background-color", dark ? "rgb(16, 29, 39)" : "rgb(237, 242, 239)");
+  await capture(page, info, "course-recorder");
+  await button(page, "Remove a putt").click();
+  await expect(page.getByLabel("Recorded putts")).toHaveText("0");
+  await button(page, "Undo").click();
+  await expect(page.getByLabel("Recorded putts")).toHaveText("1");
+  await strokes(page).fill("1");
+  await miss.press("Enter");
+  await button(page, "+1 Putt").click();
+  await expect(miss).toHaveAttribute("aria-pressed", "true");
+  await expect(strokes(page)).toHaveValue("1");
+  await expect(recorder.getByText("Putts exceed strokes")).toBeVisible();
+  await expect(button(page, "Finish hole")).toBeDisabled();
+  await strokes(page).fill("5");
+  await button(page, "Finish hole").click();
+  await expect(recorder.getByText("Hole complete", { exact: true })).toBeVisible();
+  await button(page, "Next hole").click();
+  await expect(recorder.getByRole("heading", { name: "Hole 2" })).toBeFocused();
+  await expect(terrain.getByRole("button", { name: "Fairway" })).toHaveCount(0);
+  await expect(recorder.locator(".recorder-course")).toHaveAttribute("data-flight", "true");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(recorder.locator(".recorder-course")).toHaveCSS("animation-name", "none");
+  if (page.viewportSize()?.width === 390 && page.viewportSize()?.height === 844) {
+    expect(await recorder.locator(".play-recorder__main").evaluate((main) => main.scrollHeight <= main.clientHeight)).toBe(true);
+    expect(await recorder.evaluate((surface) => surface.scrollHeight <= surface.clientHeight)).toBe(true);
+  }
+});
+
 test("quick starts a saved course and restores an unknown-par hole and exact counts", async ({ page, context }, info) => {
   await launch(page, context, !!info.project.metadata.standalone);
   let started = performance.now();
@@ -37,32 +94,37 @@ test("quick starts a saved course and restores an unknown-par hole and exact cou
   await expect(recorded(page).getByText("Par unknown")).toBeVisible();
   const entry = (await recorded(page).locator(".play-recorder__main").boundingBox())!;
   const hole = (await recorded(page).getByRole("heading", { name: "Hole 1" }).boundingBox())!;
-  expect(hole.y - entry.y).toBeLessThanOrEqual(24);
+  expect(hole.y).toBeGreaterThanOrEqual(entry.y);
+  expect(hole.y + hole.height).toBeLessThan(entry.y + entry.height);
   started = performance.now();
-  await button(page, "Set 5 strokes").click();
-  await button(page, "Set 2 putts").click();
+  await strokes(page).fill("5");
+  await button(page, "+1 Putt").click();
+  await button(page, "+1 Putt").click();
   const viewport = page.viewportSize();
   if (viewport && viewport.width >= 1120 && viewport.height >= 640) {
+    await recorded(page).locator("summary").filter({ hasText: "Live scorecard" }).click();
     const card = recorded(page).getByRole("table", { name: "Live scorecard" });
     const row = card.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "1", exact: true }) });
     await expect(row.getByRole("cell").nth(1)).toHaveText("5");
     await expect(row.getByRole("cell").nth(2)).toHaveText("2");
+    await recorded(page).locator("summary").filter({ hasText: "Live scorecard" }).click();
   }
+  await button(page, "Finish hole").click();
   await button(page, "Next hole").click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeVisible();
   await expect(recorded(page).locator('[role="status"]')).toHaveText("Saved on this Device");
   const essential = performance.now() - started;
   await strokes(page).fill("12");
-  await page.getByRole("spinbutton", { name: "Exact putts" }).pressSequentially("10");
   await button(page, "More").click();
+  await page.getByRole("spinbutton", { name: "Putts", exact: true }).fill("10");
   await page.getByRole("spinbutton", { name: "Penalties" }).fill("0");
   await page.getByRole("button", { name: "Close dialog" }).click();
   await expect(recorded(page).locator('[role="status"]')).toHaveText("Saved on this Device");
   await page.reload();
   await expect(recorded(page).getByRole("heading", { name: "Hole 2" })).toBeVisible();
   await expect(strokes(page)).toHaveValue("12");
-  await expect(page.getByRole("spinbutton", { name: "Exact putts" })).toHaveValue("10");
   await button(page, "More").click();
+  await expect(page.getByRole("spinbutton", { name: "Putts", exact: true })).toHaveValue("10");
   await expect(page.getByRole("spinbutton", { name: "Penalties" })).toHaveValue("0");
   await button(page, "Finish round").click();
   const complete = page.getByRole("dialog", { name: "Round complete" });
@@ -113,7 +175,8 @@ test("sets a partial length and retains the actual hole number after reload", as
   await setup(page).getByRole("button", { name: /start round/i }).click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 17" })).toBeVisible();
   await expect(recorded(page).getByRole("group", { name: "Holes", exact: true }).getByRole("button")).toHaveCount(3);
-  await button(page, "Set 5 strokes").click();
+  await strokes(page).fill("5");
+  await button(page, "Finish hole").click();
   await button(page, "Next hole").click();
   await page.reload();
   await expect(recorded(page).getByRole("heading", { name: "Hole 18" })).toBeVisible();
@@ -137,8 +200,8 @@ test("starts a back nine at the chosen hole and navigates the actual course labe
   await setup(page).getByRole("button", { name: /start round/i }).click();
   await expect(recorded(page).getByRole("heading", { name: "Hole 14" })).toBeVisible();
   await expect(recorded(page).getByRole("button", { name: /^Go to hole 1,/ })).toHaveCount(0);
-  await button(page, "Set 4 strokes").click();
-  await button(page, "Set 1 putts").click();
+  await strokes(page).fill("4");
+  await button(page, "+1 Putt").click();
   await expect(recorded(page).getByRole("combobox", { name: "Approach club" })).toBeHidden();
   await button(page, "More").click();
   const more = page.getByRole("dialog", { name: "More" });

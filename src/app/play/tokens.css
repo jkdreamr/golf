@@ -1,0 +1,23 @@
+.play-record-dialog {
+  --recorder-sky: light-dark(#edf2ef, #101d27);
+  --recorder-horizon: light-dark(#ccded5, #233b47);
+  --recorder-ink: light-dark(#142a25, #f1f7f1);
+  --recorder-muted: light-dark(#395750, #b4c9cd);
+  --recorder-line: light-dark(#142a2536, #edfcff32);
+  --recorder-primary: light-dark(#122e26, #e4f1df);
+  --recorder-primary-ink: light-dark(#f4fbf3, #152a25);
+  --recorder-control: light-dark(#f1f7f1, #253b45);
+  --terrain-edge: light-dark(#405246, #263d3c);
+  --terrain-rough: light-dark(#50774b, #2a5147);
+  --terrain-course: light-dark(#638653, #406759);
+  --terrain-wood: light-dark(#395c41, #265047);
+  --terrain-tree: light-dark(#244d37, #16392f);
+  --terrain-water: light-dark(#397b82, #325a70);
+  --terrain-path: light-dark(#b7af88, #8e8e6b);
+  --terrain-fairway: light-dark(#8db45e, #679957);
+  --terrain-green: light-dark(#c7dc84, #adce78);
+  --terrain-sand: light-dark(#f4d7a0, #e9cd9f);
+  --terrain-ball: #e6fa8d;
+  --terrain-white: #f4fbf3;
+  --terrain-flag: #ff846c;
+}
