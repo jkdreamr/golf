@@ -76,7 +76,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     resetCardEdits();
   }
 
-  function confirmCatalog({ course, layout, tee, pars }: ConfirmedCourse) {
+  function confirmCatalog({ course, layout, tee, pars, yardages }: ConfirmedCourse) {
     setCatalogCourseId(course.id);
     setCourseId("");
     setCourseName(course.name);
@@ -85,7 +85,7 @@ export function RoundSetupDialog({ onClose, onStarted }: { onClose: () => void; 
     setTeeName(tee);
     changeLayout(layout);
     setPars(pars);
-    setYardages([]);
+    setYardages(yardages ?? []);
     setSearchCatalog(false);
   }
 

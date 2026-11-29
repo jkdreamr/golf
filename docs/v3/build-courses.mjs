@@ -86,4 +86,6 @@ for (const [id, source] of pilot) {
     })
   });
 }
-await write("bay-area", { timestamp, license: "ODbL-1.0", courses: [...rows.values()].sort((a, b) => a.name.localeCompare(b.name)) });
+await writeFile(new URL("./bay-area.json", import.meta.url), JSON.stringify({
+  timestamp, license: "ODbL-1.0", courses: [...rows.values()].sort((a, b) => a.name.localeCompare(b.name))
+}) + "\n");

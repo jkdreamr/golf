@@ -1,0 +1,6 @@
+{"license":"ODbL-1.0","attribution":"yardage-hub (lukeheide.com/sports/yardage-hub). Contains information from OpenStreetMap (© OpenStreetMap contributors), available under the ODbL.","courses":[{"id":"way-1126813986","name":"East Potomac Blue Course","location":"Washington, DC","region":"DC","sourceId":"95f3c092-7942-4128-a49c-c79c4f20c4ce"},
+{"id":"way-1126813985","name":"East Potomac Red Course","location":"Washington, DC","region":"DC","sourceId":"0bffe6b1-9fcd-44e6-a62d-a072e2d4f068","holeCount":9,"verified":true},
+{"id":"way-51854279","name":"East Potomac White Course","location":"Washington, DC","region":"DC","sourceId":"b1b8e099-6bfa-4246-9647-3e5529a596ad","holeCount":9,"verified":true},
+{"id":"relation-2999482","name":"Langston Golf Course","location":"Washington, DC","region":"DC","sourceId":"6e386683-440b-4952-9208-ffcbf0494274","holeCount":18,"verified":true},
+{"id":"way-986689201","name":"Rock Creek Park Public Golf Course","location":"Washington, DC","region":"DC","sourceId":"737648bb-d682-4025-8779-ce9db81ffc3e"},
+{"id":"way-218551485","name":"U.S. Soldiers' and Airmen's Home Golf Course","location":"DC","region":"DC","sourceId":"dee2046b-db44-4df4-b993-afff94038f80","holeCount":9}]}
